@@ -1,0 +1,139 @@
+{$I WaspLib/osrs.simba}
+{$DEFINE WL_DEBUG_UPTEXT}
+{$DEFINE WL_DEBUG_MOUSE}
+var
+  me:TPoint;
+
+  //ore:String := "Iron Bar";
+  ore:String := "Gold Bar";
+
+  TPickup: TPoint := [7760,30578];
+  TBank: TPoint   := [7792,30606];
+  TDeposit:TPoint := [7772,30562];
+
+  pickupObj,bankObj,depositObj : TRSObject;
+
+Procedure bankItems();
+begin
+  Sleep(1000);
+  MiniMap.CompassDegrees:=270;
+  writeln("Walking to Bank");
+
+  bankObj.Hover();
+  Sleep(1000);
+  Mouse.Click(EMouseButton.LEFT);
+  Sleep(2000);
+
+
+  while not Bank.IsOpen() do
+  begin
+    writeln("Waiting for bank to open");
+    Sleep(1200);
+    bankObj.Hover();
+    Sleep(1000);
+    Mouse.Click(EMouseButton.LEFT);
+    if Bank.IsOpen() then
+    begin
+      writeln("Bank is open, depositing items");
+      break;
+    end;
+
+  end;
+  if Bank.IsOpen() then
+  begin
+    Inventory.Items.Click(ore);
+    Sleep(1000);
+    Bank.Slots.Click(0);
+    Sleep(1000);
+    Keyboard.KeyPress(EKeyCode.ESCAPE);
+  end;
+
+end;
+
+Procedure smeltIron();
+begin
+
+  Minimap.CompassDegrees:=0;
+  Sleep(1000);
+  writeln("depositing ore");
+  depositObj.Hover();
+  Sleep(1500);
+  Mouse.Click(EMouseButton.LEFT);
+  Sleep(8500);
+
+  writeln("Picking up bars");
+  pickupObj.Hover();
+  Sleep(1000);
+  Mouse.Click(EMouseButton.LEFT);
+  Sleep(3800);
+  Keyboard.KeyPress(EKeyCode.SPACE);
+
+  bankItems();
+
+  MiniMap.CompassDegrees:=0;
+end;
+
+
+Procedure smeltGold();
+begin
+  Minimap.CompassDegrees:=0;
+
+  writeln("Equpping Gauntlets");
+  Inventory.Items.Click("Goldsmith gauntlets");
+  Sleep(1000);
+  writeln("depositing ore");
+  depositObj.Hover();
+  Sleep(1500);
+  Mouse.Click(EMouseButton.LEFT);
+  while Inventory.Items.Count("Gold ore") > 1 do
+  begin
+    Sleep(1000);
+    if Inventory.Items.Count("Gold ore") < 1 then
+    begin
+      writeln("Ore has finished smelting, Equipping Ice gloves");
+      Sleep(2000);
+    end;
+  end;
+  Sleep(1200);
+  Inventory.Items.Click("Ice Gloves");
+  Sleep(1000);
+
+  writeln("Picking up bars");
+  pickupObj.Hover();
+  Sleep(1000);
+  Mouse.Click(EMouseButton.LEFT);
+  Sleep(3800);
+  Keyboard.KeyPress(EKeyCode.SPACE);
+
+  bankItems();
+
+  MiniMap.CompassDegrees:=0;
+end;
+
+
+
+begin
+    Map.Setup([ERSChunk.BLAST_FURNACE]);
+
+
+    pickupObj := TRSObject.Create(Map.Walker,[1,1,7],[TPickup], ["Take Bar dispenser"]);
+    bankObj := TRSObject.Create(Map.Walker,[1,1,7],[TBank], ["Use Bank chest"]);
+    depositObj := TRSObject.Create(Map.Walker,[1,1,7],[TDeposit], ["Put-ore-on Conveyor Belt"]);
+
+
+    while true do
+    begin
+      Sleep(2000);
+      //Antiban.RandomTab();
+
+      ShowOnTarget(depositObj);
+      Inventory.Open();
+      smeltGold();
+
+      //smeltIron();
+      Antiban.SmallRandomMouse();
+    end;
+
+
+
+end.

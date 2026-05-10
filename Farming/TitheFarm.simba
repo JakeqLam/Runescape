@@ -1,0 +1,259 @@
+{$I WaspLib/osrs.simba}
+{$DEFINE WL_DEBUG_UPTEXT}
+{$DEFINE WL_DEBUG_MOUSE}
+
+var
+// ─────────────────────────────────────────────────────────────
+  LOGIN_NAME  = 'SouperSayon';     //Username/Email
+  LOGIN_PASS  = '''';  //Password
+  PPIN        = '';              //Bank pin
+
+// ─────────────────────────────────────────────────────────────
+  profile      : TProfile;
+  me: TPoint;
+  //plant: String:= "Golovanova";       //lvl34
+  plant: String:= "Bologano";         //lvl54
+  //plant: String:= "Logavano";         //lvl74
+  //wateringCan: String := "Gricoller's can";
+  wateringCan: String := "Watering can";
+
+  anchorPt: TPoint:= [7316,36478];
+
+  //tithe farm plots
+  //farmTpa: TPointArray:= [plot1];
+
+ { plotTpa: TPointArray :=
+[
+  [7324,36474],[7324,36462],[7324,36450],[7324,36438],[7324,36414],[7324,36404],[7324,36392],[7324,36380],
+  [7304, 36380],[7304, 36392],[7304, 36404],[7304, 36414],[7304, 36438],[7304, 36450],[7304, 36462],[7304, 36474]
+]; }
+
+  plotTpa: TPointArray :=
+[
+  [7324,36474],[7324,36462],[7324,36450],[7324,36438],
+  [7304, 36438],[7304, 36450],[7304, 36462],[7304, 36474]
+];
+
+  numPlots: Integer := 7;
+  waterBarrel : TRSObject;
+  farmPlots: TRSObjectArray;
+
+  //Reporting values
+  timeElapsed  : String;
+  timer,xpTimer: TStopWatch;
+  xp           : Integer;
+  actions      : Integer;
+
+// ─────────────────────────────────────────────────────────────
+// Section: Reporting
+// ─────────────────────────────────────────────────────────────
+procedure printProgReport();
+begin
+  Writeln("");
+  Writeln("+ Tithe Farm ---------------------+");
+  Writeln("| Total Time Elapsed:       " + timeElapsed + "  |");
+  Writeln("| Bot Time:                 " + toStr(Logger.TimeRunning.ElapsedFmt(TIME_SHORT)) + "  |");
+  Writeln("| Antiban Time:             " + toStr(Antiban.TimeRunning.ElapsedFmt(TIME_SHORT)) + "  | ");
+  Writeln("+-------------------------------------+");
+  Writeln("");
+
+end;
+// ─────────────────────────────────────────────────────────────
+// Section: Profile and time management
+// ─────────────────────────────────────────────────────────────
+Procedure endScript(Reason: string);
+begin
+  TerminateScript(Reason);
+end;
+
+Procedure setupLogin();
+begin
+  profile.Name          := LOGIN_NAME;
+  profile.Username      := LOGIN_PASS;
+  profile.Password      := PPIN;
+  Profiles.Add(LOGIN_NAME,LOGIN_PASS,PPIN);
+end;
+
+
+procedure setupAntiBan();
+begin
+
+  Antiban.AddBreak(ONE_MINUTE*5, ONE_SECOND*40, 0.2, 0.0);   //Short break
+  Antiban.AddBreak(ONE_MINUTE*60, ONE_MINUTE*15, 0.2, 0.0);  //Moderate break
+  //Antiban.AddBreak(ONE_MINUTE*240, ONE_MINUTE*90, 0.2, 0.0);  //Long break
+  Antiban.DoAntiban();
+end;
+//Create tithe farm plots
+procedure initFarmPlots();
+var
+  obj : TRSObject;
+  tp : Integer;
+begin
+
+  for tp := 0 to High(plotTpa) do
+  begin
+    obj := TRSObject.Create(Map.Walker,[1,1,7],[plotTpa[tp]], ["Water "+plant+ " seedling"]);
+    farmPlots.Insert(obj,tp);
+  end;
+end;
+
+procedure waterPlots();
+var
+  i:Integer;
+  retry:Integer;
+begin
+  for i :=0 to numPlots do
+  begin
+    timeElapsed := toStr(GetTimeStamp(TIME_SHORT));
+    Minimap.CompassDegrees:=0;
+    Sleep(1500);
+    ShowOnTarget(farmPlots[i]);
+    writeln("["+timeElapsed+"] " +"Attempting to water plant " + toStr(i+1));
+
+    for retry:=0 to 4 do
+    begin
+      farmPlots[i].Hover();
+      if MainScreen.IsUpText('Water' + plant + ' plant', False, 0.75, 100) then
+      begin
+        farmPlots[i].Hover();
+        Mouse.Click(EMouseButton.LEFT);
+        Sleep(150);
+        Mouse.Click(EMouseButton.LEFT);
+        Sleep(150);
+        writeln("Successfully Watered "+plant);
+        break;
+      end;
+      Sleep(1200);
+    end;
+  end;
+end;
+
+procedure harvestPlots();
+var
+  i:Integer;
+  retry:Integer;
+begin
+  for i:=0 to numPlots do
+  begin
+    timeElapsed := toStr(GetTimeStamp(TIME_SHORT));
+    Minimap.CompassDegrees:=0;
+    Sleep(1500);
+    ShowOnTarget(farmPlots[i]);
+    writeln("["+timeElapsed+"] " +"Attempting to harvest plant " + toStr(i+1));
+
+    for retry:=0 to 2 do
+    begin
+      Sleep(500);
+      farmPlots[i].Hover();
+
+      if MainScreen.IsUpText('Harvest ' + plant + ' plant', False, 0.75, 100) then
+      begin
+        farmPlots[i].Hover();
+        Mouse.Click(EMouseButton.LEFT);
+        Sleep(200);
+        Mouse.Click(EMouseButton.LEFT);
+        Sleep(200);
+        writeln("["+timeElapsed+"] " +"Successfully Harvested "+plant);
+        break;
+      end;
+      Sleep(1000);
+    end;
+  end;
+end;
+
+procedure plantSeeds();
+var
+  i:Integer;
+  retry:Integer;
+begin
+ for i:=0 to numPlots do
+ begin
+  timeElapsed := toStr(GetTimeStamp(TIME_SHORT));
+  writeln("["+timeElapsed+"] " +"Attempting to plant seed " + toStr(i+1));
+  Sleep(800);
+  ShowOnTarget(farmPlots[i]);
+  for retry:=0 to 3 do
+  begin
+    Inventory.Items.Click(plant+" seed");
+    farmPlots[i].Hover();
+    Sleep(500);
+    Mouse.Click(EMouseButton.LEFT);
+    Sleep(500);
+    farmPlots[i].Hover();
+    if MainScreen.IsUpText('Water ' + plant + ' seed', False, 0.75, 100) then
+    begin
+      Mouse.Click(EMouseButton.LEFT);
+      Sleep(150);
+      Mouse.Click(EMouseButton.LEFT);
+      Sleep(150);
+      break;
+    end;
+  end;
+ end;
+end;
+
+procedure init();
+var
+  i:Integer;
+begin
+  Map.Setup([ERSChunk.TITHE_FARM]);
+  me := Map.Position(); //Player
+  setupLogin();
+  waterBarrel := TRSObject.Create(Map.Walker,[1,1,7],[[7292, 36490]], ["Water Barrel"]);
+  initFarmPlots();
+  ShowOnTarget(farmPlots);
+  Inventory.Items.Setup('Inventory.Items', @Inventory.Slots, [0, 0], @Inventory.Open);
+
+  setupAntiBan();
+  timeElapsed := toStr(GetTimeStamp(TIME_SHORT));
+  timer.Start();
+
+  Inventory.Open();
+  Sleep(1000);
+
+  while true do
+  begin
+
+    Map.Walker.WebWalk(anchorPt);
+    timeElapsed := toStr(GetTimeStamp(TIME_SHORT));
+
+    writeln("["+timeElapsed+"] " +"Beginning planting phase for " + plant + " seeds");
+    plantSeeds();
+    Sleep(1500);
+    Map.Walker.WalkBlind(anchorPt);
+    Sleep(5500);
+
+
+    writeln("["+timeElapsed+"] "+"Beginning Watering phase for " + plant + " plants");
+    for i:= 1 to 2 do
+    begin
+      writeln("["+timeElapsed+"] "+"Watering phase " + toStr(i));
+      waterPlots();
+      Sleep(2500);
+      Map.Walker.WebWalk(anchorPt);
+      Sleep(1500);
+    end;
+
+    writeln("["+timeElapsed+"] "+"Beginning Harvesting phase for " + plant + " plants");
+    harvestPlots();
+    Sleep(2000);
+    ShowOnTarget(waterBarrel);
+    writeln("["+timeElapsed+"] "+"Completed a round of farming, refilling watering can");
+    Map.Walker.WebWalk([7292, 36486]);
+    Inventory.Items.Click(wateringCan);
+    waterBarrel.Hover();
+    Sleep(1500);
+    Mouse.Click(EMouseButton.LEFT);
+    Sleep(12000);
+    Map.Walker.WebWalk(anchorPt);
+
+    printProgReport();
+    Antiban.DoAntiban();
+  end;
+end;
+
+begin
+  init();
+end.
+
+

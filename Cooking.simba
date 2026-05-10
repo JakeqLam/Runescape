@@ -1,0 +1,23 @@
+{$I WaspLib/osrs.simba}
+{$DEFINE WL_DEBUG_UPTEXT}
+{$DEFINE WL_DEBUG_MOUSE}
+var
+  me:TPoint;
+
+
+begin
+    Map.Setup([ERSChunk.VARROCK]);
+    me := Map.Position();
+
+    while true do
+    begin
+      Sleep(2000);
+      me := Map.Position();
+
+      writeln(me);
+
+    end;
+
+
+
+end.

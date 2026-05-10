@@ -1,0 +1,147 @@
+//BankstandingV2
+//You will need to setup tabs for access
+// slot1 & slot 2 for combo
+
+{$I WaspLib/osrs.simba}
+{$DEFINE WL_DEBUG_UPTEXT}
+{$DEFINE WL_DEBUG_MOUSE}
+var
+// ─────────────────────────────────────────────────────────────
+// Section: Please fill in the following
+// ─────────────────────────────────────────────────────────────
+
+  item1   : String:= "Pie shell";
+  item2   : String:= "Cooking apple";
+  makeItem: String:= "Uncooked apple pie";
+
+  item1Amt: Integer:= 1;
+  item2Amt: Integer:= 1;
+  makeItemAmt: Integer:=1;
+// ─────────────────────────────────────────────────────────────
+// Section: variables
+// ─────────────────────────────────────────────────────────────
+
+  timeElapsed  : String;
+  timer: TStopWatch;
+  me:TPoint;
+  bank1Count:Integer:=10;
+  bank2Count:Integer:=10;
+// ─────────────────────────────────────────────────────────────
+// Section: Reporting
+// ─────────────────────────────────────────────────────────────
+procedure printProgReport();
+begin
+  Writeln("");
+  Writeln("+ BankStander 💰----------------------+");
+  Writeln("| Total Time Elapsed:       " + timeElapsed + "  |");
+  Writeln("| Bot Time:                 " + toStr(Logger.TimeRunning.ElapsedFmt(TIME_SHORT)) + "  |");
+  Writeln("| Antiban Time:             " + toStr(Antiban.TimeRunning.ElapsedFmt(TIME_SHORT)) + "  | ");
+  Writeln("+-------------------------------------+");
+  Writeln("");
+end;
+
+Procedure endScript(Reason: string);
+begin
+  TerminateScript(Reason);
+end;
+
+
+procedure bankItems();
+begin
+ Writeln("["+ timeElapsed +"]" + " Ran out of items. Banking...");
+ Bank.Open();
+
+ if Bank.IsOpen() then
+ begin
+  Bank.OpenTab(1);
+  bank1Count := Bank.Slots.ReadStack(0); //read bank slot 1
+  bank2Count := Bank.Slots.ReadStack(1); //read bank slot 2
+  Inventory.Items.Click(makeItem);
+  Sleep(500);
+  if Inventory.Items.Count(item1) < 1 then
+  begin
+    Bank.Slots.Click(0);
+    Sleep(1000);
+  end;
+
+  if Inventory.Items.Count(item2) < 1 then
+  begin
+    Bank.Slots.Click(1);
+    Sleep(1000);
+  end;
+
+  Keyboard.KeyPress(EKeycode.ESCAPE);
+ end;
+end;
+
+
+procedure makeItems();
+begin
+  Writeln("["+ timeElapsed +"]" + "Combining " + item1 + " with " + item2);
+  Sleep(1000);
+  Inventory.Items.Click(item1);
+  Sleep(1000);
+  Inventory.Items.Click(item2);
+  Sleep(1000);
+  Keyboard.KeyPress(EKeyCode.SPACE);
+  makeItemAmt := Inventory.Items.Count(makeItem);
+
+end;
+
+procedure setupBreaks();
+begin
+
+  Antiban.AddBreak(ONE_MINUTE*5, ONE_SECOND*40, 0.2, 0.0);   //Short break
+  Antiban.AddBreak(ONE_MINUTE*60, ONE_MINUTE*30, 0.2, 0.0);  //Moderate break
+  Antiban.AddBreak(ONE_MINUTE*240, ONE_MINUTE*90, 0.2, 0.0);  //Long break
+  Antiban.AddBreak(ONE_HOUR*8, ONE_HOUR*5, 0.2, 0.8);        //Sleep
+  Antiban.DoAntiban();
+end;
+
+procedure init();
+var
+  i:Integer;
+begin
+  Map.Setup([ERSChunk.VARROCK]);
+  timer.Start();
+  //setupBreaks();
+
+  while true do
+  begin
+      timeElapsed := toStr(GetTimeStamp(TIME_SHORT));
+      Sleep(3000);
+      i := Inventory.Items.Count(makeItem);
+      Inventory.Open();
+
+      if (Inventory.Items.Count(item1) > item1Amt) or (Inventory.Items.Count(item2) > item2Amt) then
+      begin
+        if (i < makeItemAmt) then
+        begin
+          makeItems();
+          Sleep(10000);
+
+        end;
+      end;
+
+      if bank1Count < 10 then
+      begin
+        TerminateScript(" Ran out of item " + item1);
+      end;
+
+      if (Inventory.Items.Count(item1) < item1Amt) or (Inventory.Items.Count(item2) < item2Amt) then
+      begin
+        Antiban.SmallRandomMouse();
+        Sleep(200);
+        bankItems();
+        i:=0;
+        makeItemAmt:=1;
+      end;
+
+      //Antiban.DoBreak();
+  end;
+end;
+
+
+begin
+  init();
+end.
