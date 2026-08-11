@@ -17,8 +17,8 @@ var
 // Please fill out the following variables before starting the bot
 // ─────────────────────────────────────────────────────────────
 
-  LOGIN_NAME  = 'WorkWerk';     //Username/Email
-  LOGIN_PASS  = '''';  //Password
+  LOGIN_NAME  = 'MeroMelo';     //Username/Email
+  LOGIN_PASS  = '';  //Password
   PPIN        = '';              //Bank pin
   WORLDS: TIntegerArray := [301, 308, 316, 326, 335, 379, 380, 382, 383, 384,455];  //F2P
 
