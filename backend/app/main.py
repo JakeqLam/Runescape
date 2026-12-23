@@ -16,8 +16,10 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .vision import edge_image, encode_frame, fixture_image
 from .windows import Bounds, CaptureError, WindowService
+from .workbench import router
 
-app = FastAPI(title="RuneScape Vision Studio", version="0.2.0")
+app = FastAPI(title="RuneScape Vision Studio", version="0.3.0")
+app.include_router(router)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 
 
@@ -45,7 +47,7 @@ class CaptureRequest(BaseModel):
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "version": "0.2.0", "platform": sys.platform,
+    return {"status": "ok", "version": "0.3.0", "platform": sys.platform,
             "desktop_capture": sys.platform == "win32", "opencv": cv2.__version__}
 
 

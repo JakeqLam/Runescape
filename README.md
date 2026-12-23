@@ -70,3 +70,7 @@ See [architecture](docs/ARCHITECTURE.md) and [contributing](CONTRIBUTING.md).
 Original Simba/WaspScripts implementation: `legacy/waspscripts/`.
 Archive commit: `2a035fb`; original tag: `legacy-waspscripts-v1`.
 Historical implementation is retained unchanged.
+
+## Vision Workbench (0.3.0)
+
+Open **Vision Workbench** from the top bar for offline HSV thresholding, pixel inspection, ROI selection, and contour visualization. See [Workbench guide](docs/WORKBENCH.md).
