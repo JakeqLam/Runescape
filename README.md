@@ -48,8 +48,10 @@ The preview captures visible screen pixels, not hidden window contents. If the b
 covers the target, the covering pixels may appear in the preview. Do not select a window
 containing private data. Screenshots are processed locally, not persisted automatically.
 Images are supplied to the browser as PNG (fixture) or JPEG (live preview).
-No game input, automation, process injection, or external connections are implemented.
-Respect applicable game rules and terms of service.
+Capture and recognition are read-only. An opt-in input layer (default dry-run, explicit arming)
+adds local mouse input for the Input Diagnostics screen and an explicit goblin click loop; no
+process injection or external connections are implemented. Respect applicable game rules and
+terms of service.
 
 ## Development
 
@@ -73,8 +75,31 @@ Historical implementation is retained unchanged.
 
 ## Vision Workbench (0.3.0)
 
-Open **Vision Workbench** from the top bar for offline HSV thresholding, pixel inspection, ROI selection, and contour visualization. See [Workbench guide](docs/WORKBENCH.md).
+The Vision Workbench screen was removed from the UI. The backend `/api/analyze` HSV/contour endpoint remains for offline diagnostics. See [Workbench guide](docs/WORKBENCH.md).
 
 ## Asset Library (0.4.1)
 
 Open **Asset Library** from the top bar to capture RuneLite screenshots or import local images, annotate native-resolution crop ROIs, preview GrabCut masks/transparent PNGs, review metadata and quality scores, and save assets under `assets/goblin/`. See [Asset Library guide](docs/ASSETS.md).
+
+
+## Live Recognition (0.5 baseline)
+
+Open **Live Recognition** from the top bar: choose the RuneLite window, press **Start clicking goblins**
+(or **Preview live only** for recognition without input). The screen combines live boxes, matched asset
+IDs/similarity scores, cursor highlight, UpText OCR, latency metrics, match log, coordinate spaces and
+the one-click click loop (default 10 s sleep between clicks). See [recognition baseline](docs/recognition_v0.5.md) for architecture,
+score mathematics, data provenance, leakage analysis, PR curves and known failures. Frozen model
+weights: `backend/app/recognition_model.npz`; OCR atlas: `backend/app/uptext_atlas.npz`;
+experiment log and held-out captures: `experiments/`.
+
+## Input & Interaction Layer
+
+Installed with `uv add pyautogui pywin32` (`uv sync --locked` afterwards). Open **Input
+Diagnostics** from the top bar to pick a target window, capture a snapshot, select a preview point
+and inspect preview / image / ROI / client / desktop coordinates, DPI and cursor position. Input
+defaults to **dry-run**; uncheck dry-run and check **Arm real mouse input** to send real input.
+Use **Stop & release all buttons** at any time. The **Goblin click loop** runs the frozen v0.5
+recognizer, clicks the highest-confidence goblin and sleeps for the configured cooldown.
+
+Controlled test window: `uv run --locked python tools/input_test_window.py --log tools/input_events.jsonl`.
+Full API, compatibility matrix and limitations: [input layer guide](docs/INPUT_LAYER.md).
