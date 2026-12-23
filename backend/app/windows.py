@@ -5,6 +5,7 @@ import ctypes
 import sys
 from ctypes import wintypes as wt
 from dataclasses import dataclass
+from pathlib import Path
 
 
 class CaptureError(RuntimeError):
@@ -56,6 +57,15 @@ class WindowService:
         self._signature("GetWindowThreadProcessId", [wt.HWND, ctypes.POINTER(wt.DWORD)], wt.DWORD)
         self._signature("GetClientRect", [wt.HWND, ctypes.POINTER(wt.RECT)], wt.BOOL)
         self._signature("ClientToScreen", [wt.HWND, ctypes.POINTER(wt.POINT)], wt.BOOL)
+        self.kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        self.kernel32.OpenProcess.argtypes = [wt.DWORD, wt.BOOL, wt.DWORD]
+        self.kernel32.OpenProcess.restype = wt.HANDLE
+        self.kernel32.QueryFullProcessImageNameW.argtypes = [
+            wt.HANDLE, wt.DWORD, wt.LPWSTR, ctypes.POINTER(wt.DWORD),
+        ]
+        self.kernel32.QueryFullProcessImageNameW.restype = wt.BOOL
+        self.kernel32.CloseHandle.argtypes = [wt.HANDLE]
+        self.kernel32.CloseHandle.restype = wt.BOOL
 
     def _signature(self, name: str, args: list, result: object) -> None:
         function = getattr(self.user32, name)
@@ -72,6 +82,27 @@ class WindowService:
         pid = wt.DWORD()
         self.user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
         return pid.value
+
+    def title(self, window_id: str) -> str:
+        """Return the current window title, or an empty string if unavailable."""
+        try:
+            return self._title(int(window_id))
+        except (ValueError, OverflowError):
+            return ""
+
+    def process_name(self, pid: int) -> str | None:
+        """Return the executable base name for a process, if Windows allows it."""
+        handle = self.kernel32.OpenProcess(0x1000, False, pid)
+        if not handle:
+            return None
+        try:
+            buffer = ctypes.create_unicode_buffer(1024)
+            size = wt.DWORD(len(buffer))
+            if not self.kernel32.QueryFullProcessImageNameW(handle, 0, buffer, ctypes.byref(size)):
+                return None
+            return Path(buffer.value).stem or None
+        finally:
+            self.kernel32.CloseHandle(handle)
 
     def _bounds(self, hwnd: int) -> Bounds:
         rect, origin = wt.RECT(), wt.POINT(0, 0)

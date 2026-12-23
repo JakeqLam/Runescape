@@ -1,0 +1,1326 @@
+{
+  "schema_version": 1,
+  "category": "goblin",
+  "assets": [
+    {
+      "id": "goblin_0001",
+      "category": "goblin",
+      "created_at": "2026-12-23T19:06:16.002913+00:00",
+      "source": {
+        "type": "window_capture",
+        "application": "RuneLite",
+        "window_title": "RuneLite - AzDestroy0r",
+        "screenshot": "8be332177e806c714044.png",
+        "screenshot_sha256": "8be332177e806c7140445932f837a2dbafec22f5ce29b65f3b73cf698b3456f5",
+        "image_width": 2560,
+        "image_height": 1369,
+        "crop": {
+          "x": 58,
+          "y": 249,
+          "width": 84,
+          "height": 88
+        },
+        "crop_width": 84,
+        "crop_height": 88,
+        "window_id": "34737926",
+        "pid": 35704
+      },
+      "visual": {
+        "orientation": "SE",
+        "pose": "walking",
+        "camera_perspective": "top-down isometric",
+        "camera_zoom": "fixed default",
+        "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 68/100 (agent estimate; separate from human_score, which is null). Mask assessment: fair; 4 connected components, main silhouette mostly covered but lower leg fragment separated and a thin background artifact remains along the water edge. Orientation and pose are agent best-effort estimates from the screenshot."
+      },
+      "segmentation": {
+        "method": "grabcut",
+        "parameters": {
+          "padding_px": 12,
+          "iterations": 5
+        },
+        "status": "succeeded",
+        "failure_details": null,
+        "foreground_pixels": 2565,
+        "foreground_coverage_pct": 34.6997,
+        "connected_components": 4,
+        "sharpness": {
+          "method": "laplacian_variance",
+          "value": 593.948349
+        },
+        "attempts": [
+          {
+            "timestamp": "2026-12-23T19:06:16.002913+00:00",
+            "method": "grabcut",
+            "parameters": {
+              "padding_px": 12,
+              "iterations": 5
+            },
+            "status": "succeeded",
+            "failure_details": null,
+            "foreground_pixels": 2565,
+            "foreground_coverage_pct": 34.6997,
+            "connected_components": 4,
+            "sharpness": {
+              "method": "laplacian_variance",
+              "value": 593.948349
+            }
+          }
+        ]
+      },
+      "quality": {
+        "human_score": null,
+        "review_status": "pending"
+      },
+      "benchmark": {
+        "recognition_score": null,
+        "benchmark_id": null
+      },
+      "files": {
+        "original": {
+          "path": "original/goblin_0001.png",
+          "sha256": "c82574d94ace4badb218b200bb27f9080031e8ab89926239111a87492c5ec745"
+        },
+        "mask": {
+          "path": "masks/goblin_0001.png",
+          "sha256": "42bec32e86cdeb422cb254ce02d389b9e8b4609244cf3d3ff46c3c92937ebb48"
+        },
+        "asset": {
+          "path": "masked/goblin_0001.png",
+          "sha256": "391ecb0cd16a5da8e3f3fce0a650357f4ffb71bec936641979b90569515ccd0a"
+        }
+      }
+    },
+    {
+      "id": "goblin_0002",
+      "category": "goblin",
+      "created_at": "2026-12-23T19:06:16.229919+00:00",
+      "source": {
+        "type": "window_capture",
+        "application": "RuneLite",
+        "window_title": "RuneLite - AzDestroy0r",
+        "screenshot": "8be332177e806c714044.png",
+        "screenshot_sha256": "8be332177e806c7140445932f837a2dbafec22f5ce29b65f3b73cf698b3456f5",
+        "image_width": 2560,
+        "image_height": 1369,
+        "crop": {
+          "x": 1278,
+          "y": 654,
+          "width": 65,
+          "height": 59
+        },
+        "crop_width": 65,
+        "crop_height": 59,
+        "window_id": "34737926",
+        "pid": 35704
+      },
+      "visual": {
+        "orientation": "S",
+        "pose": "idle",
+        "camera_perspective": "top-down isometric",
+        "camera_zoom": "fixed default",
+        "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 90/100 (agent estimate; separate from human_score, which is null). Mask assessment: strong; 1 connected component, clean full-body silhouette with good edge adherence on uniform grass background. Orientation and pose are agent best-effort estimates from the screenshot."
+      },
+      "segmentation": {
+        "method": "grabcut",
+        "parameters": {
+          "padding_px": 12,
+          "iterations": 5
+        },
+        "status": "succeeded",
+        "failure_details": null,
+        "foreground_pixels": 1753,
+        "foreground_coverage_pct": 45.7106,
+        "connected_components": 1,
+        "sharpness": {
+          "method": "laplacian_variance",
+          "value": 960.772609
+        },
+        "attempts": [
+          {
+            "timestamp": "2026-12-23T19:06:16.229919+00:00",
+            "method": "grabcut",
+            "parameters": {
+              "padding_px": 12,
+              "iterations": 5
+            },
+            "status": "succeeded",
+            "failure_details": null,
+            "foreground_pixels": 1753,
+            "foreground_coverage_pct": 45.7106,
+            "connected_components": 1,
+            "sharpness": {
+              "method": "laplacian_variance",
+              "value": 960.772609
+            }
+          }
+        ]
+      },
+      "quality": {
+        "human_score": null,
+        "review_status": "pending"
+      },
+      "benchmark": {
+        "recognition_score": null,
+        "benchmark_id": null
+      },
+      "files": {
+        "original": {
+          "path": "original/goblin_0002.png",
+          "sha256": "39d75d9cfb736116bea1089301ab4c6b5d718991c343837c851be641ca179875"
+        },
+        "mask": {
+          "path": "masks/goblin_0002.png",
+          "sha256": "69c320363470b571484f9de7848acf84bbe228b01e4a538cfed06db3cb3ec6c3"
+        },
+        "asset": {
+          "path": "masked/goblin_0002.png",
+          "sha256": "239f0d3f61d4b0206f499ffb20b8eeb4b1c51c70ecca67d2b5fff536ae948cb2"
+        }
+      }
+    },
+    {
+      "id": "goblin_0003",
+      "category": "goblin",
+      "created_at": "2026-12-23T19:06:18.579264+00:00",
+      "source": {
+        "type": "window_capture",
+        "application": "RuneLite",
+        "window_title": "RuneLite - AzDestroy0r",
+        "screenshot": "8be332177e806c714044.png",
+        "screenshot_sha256": "8be332177e806c7140445932f837a2dbafec22f5ce29b65f3b73cf698b3456f5",
+        "image_width": 2560,
+        "image_height": 1369,
+        "crop": {
+          "x": 699,
+          "y": 829,
+          "width": 62,
+          "height": 72
+        },
+        "crop_width": 62,
+        "crop_height": 72,
+        "window_id": "34737926",
+        "pid": 35704
+      },
+      "visual": {
+        "orientation": "NW",
+        "pose": "walking",
+        "camera_perspective": "top-down isometric",
+        "camera_zoom": "fixed default",
+        "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 86/100 (agent estimate; separate from human_score, which is null). Mask assessment: good; 1 connected component, solid body/limb coverage with only minor edge softness around the left gauntlet. Orientation and pose are agent best-effort estimates from the screenshot."
+      },
+      "segmentation": {
+        "method": "grabcut",
+        "parameters": {
+          "padding_px": 12,
+          "iterations": 5
+        },
+        "status": "succeeded",
+        "failure_details": null,
+        "foreground_pixels": 1754,
+        "foreground_coverage_pct": 39.2921,
+        "connected_components": 1,
+        "sharpness": {
+          "method": "laplacian_variance",
+          "value": 820.645833
+        },
+        "attempts": [
+          {
+            "timestamp": "2026-12-23T19:06:18.579264+00:00",
+            "method": "grabcut",
+            "parameters": {
+              "padding_px": 12,
+              "iterations": 5
+            },
+            "status": "succeeded",
+            "failure_details": null,
+            "foreground_pixels": 1754,
+            "foreground_coverage_pct": 39.2921,
+            "connected_components": 1,
+            "sharpness": {
+              "method": "laplacian_variance",
+              "value": 820.645833
+            }
+          }
+        ]
+      },
+      "quality": {
+        "human_score": null,
+        "review_status": "pending"
+      },
+      "benchmark": {
+        "recognition_score": null,
+        "benchmark_id": null
+      },
+      "files": {
+        "original": {
+          "path": "original/goblin_0003.png",
+          "sha256": "5fdac9dba0dfc5c42ced860b22b1c694624e0dfc853d0143d4272ee02170f135"
+        },
+        "mask": {
+          "path": "masks/goblin_0003.png",
+          "sha256": "97188a757ab48664cf5dd7a9e1b762bd0a907e37da2d216a2da76218357ce4cd"
+        },
+        "asset": {
+          "path": "masked/goblin_0003.png",
+          "sha256": "1effda90ffc8a5da85a7b806bf703377100ad3984b318b0d2e020a7a5fdf3f6e"
+        }
+      }
+    },
+    {
+      "id": "goblin_0004",
+      "category": "goblin",
+      "created_at": "2026-12-23T19:06:18.767862+00:00",
+      "source": {
+        "type": "window_capture",
+        "application": "RuneLite",
+        "window_title": "RuneLite - AzDestroy0r",
+        "screenshot": "8be332177e806c714044.png",
+        "screenshot_sha256": "8be332177e806c7140445932f837a2dbafec22f5ce29b65f3b73cf698b3456f5",
+        "image_width": 2560,
+        "image_height": 1369,
+        "crop": {
+          "x": 943,
+          "y": 900,
+          "width": 59,
+          "height": 70
+        },
+        "crop_width": 59,
+        "crop_height": 70,
+        "window_id": "34737926",
+        "pid": 35704
+      },
+      "visual": {
+        "orientation": "N",
+        "pose": "idle",
+        "camera_perspective": "top-down isometric",
+        "camera_zoom": "fixed default",
+        "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 82/100 (agent estimate; separate from human_score, which is null). Mask assessment: good; 1 connected component, full silhouette captured on plain dirt, with slight over-inclusion between closely packed limbs. Orientation and pose are agent best-effort estimates from the screenshot."
+      },
+      "segmentation": {
+        "method": "grabcut",
+        "parameters": {
+          "padding_px": 12,
+          "iterations": 5
+        },
+        "status": "succeeded",
+        "failure_details": null,
+        "foreground_pixels": 1897,
+        "foreground_coverage_pct": 45.9322,
+        "connected_components": 1,
+        "sharpness": {
+          "method": "laplacian_variance",
+          "value": 747.532909
+        },
+        "attempts": [
+          {
+            "timestamp": "2026-12-23T19:06:18.767862+00:00",
+            "method": "grabcut",
+            "parameters": {
+              "padding_px": 12,
+              "iterations": 5
+            },
+            "status": "succeeded",
+            "failure_details": null,
+            "foreground_pixels": 1897,
+            "foreground_coverage_pct": 45.9322,
+            "connected_components": 1,
+            "sharpness": {
+              "method": "laplacian_variance",
+              "value": 747.532909
+            }
+          }
+        ]
+      },
+      "quality": {
+        "human_score": null,
+        "review_status": "pending"
+      },
+      "benchmark": {
+        "recognition_score": null,
+        "benchmark_id": null
+      },
+      "files": {
+        "original": {
+          "path": "original/goblin_0004.png",
+          "sha256": "c1ef4d5ae7e43893f16599441013b0c4e1a49196fb21e276cc8e23a3094a1cfe"
+        },
+        "mask": {
+          "path": "masks/goblin_0004.png",
+          "sha256": "1f7c564094f7cf54930cebb95419d2b0bc684457ed9bff0c8bc936296a9dcae4"
+        },
+        "asset": {
+          "path": "masked/goblin_0004.png",
+          "sha256": "60d8a5b0245f01341bb506e69dbb001a1de6ec015a3b5df632c6443e715df31f"
+        }
+      }
+    },
+    {
+      "id": "goblin_0005",
+      "category": "goblin",
+      "created_at": "2026-12-23T19:08:07.203312+00:00",
+      "source": {
+        "type": "window_capture",
+        "application": "RuneLite",
+        "window_title": "RuneLite - AzDestroy0r",
+        "screenshot": "8be332177e806c714044.png",
+        "screenshot_sha256": "8be332177e806c7140445932f837a2dbafec22f5ce29b65f3b73cf698b3456f5",
+        "image_width": 2560,
+        "image_height": 1369,
+        "crop": {
+          "x": 458,
+          "y": 408,
+          "width": 70,
+          "height": 67
+        },
+        "crop_width": 70,
+        "crop_height": 67,
+        "window_id": "34737926",
+        "pid": 35704
+      },
+      "visual": {
+        "orientation": "W",
+        "pose": "idle",
+        "camera_perspective": "top-down isometric",
+        "camera_zoom": "fixed default",
+        "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 84/100 (agent estimate; separate from human_score, which is null). Mask assessment: good; 1 connected component, full silhouette with the interior gap between limbs preserved and only minor edge softness on the armor/weapon tips. Orientation and pose are agent best-effort estimates from the screenshot."
+      },
+      "segmentation": {
+        "method": "grabcut",
+        "parameters": {
+          "padding_px": 12,
+          "iterations": 5
+        },
+        "status": "succeeded",
+        "failure_details": null,
+        "foreground_pixels": 1906,
+        "foreground_coverage_pct": 40.6397,
+        "connected_components": 1,
+        "sharpness": {
+          "method": "laplacian_variance",
+          "value": 1268.835602
+        },
+        "attempts": [
+          {
+            "timestamp": "2026-12-23T19:08:07.203312+00:00",
+            "method": "grabcut",
+            "parameters": {
+              "padding_px": 12,
+              "iterations": 5
+            },
+            "status": "succeeded",
+            "failure_details": null,
+            "foreground_pixels": 1906,
+            "foreground_coverage_pct": 40.6397,
+            "connected_components": 1,
+            "sharpness": {
+              "method": "laplacian_variance",
+              "value": 1268.835602
+            }
+          }
+        ]
+      },
+      "quality": {
+        "human_score": null,
+        "review_status": "pending"
+      },
+      "benchmark": {
+        "recognition_score": null,
+        "benchmark_id": null
+      },
+      "files": {
+        "original": {
+          "path": "original/goblin_0005.png",
+          "sha256": "b8b200a54e818e1e694b2892f5cfc44f591438dcfb81f641c647e76539ab6734"
+        },
+        "mask": {
+          "path": "masks/goblin_0005.png",
+          "sha256": "cbdb5e57830396bcd7e8720ffcde21a359e805ce722024d7277383324843930c"
+        },
+        "asset": {
+          "path": "masked/goblin_0005.png",
+          "sha256": "d59e7d07cfec1a53a8cd1e1d915939108547fd7d9a256f7c04c1087822e45521"
+        }
+      }
+    },
+    {
+      "id": "goblin_0006",
+      "category": "goblin",
+      "created_at": "2026-12-23T20:35:12.488553+00:00",
+      "source": {
+        "type": "window_capture",
+        "application": "RuneLite",
+        "window_title": "RuneLite - AzDestroy0r",
+        "screenshot": "bffccb1db54f7bffefdb.png",
+        "screenshot_sha256": "bffccb1db54f7bffefdb4b16cba180d4bbb25da5de4b7879b56162b5f369cb93",
+        "image_width": 2560,
+        "image_height": 1369,
+        "crop": {
+          "x": 1193,
+          "y": 302,
+          "width": 68,
+          "height": 70
+        },
+        "crop_width": 68,
+        "crop_height": 70,
+        "window_id": "34737926",
+        "pid": 35704
+      },
+      "visual": {
+        "orientation": "E",
+        "pose": "walking",
+        "camera_perspective": "top-down isometric",
+        "camera_zoom": "fixed default",
+        "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 84/100 (agent estimate; separate from human_score, which is null). Mask assessment: good; full compact silhouette captured with one tiny detached speck; 2 connected components, 1641 foreground pixels (34.4748% coverage), sharpness 516.116798. Orientation and pose are agent best-effort estimates from the screenshot."
+      },
+      "segmentation": {
+        "method": "grabcut",
+        "parameters": {
+          "padding_px": 12,
+          "iterations": 5
+        },
+        "status": "succeeded",
+        "failure_details": null,
+        "foreground_pixels": 1641,
+        "foreground_coverage_pct": 34.4748,
+        "connected_components": 2,
+        "sharpness": {
+          "method": "laplacian_variance",
+          "value": 516.116798
+        },
+        "attempts": [
+          {
+            "timestamp": "2026-12-23T20:35:12.488553+00:00",
+            "method": "grabcut",
+            "parameters": {
+              "padding_px": 12,
+              "iterations": 5
+            },
+            "status": "succeeded",
+            "failure_details": null,
+            "foreground_pixels": 1641,
+            "foreground_coverage_pct": 34.4748,
+            "connected_components": 2,
+            "sharpness": {
+              "method": "laplacian_variance",
+              "value": 516.116798
+            }
+          }
+        ]
+      },
+      "quality": {
+        "human_score": null,
+        "review_status": "pending"
+      },
+      "benchmark": {
+        "recognition_score": null,
+        "benchmark_id": null
+      },
+      "files": {
+        "original": {
+          "path": "original/goblin_0006.png",
+          "sha256": "e13c136d5b75c62dbe75a0438ac5a309cd0807002f075d34e8e940276a65076d"
+        },
+        "mask": {
+          "path": "masks/goblin_0006.png",
+          "sha256": "2fe144a2a9d0a8d467275f951a003561dd4e6dde1e95e8bd50c17d84669de0bd"
+        },
+        "asset": {
+          "path": "masked/goblin_0006.png",
+          "sha256": "4de70480d399526eb7d752eb77860f9410d7d11bc29a6348a7224c557ab64a23"
+        }
+      }
+    },
+    {
+      "id": "goblin_0007",
+      "category": "goblin",
+      "created_at": "2026-12-23T20:35:12.605368+00:00",
+      "source": {
+        "type": "window_capture",
+        "application": "RuneLite",
+        "window_title": "RuneLite - AzDestroy0r",
+        "screenshot": "bffccb1db54f7bffefdb.png",
+        "screenshot_sha256": "bffccb1db54f7bffefdb4b16cba180d4bbb25da5de4b7879b56162b5f369cb93",
+        "image_width": 2560,
+        "image_height": 1369,
+        "crop": {
+          "x": 204,
+          "y": 321,
+          "width": 88,
+          "height": 78
+        },
+        "crop_width": 88,
+        "crop_height": 78,
+        "window_id": "34737926",
+        "pid": 35704
+      },
+      "visual": {
+        "orientation": "SE",
+        "pose": "attacking",
+        "camera_perspective": "top-down isometric",
+        "camera_zoom": "fixed default",
+        "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 86/100 (agent estimate; separate from human_score, which is null). Mask assessment: good; main body silhouette captured with a small separated lower fragment; 2 connected components, 1780 foreground pixels (25.9324% coverage), sharpness 714.53775. Orientation and pose are agent best-effort estimates from the screenshot."
+      },
+      "segmentation": {
+        "method": "grabcut",
+        "parameters": {
+          "padding_px": 12,
+          "iterations": 5
+        },
+        "status": "succeeded",
+        "failure_details": null,
+        "foreground_pixels": 1780,
+        "foreground_coverage_pct": 25.9324,
+        "connected_components": 2,
+        "sharpness": {
+          "method": "laplacian_variance",
+          "value": 714.53775
+        },
+        "attempts": [
+          {
+            "timestamp": "2026-12-23T20:35:12.605368+00:00",
+            "method": "grabcut",
+            "parameters": {
+              "padding_px": 12,
+              "iterations": 5
+            },
+            "status": "succeeded",
+            "failure_details": null,
+            "foreground_pixels": 1780,
+            "foreground_coverage_pct": 25.9324,
+            "connected_components": 2,
+            "sharpness": {
+              "method": "laplacian_variance",
+              "value": 714.53775
+            }
+          }
+        ]
+      },
+      "quality": {
+        "human_score": null,
+        "review_status": "pending"
+      },
+      "benchmark": {
+        "recognition_score": null,
+        "benchmark_id": null
+      },
+      "files": {
+        "original": {
+          "path": "original/goblin_0007.png",
+          "sha256": "37f11ebd05db3baa15c6104721fa34bd483e130933dd7b21946d2ebf2e444477"
+        },
+        "mask": {
+          "path": "masks/goblin_0007.png",
+          "sha256": "9b0f3840308694d45c7fb983dc675dc8bd1a9cdee18344f7ddd45fec826c1663"
+        },
+        "asset": {
+          "path": "masked/goblin_0007.png",
+          "sha256": "d80f81a9a77d4b122eb2295ff300708f76f6d1197d11a059d7470cad056e7acf"
+        }
+      }
+    },
+    {
+      "id": "goblin_0008",
+      "category": "goblin",
+      "created_at": "2026-12-23T20:35:12.700797+00:00",
+      "source": {
+        "type": "window_capture",
+        "application": "RuneLite",
+        "window_title": "RuneLite - AzDestroy0r",
+        "screenshot": "bffccb1db54f7bffefdb.png",
+        "screenshot_sha256": "bffccb1db54f7bffefdb4b16cba180d4bbb25da5de4b7879b56162b5f369cb93",
+        "image_width": 2560,
+        "image_height": 1369,
+        "crop": {
+          "x": 129,
+          "y": 647,
+          "width": 78,
+          "height": 64
+        },
+        "crop_width": 78,
+        "crop_height": 64,
+        "window_id": "34737926",
+        "pid": 35704
+      },
+      "visual": {
+        "orientation": "W",
+        "pose": "attacking",
+        "camera_perspective": "top-down isometric",
+        "camera_zoom": "fixed default",
+        "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 88/100 (agent estimate; separate from human_score, which is null). Mask assessment: strong; full horizontal silhouette with extended limb preserved cleanly; 1 connected components, 1771 foreground pixels (35.4768% coverage), sharpness 1045.521833. Orientation and pose are agent best-effort estimates from the screenshot."
+      },
+      "segmentation": {
+        "method": "grabcut",
+        "parameters": {
+          "padding_px": 12,
+          "iterations": 5
+        },
+        "status": "succeeded",
+        "failure_details": null,
+        "foreground_pixels": 1771,
+        "foreground_coverage_pct": 35.4768,
+        "connected_components": 1,
+        "sharpness": {
+          "method": "laplacian_variance",
+          "value": 1045.521833
+        },
+        "attempts": [
+          {
+            "timestamp": "2026-12-23T20:35:12.700797+00:00",
+            "method": "grabcut",
+            "parameters": {
+              "padding_px": 12,
+              "iterations": 5
+            },
+            "status": "succeeded",
+            "failure_details": null,
+            "foreground_pixels": 1771,
+            "foreground_coverage_pct": 35.4768,
+            "connected_components": 1,
+            "sharpness": {
+              "method": "laplacian_variance",
+              "value": 1045.521833
+            }
+          }
+        ]
+      },
+      "quality": {
+        "human_score": null,
+        "review_status": "pending"
+      },
+      "benchmark": {
+        "recognition_score": null,
+        "benchmark_id": null
+      },
+      "files": {
+        "original": {
+          "path": "original/goblin_0008.png",
+          "sha256": "ac06b218b21264f4f5f142ab76542e7d10e750ddb4647c29263cb92adf70b0e9"
+        },
+        "mask": {
+          "path": "masks/goblin_0008.png",
+          "sha256": "044adc096f508c3673e2f5cb55167b6f40edecb0bb14dcb9ed031e6950b8a07c"
+        },
+        "asset": {
+          "path": "masked/goblin_0008.png",
+          "sha256": "89d670cac1fcb7bca2709efa4953b0db96b50e90a6da1858700dcef270a7fe69"
+        }
+      }
+    },
+    {
+      "id": "goblin_0009",
+      "category": "goblin",
+      "created_at": "2026-12-23T20:35:12.814993+00:00",
+      "source": {
+        "type": "window_capture",
+        "application": "RuneLite",
+        "window_title": "RuneLite - AzDestroy0r",
+        "screenshot": "5618b55abf4ff971eb2d.png",
+        "screenshot_sha256": "5618b55abf4ff971eb2dbf550177b7c1bdadf0a98e87f0938a6669c06efbec3e",
+        "image_width": 2560,
+        "image_height": 1369,
+        "crop": {
+          "x": 1615,
+          "y": 538,
+          "width": 101,
+          "height": 76
+        },
+        "crop_width": 101,
+        "crop_height": 76,
+        "window_id": "34737926",
+        "pid": 35704
+      },
+      "visual": {
+        "orientation": "N",
+        "pose": "running",
+        "camera_perspective": "top-down isometric",
+        "camera_zoom": "fixed default",
+        "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 86/100 (agent estimate; separate from human_score, which is null). Mask assessment: good; full running silhouette with extended limbs preserved despite grass texture; 1 connected components, 2297 foreground pixels (29.9244% coverage), sharpness 354.45246. Orientation and pose are agent best-effort estimates from the screenshot."
+      },
+      "segmentation": {
+        "method": "grabcut",
+        "parameters": {
+          "padding_px": 12,
+          "iterations": 5
+        },
+        "status": "succeeded",
+        "failure_details": null,
+        "foreground_pixels": 2297,
+        "foreground_coverage_pct": 29.9244,
+        "connected_components": 1,
+        "sharpness": {
+          "method": "laplacian_variance",
+          "value": 354.45246
+        },
+        "attempts": [
+          {
+            "timestamp": "2026-12-23T20:35:12.814993+00:00",
+            "method": "grabcut",
+            "parameters": {
+              "padding_px": 12,
+              "iterations": 5
+            },
+            "status": "succeeded",
+            "failure_details": null,
+            "foreground_pixels": 2297,
+            "foreground_coverage_pct": 29.9244,
+            "connected_components": 1,
+            "sharpness": {
+              "method": "laplacian_variance",
+              "value": 354.45246
+            }
+          }
+        ]
+      },
+      "quality": {
+        "human_score": null,
+        "review_status": "pending"
+      },
+      "benchmark": {
+        "recognition_score": null,
+        "benchmark_id": null
+      },
+      "files": {
+        "original": {
+          "path": "original/goblin_0009.png",
+          "sha256": "d3aab051b11eb1e6733955ac787410836ca6b66d5d6cbf93bfd38fa8fe76fd9b"
+        },
+        "mask": {
+          "path": "masks/goblin_0009.png",
+          "sha256": "853d2aaceba09c5419da904546a129722a869662303499e17533c9fc4f6570f9"
+        },
+        "asset": {
+          "path": "masked/goblin_0009.png",
+          "sha256": "56faccdbd4e9ed4b9f20955cc34cf6ad794ed4fb0835070897a373e699faf8b7"
+        }
+      }
+    },
+    {
+      "id": "goblin_0010",
+      "category": "goblin",
+      "created_at": "2026-12-23T20:35:12.933157+00:00",
+      "source": {
+        "type": "window_capture",
+        "application": "RuneLite",
+        "window_title": "RuneLite - AzDestroy0r",
+        "screenshot": "5618b55abf4ff971eb2d.png",
+        "screenshot_sha256": "5618b55abf4ff971eb2dbf550177b7c1bdadf0a98e87f0938a6669c06efbec3e",
+        "image_width": 2560,
+        "image_height": 1369,
+        "crop": {
+          "x": 662,
+          "y": 686,
+          "width": 58,
+          "height": 79
+        },
+        "crop_width": 58,
+        "crop_height": 79,
+        "window_id": "34737926",
+        "pid": 35704
+      },
+      "visual": {
+        "orientation": "NE",
+        "pose": "walking",
+        "camera_perspective": "top-down isometric",
+        "camera_zoom": "fixed default",
+        "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 91/100 (agent estimate; separate from human_score, which is null). Mask assessment: strong; clean full-body silhouette on uniform dirt; 1 connected components, 1627 foreground pixels (35.5085% coverage), sharpness 817.03077. Orientation and pose are agent best-effort estimates from the screenshot."
+      },
+      "segmentation": {
+        "method": "grabcut",
+        "parameters": {
+          "padding_px": 12,
+          "iterations": 5
+        },
+        "status": "succeeded",
+        "failure_details": null,
+        "foreground_pixels": 1627,
+        "foreground_coverage_pct": 35.5085,
+        "connected_components": 1,
+        "sharpness": {
+          "method": "laplacian_variance",
+          "value": 817.03077
+        },
+        "attempts": [
+          {
+            "timestamp": "2026-12-23T20:35:12.933157+00:00",
+            "method": "grabcut",
+            "parameters": {
+              "padding_px": 12,
+              "iterations": 5
+            },
+            "status": "succeeded",
+            "failure_details": null,
+            "foreground_pixels": 1627,
+            "foreground_coverage_pct": 35.5085,
+            "connected_components": 1,
+            "sharpness": {
+              "method": "laplacian_variance",
+              "value": 817.03077
+            }
+          }
+        ]
+      },
+      "quality": {
+        "human_score": null,
+        "review_status": "pending"
+      },
+      "benchmark": {
+        "recognition_score": null,
+        "benchmark_id": null
+      },
+      "files": {
+        "original": {
+          "path": "original/goblin_0010.png",
+          "sha256": "c13ebe03ddf90e88dfac684f6b84f43bfbde0f7f571cf5a07d6a6d123cd98064"
+        },
+        "mask": {
+          "path": "masks/goblin_0010.png",
+          "sha256": "2132ff6862022944875780cfb8119fbeb89c89479f1444f8561af78d1ff3e9f8"
+        },
+        "asset": {
+          "path": "masked/goblin_0010.png",
+          "sha256": "8d0aa60313103ccd16eb34db29aa99b32a3322556382589527d17c6ec61ffc94"
+        }
+      }
+    },
+    {
+      "id": "goblin_0011",
+      "category": "goblin",
+      "created_at": "2026-12-23T20:35:13.039751+00:00",
+      "source": {
+        "type": "window_capture",
+        "application": "RuneLite",
+        "window_title": "RuneLite - AzDestroy0r",
+        "screenshot": "5618b55abf4ff971eb2d.png",
+        "screenshot_sha256": "5618b55abf4ff971eb2dbf550177b7c1bdadf0a98e87f0938a6669c06efbec3e",
+        "image_width": 2560,
+        "image_height": 1369,
+        "crop": {
+          "x": 852,
+          "y": 813,
+          "width": 74,
+          "height": 76
+        },
+        "crop_width": 74,
+        "crop_height": 76,
+        "window_id": "34737926",
+        "pid": 35704
+      },
+      "visual": {
+        "orientation": "S",
+        "pose": "idle",
+        "camera_perspective": "top-down isometric",
+        "camera_zoom": "fixed default",
+        "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 72/100 (agent estimate; separate from human_score, which is null). Mask assessment: fair; main body captured but two detached background dirt patches remain; 3 connected components, 2083 foreground pixels (37.0377% coverage), sharpness 794.205716. Orientation and pose are agent best-effort estimates from the screenshot."
+      },
+      "segmentation": {
+        "method": "grabcut",
+        "parameters": {
+          "padding_px": 12,
+          "iterations": 5
+        },
+        "status": "succeeded",
+        "failure_details": null,
+        "foreground_pixels": 2083,
+        "foreground_coverage_pct": 37.0377,
+        "connected_components": 3,
+        "sharpness": {
+          "method": "laplacian_variance",
+          "value": 794.205716
+        },
+        "attempts": [
+          {
+            "timestamp": "2026-12-23T20:35:13.039751+00:00",
+            "method": "grabcut",
+            "parameters": {
+              "padding_px": 12,
+              "iterations": 5
+            },
+            "status": "succeeded",
+            "failure_details": null,
+            "foreground_pixels": 2083,
+            "foreground_coverage_pct": 37.0377,
+            "connected_components": 3,
+            "sharpness": {
+              "method": "laplacian_variance",
+              "value": 794.205716
+            }
+          }
+        ]
+      },
+      "quality": {
+        "human_score": null,
+        "review_status": "pending"
+      },
+      "benchmark": {
+        "recognition_score": null,
+        "benchmark_id": null
+      },
+      "files": {
+        "original": {
+          "path": "original/goblin_0011.png",
+          "sha256": "271d3555f5a45713a24c26a602f47c768dd8aab3994c29e304255541c99aa186"
+        },
+        "mask": {
+          "path": "masks/goblin_0011.png",
+          "sha256": "c0607009701ae069b96f9d922f6eabdca21895dc2d6160dd9aee9f2f2c435df2"
+        },
+        "asset": {
+          "path": "masked/goblin_0011.png",
+          "sha256": "237ca4be60d43bbf414d66865ec5e67acc9aaef00e81ae0dcc5b5784616687d0"
+        }
+      }
+    },
+    {
+      "id": "goblin_0012",
+      "category": "goblin",
+      "created_at": "2026-12-23T20:35:13.173522+00:00",
+      "source": {
+        "type": "window_capture",
+        "application": "RuneLite",
+        "window_title": "RuneLite - AzDestroy0r",
+        "screenshot": "96c21d98043eb218cfe6.png",
+        "screenshot_sha256": "96c21d98043eb218cfe68de23355c0b8e430fdaa76c90ddf3bc2c7845ea737a9",
+        "image_width": 2560,
+        "image_height": 1369,
+        "crop": {
+          "x": 1454,
+          "y": 822,
+          "width": 78,
+          "height": 77
+        },
+        "crop_width": 78,
+        "crop_height": 77,
+        "window_id": "34737926",
+        "pid": 35704
+      },
+      "visual": {
+        "orientation": "SW",
+        "pose": "walking",
+        "camera_perspective": "top-down isometric",
+        "camera_zoom": "fixed default",
+        "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 88/100 (agent estimate; separate from human_score, which is null). Mask assessment: strong; full upright silhouette preserved on plain path; 1 connected components, 1955 foreground pixels (32.5508% coverage), sharpness 499.235403. Orientation and pose are agent best-effort estimates from the screenshot."
+      },
+      "segmentation": {
+        "method": "grabcut",
+        "parameters": {
+          "padding_px": 12,
+          "iterations": 5
+        },
+        "status": "succeeded",
+        "failure_details": null,
+        "foreground_pixels": 1955,
+        "foreground_coverage_pct": 32.5508,
+        "connected_components": 1,
+        "sharpness": {
+          "method": "laplacian_variance",
+          "value": 499.235403
+        },
+        "attempts": [
+          {
+            "timestamp": "2026-12-23T20:35:13.173522+00:00",
+            "method": "grabcut",
+            "parameters": {
+              "padding_px": 12,
+              "iterations": 5
+            },
+            "status": "succeeded",
+            "failure_details": null,
+            "foreground_pixels": 1955,
+            "foreground_coverage_pct": 32.5508,
+            "connected_components": 1,
+            "sharpness": {
+              "method": "laplacian_variance",
+              "value": 499.235403
+            }
+          }
+        ]
+      },
+      "quality": {
+        "human_score": null,
+        "review_status": "pending"
+      },
+      "benchmark": {
+        "recognition_score": null,
+        "benchmark_id": null
+      },
+      "files": {
+        "original": {
+          "path": "original/goblin_0012.png",
+          "sha256": "84cdfa0ec4f70849c19f2b4cc3b27dee150936a04aba4f58a1946447143f26b0"
+        },
+        "mask": {
+          "path": "masks/goblin_0012.png",
+          "sha256": "5a11d40504c36a38fbb092ff31af9cd1fa4fa8ed7d374fa664e7ce0d55fa1b78"
+        },
+        "asset": {
+          "path": "masked/goblin_0012.png",
+          "sha256": "c672eead8ddf911034ba88d431ee3cb7b8a8b032f920df2d4f63e06ca3cd10a2"
+        }
+      }
+    },
+    {
+      "id": "goblin_0013",
+      "category": "goblin",
+      "created_at": "2026-12-23T20:35:13.314277+00:00",
+      "source": {
+        "type": "window_capture",
+        "application": "RuneLite",
+        "window_title": "RuneLite - AzDestroy0r",
+        "screenshot": "96c21d98043eb218cfe6.png",
+        "screenshot_sha256": "96c21d98043eb218cfe68de23355c0b8e430fdaa76c90ddf3bc2c7845ea737a9",
+        "image_width": 2560,
+        "image_height": 1369,
+        "crop": {
+          "x": 913,
+          "y": 670,
+          "width": 77,
+          "height": 69
+        },
+        "crop_width": 77,
+        "crop_height": 69,
+        "window_id": "34737926",
+        "pid": 35704
+      },
+      "visual": {
+        "orientation": "NE",
+        "pose": "attacking",
+        "camera_perspective": "top-down isometric",
+        "camera_zoom": "fixed default",
+        "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 87/100 (agent estimate; separate from human_score, which is null). Mask assessment: good; dynamic pose with extended limbs captured on uniform dirt; 1 connected components, 2022 foreground pixels (38.0576% coverage), sharpness 583.730118. Orientation and pose are agent best-effort estimates from the screenshot."
+      },
+      "segmentation": {
+        "method": "grabcut",
+        "parameters": {
+          "padding_px": 12,
+          "iterations": 5
+        },
+        "status": "succeeded",
+        "failure_details": null,
+        "foreground_pixels": 2022,
+        "foreground_coverage_pct": 38.0576,
+        "connected_components": 1,
+        "sharpness": {
+          "method": "laplacian_variance",
+          "value": 583.730118
+        },
+        "attempts": [
+          {
+            "timestamp": "2026-12-23T20:35:13.314277+00:00",
+            "method": "grabcut",
+            "parameters": {
+              "padding_px": 12,
+              "iterations": 5
+            },
+            "status": "succeeded",
+            "failure_details": null,
+            "foreground_pixels": 2022,
+            "foreground_coverage_pct": 38.0576,
+            "connected_components": 1,
+            "sharpness": {
+              "method": "laplacian_variance",
+              "value": 583.730118
+            }
+          }
+        ]
+      },
+      "quality": {
+        "human_score": null,
+        "review_status": "pending"
+      },
+      "benchmark": {
+        "recognition_score": null,
+        "benchmark_id": null
+      },
+      "files": {
+        "original": {
+          "path": "original/goblin_0013.png",
+          "sha256": "ae1d3a0498cc1a89dd6111300cf538132c11e993f8ff223bccc7a8c27a8e71e7"
+        },
+        "mask": {
+          "path": "masks/goblin_0013.png",
+          "sha256": "abba16655c10e9d1fa0b3d6e2dac168902b1d39edef6e9c6c2a75887cd70c3d4"
+        },
+        "asset": {
+          "path": "masked/goblin_0013.png",
+          "sha256": "b0667c2e9411a23378184e6cf7b7c4af5e86f4de1d13e536a43ca492279d853a"
+        }
+      }
+    },
+    {
+      "id": "goblin_0014",
+      "category": "goblin",
+      "created_at": "2026-12-23T20:35:13.435699+00:00",
+      "source": {
+        "type": "window_capture",
+        "application": "RuneLite",
+        "window_title": "RuneLite - AzDestroy0r",
+        "screenshot": "96c21d98043eb218cfe6.png",
+        "screenshot_sha256": "96c21d98043eb218cfe68de23355c0b8e430fdaa76c90ddf3bc2c7845ea737a9",
+        "image_width": 2560,
+        "image_height": 1369,
+        "crop": {
+          "x": 933,
+          "y": 821,
+          "width": 79,
+          "height": 71
+        },
+        "crop_width": 79,
+        "crop_height": 71,
+        "window_id": "34737926",
+        "pid": 35704
+      },
+      "visual": {
+        "orientation": "E",
+        "pose": "blocking",
+        "camera_perspective": "top-down isometric",
+        "camera_zoom": "fixed default",
+        "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 83/100 (agent estimate; separate from human_score, which is null). Mask assessment: good; main shield-and-body silhouette captured with a small detached speck; 2 connected components, 2100 foreground pixels (37.4398% coverage), sharpness 730.099862. Orientation and pose are agent best-effort estimates from the screenshot."
+      },
+      "segmentation": {
+        "method": "grabcut",
+        "parameters": {
+          "padding_px": 12,
+          "iterations": 5
+        },
+        "status": "succeeded",
+        "failure_details": null,
+        "foreground_pixels": 2100,
+        "foreground_coverage_pct": 37.4398,
+        "connected_components": 2,
+        "sharpness": {
+          "method": "laplacian_variance",
+          "value": 730.099862
+        },
+        "attempts": [
+          {
+            "timestamp": "2026-12-23T20:35:13.435699+00:00",
+            "method": "grabcut",
+            "parameters": {
+              "padding_px": 12,
+              "iterations": 5
+            },
+            "status": "succeeded",
+            "failure_details": null,
+            "foreground_pixels": 2100,
+            "foreground_coverage_pct": 37.4398,
+            "connected_components": 2,
+            "sharpness": {
+              "method": "laplacian_variance",
+              "value": 730.099862
+            }
+          }
+        ]
+      },
+      "quality": {
+        "human_score": null,
+        "review_status": "pending"
+      },
+      "benchmark": {
+        "recognition_score": null,
+        "benchmark_id": null
+      },
+      "files": {
+        "original": {
+          "path": "original/goblin_0014.png",
+          "sha256": "aba3529de3be14fcd3e635d8b3a87945abab8b20ecb6784bee26fe97ad5d1ead"
+        },
+        "mask": {
+          "path": "masks/goblin_0014.png",
+          "sha256": "e3e1c737cc27696144374b69bfa2bc8caf8a713a51d7631308cdba24d0263780"
+        },
+        "asset": {
+          "path": "masked/goblin_0014.png",
+          "sha256": "e611c8a5de2610f1bccf2bda19525b42c9d0166386adc7002115762243cba0b7"
+        }
+      }
+    },
+    {
+      "id": "goblin_0015",
+      "category": "goblin",
+      "created_at": "2026-12-23T20:35:13.553137+00:00",
+      "source": {
+        "type": "window_capture",
+        "application": "RuneLite",
+        "window_title": "RuneLite - AzDestroy0r",
+        "screenshot": "96c21d98043eb218cfe6.png",
+        "screenshot_sha256": "96c21d98043eb218cfe68de23355c0b8e430fdaa76c90ddf3bc2c7845ea737a9",
+        "image_width": 2560,
+        "image_height": 1369,
+        "crop": {
+          "x": 1379,
+          "y": 740,
+          "width": 63,
+          "height": 68
+        },
+        "crop_width": 63,
+        "crop_height": 68,
+        "window_id": "34737926",
+        "pid": 35704
+      },
+      "visual": {
+        "orientation": "SW",
+        "pose": "blocking",
+        "camera_perspective": "top-down isometric",
+        "camera_zoom": "fixed default",
+        "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 92/100 (agent estimate; separate from human_score, which is null). Mask assessment: strong; clean shield and body silhouette on plain path; 1 connected components, 1547 foreground pixels (36.1111% coverage), sharpness 648.825618. Orientation and pose are agent best-effort estimates from the screenshot."
+      },
+      "segmentation": {
+        "method": "grabcut",
+        "parameters": {
+          "padding_px": 12,
+          "iterations": 5
+        },
+        "status": "succeeded",
+        "failure_details": null,
+        "foreground_pixels": 1547,
+        "foreground_coverage_pct": 36.1111,
+        "connected_components": 1,
+        "sharpness": {
+          "method": "laplacian_variance",
+          "value": 648.825618
+        },
+        "attempts": [
+          {
+            "timestamp": "2026-12-23T20:35:13.553137+00:00",
+            "method": "grabcut",
+            "parameters": {
+              "padding_px": 12,
+              "iterations": 5
+            },
+            "status": "succeeded",
+            "failure_details": null,
+            "foreground_pixels": 1547,
+            "foreground_coverage_pct": 36.1111,
+            "connected_components": 1,
+            "sharpness": {
+              "method": "laplacian_variance",
+              "value": 648.825618
+            }
+          }
+        ]
+      },
+      "quality": {
+        "human_score": null,
+        "review_status": "pending"
+      },
+      "benchmark": {
+        "recognition_score": null,
+        "benchmark_id": null
+      },
+      "files": {
+        "original": {
+          "path": "original/goblin_0015.png",
+          "sha256": "8b43ea9e703e8c9499d16a6cfbd6c2b3b0d277b689ba947b40462f23baeef5be"
+        },
+        "mask": {
+          "path": "masks/goblin_0015.png",
+          "sha256": "1bdca909fed509d427a622ec02963deaa1cc1354a807196081d4f5eaa285ad7e"
+        },
+        "asset": {
+          "path": "masked/goblin_0015.png",
+          "sha256": "82d433f5b0b03332df780344cb4b7b1c6d983cea63af4b2612789a72bc57f264"
+        }
+      }
+    }
+  ]
+}

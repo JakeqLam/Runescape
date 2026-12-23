@@ -8,17 +8,18 @@ from time import perf_counter
 from typing import Literal
 
 import cv2
-import numpy as np
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from .assets import build_assets_router
+from .capture import grab_client_area
 from .vision import edge_image, encode_frame, fixture_image
-from .windows import Bounds, CaptureError, WindowService
+from .windows import CaptureError, WindowService
 from .workbench import router
 
-app = FastAPI(title="RuneScape Vision Studio", version="0.3.0")
+app = FastAPI(title="RuneScape Vision Studio", version="0.4.1")
 app.include_router(router)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 
@@ -40,6 +41,9 @@ def windows() -> WindowService:
     return WindowService()
 
 
+app.include_router(build_assets_router(lambda: windows()))
+
+
 class CaptureRequest(BaseModel):
     window_id: str = Field(pattern=r"^[0-9]{1,20}$")
     pid: int = Field(gt=0, le=4294967295)
@@ -47,7 +51,7 @@ class CaptureRequest(BaseModel):
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "version": "0.3.0", "platform": sys.platform,
+    return {"status": "ok", "version": "0.4.1", "platform": sys.platform,
             "desktop_capture": sys.platform == "win32", "opencv": cv2.__version__}
 
 
@@ -78,19 +82,7 @@ def goblin(mode: Literal["source", "edges"] = "source"):
 def capture(request: CaptureRequest):
     started = perf_counter()
     try:
-        bounds = windows().resolve(request.window_id, request.pid)
-        if bounds.width * bounds.height > 16_000_000:
-            raise CaptureError("Client area exceeds the 16 megapixel preview limit.")
-        # MSS captures visible desktop pixels, not occluded window contents.
-        import mss
-
-        with mss.MSS() as screen:
-            virtual = screen.monitors[0]
-            desktop = Bounds(virtual["left"], virtual["top"], virtual["width"], virtual["height"])
-            if not bounds.within(desktop):
-                raise CaptureError("Client area is outside the visible desktop. Reposition the window.")
-            frame = np.asarray(screen.grab(asdict(bounds)))
-        image = cv2.cvtColor(frame, cv2.COLOR_BGRA2BGR)
+        image, bounds = grab_client_area(windows(), request.window_id, request.pid)
         encoded = encode_frame(image, jpeg=True)
         return {**encoded, "bounds": asdict(bounds),
                 "elapsed_ms": round((perf_counter() - started) * 1000, 1)}

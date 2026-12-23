@@ -74,3 +74,7 @@ Historical implementation is retained unchanged.
 ## Vision Workbench (0.3.0)
 
 Open **Vision Workbench** from the top bar for offline HSV thresholding, pixel inspection, ROI selection, and contour visualization. See [Workbench guide](docs/WORKBENCH.md).
+
+## Asset Library (0.4.1)
+
+Open **Asset Library** from the top bar to capture RuneLite screenshots or import local images, annotate native-resolution crop ROIs, preview GrabCut masks/transparent PNGs, review metadata and quality scores, and save assets under `assets/goblin/`. See [Asset Library guide](docs/ASSETS.md).

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { request, type DesktopWindow, type Frame, type Health } from "./api";
 import "./styles.css";
 import { Workbench } from "./Workbench";
+import { AssetLibrary } from "./AssetLibrary";
 
 type Source = "window" | "fixture";
 type Mode = "source" | "edges";
@@ -11,6 +12,7 @@ const errorText = (e: unknown) => e instanceof Error ? e.message : String(e);
 
 function App() {
   const [workbench, setWorkbench] = useState(false);
+  const [assetLibrary, setAssetLibrary] = useState(false);
   const [workbenchFrame, setWorkbenchFrame] = useState<Frame>();
   const [health, setHealth] = useState<Health | null>(null);
   const [healthError, setHealthError] = useState("");
@@ -114,6 +116,7 @@ function App() {
 
   const status = error ? "Error" : source === "fixture" ? (frame ? "Fixture loaded" : "Loading") : running ? "Capturing" : frame ? "Paused" : "Idle";
   const bounds = frame?.bounds;
+  if (assetLibrary) return <AssetLibrary close={() => setAssetLibrary(false)} />;
   if (workbench) return <Workbench initial={workbenchFrame} close={() => setWorkbench(false)} />;
   return (
     <div className="app">
@@ -123,6 +126,7 @@ function App() {
           <div><h1>Vision Studio</h1><div className="subbrand">RuneScape computer vision lab</div></div>
         </div>
         <div className="backend-status">
+          <button className="quiet" onClick={() => { setRunning(false); setAssetLibrary(true); }}>Asset Library</button>
           <button className="quiet" onClick={() => { setRunning(false); setWorkbenchFrame(source === "window" ? frame ?? undefined : undefined); setWorkbench(true); }}>Vision Workbench</button>
           <span className={health ? "dot connected" : "dot disconnected"} />
           <span>{health ? "Backend online" : "Backend unavailable"}</span>
