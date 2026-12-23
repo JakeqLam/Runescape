@@ -37,6 +37,16 @@ class Window:
     bounds: Bounds | None
 
 
+def cursor_position() -> tuple[int, int] | None:
+    """Return the desktop cursor position in physical pixels (no input is sent)."""
+    if sys.platform != "win32":
+        return None
+    point = wt.POINT()
+    if not ctypes.windll.user32.GetCursorPos(ctypes.byref(point)):
+        return None
+    return int(point.x), int(point.y)
+
+
 class WindowService:
     def __init__(self) -> None:
         if sys.platform != "win32":
