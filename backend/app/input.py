@@ -291,6 +291,48 @@ class InputEvent:
         }
 
 
+@dataclass(frozen=True)
+class LoopDecision:
+    """Typed decision returned by a click loop pick callback."""
+    target: dict | None = None
+    inactive_reason: str | None = None
+
+    @classmethod
+    def wait(cls) -> LoopDecision:
+        return cls()
+
+    @classmethod
+    def click(cls, target: dict) -> LoopDecision:
+        return cls(target=target)
+
+    @classmethod
+    def inactive(cls, reason: str) -> LoopDecision:
+        return cls(inactive_reason=reason)
+
+
+@dataclass(frozen=True)
+class LoopStatus:
+    running: bool
+    clicks: int
+    plans: int
+    attempts: int
+    last_target: dict | None
+    last_error: str | None
+    started_at: float | None
+    inactive: bool
+    inactive_reason: str | None
+    config: dict
+
+    def as_dict(self) -> dict:
+        return {
+            "running": self.running, "clicks": self.clicks, "plans": self.plans,
+            "attempts": self.attempts, "last_target": self.last_target,
+            "last_error": self.last_error, "started_at": self.started_at,
+            "inactive": self.inactive, "inactive_reason": self.inactive_reason,
+            "config": self.config,
+        }
+
+
 class InputManager:
     """Holds the arming/dry-run state, controller instances and an event log."""
 
@@ -359,9 +401,32 @@ class InputManager:
             with contextlib.suppress(Exception):
                 controller.release_all()
 
+    def position(self) -> dict:
+        """Return the current cursor position (or simulated position in dry-run)."""
+        with self.lock:
+            dry_run = self.dry_run
+        if dry_run:
+            pos = (0.0, 0.0)
+            try:
+                import ctypes
+                import ctypes.wintypes as wt
+
+                if sys.platform == "win32":
+                    point = wt.POINT()
+                    if ctypes.windll.user32.GetCursorPos(ctypes.byref(point)):
+                        pos = (float(point.x), float(point.y))
+            except (AttributeError, OSError, ValueError):
+                pass
+            return {"ok": True, "sent": False, "dry_run": True,
+                    "position": {"x": pos[0], "y": pos[1]}}
+        controller = self._controller("desktop", None)
+        x, y = controller.position()
+        return {"ok": True, "sent": False, "dry_run": False, "position": {"x": x, "y": y}}
+
     def perform(self, operation: str, *, target: dict, hwnd: int | None,
                 desktop: tuple[float, float] | None = None,
                 start: tuple[float, float] | None = None,
+                relative: tuple[float, float] | None = None,
                 button: str = "left", amount: int = 0, horizontal: bool = False,
                 duration_ms: float = 0.0, resolved: dict | None = None,
                 allow_unfocused: bool = False) -> dict:
@@ -382,6 +447,8 @@ class InputManager:
             params["desktop"] = {"x": round(desktop[0], 2), "y": round(desktop[1], 2)}
         if start is not None:
             params["start"] = {"x": round(start[0], 2), "y": round(start[1], 2)}
+        if relative is not None:
+            params["relative"] = {"dx": round(relative[0], 2), "dy": round(relative[1], 2)}
 
         if not dry_run and not armed:
             event = self._record(backend, operation, target, params, resolved, False, "rejected",
@@ -401,7 +468,7 @@ class InputManager:
         controller = None
         try:
             controller = self._controller(backend, hwnd)
-            self._dispatch(controller, operation, desktop, start, button, amount, horizontal, duration_ms)
+            self._dispatch(controller, operation, desktop, start, relative, button, amount, horizontal, duration_ms)
             event = self._record(backend, operation, target, params, resolved, True, "sent")
             return {"ok": True, "sent": True, "dry_run": False, "event": event.as_dict()}
         except Exception as exc:
@@ -416,8 +483,8 @@ class InputManager:
 
     @staticmethod
     def _dispatch(controller: Any, operation: str, desktop: tuple[float, float] | None,
-                  start: tuple[float, float] | None, button: str, amount: int,
-                  horizontal: bool, duration_ms: float) -> None:
+                  start: tuple[float, float] | None, relative: tuple[float, float] | None,
+                  button: str, amount: int, horizontal: bool, duration_ms: float) -> None:
         duration = max(0.0, duration_ms) / 1000.0
         if operation == "position":
             controller.position()
@@ -456,8 +523,9 @@ class InputManager:
         if operation == "release_all":
             controller.release_all()
             return
-        if operation == "move_relative":
-            raise InputError("move_relative uses relative deltas and is handled by the API layer.")
+        if operation == "move_relative" and relative is not None:
+            controller.move_relative(relative[0], relative[1], duration)
+            return
         raise InputError(f"Unsupported or incomplete operation: {operation}")
 
 
@@ -483,7 +551,7 @@ class ClickLoopRunner:
         self.inactive_reason: str | None = None
         self.config: dict = {}
 
-    def start(self, *, cooldown_ms: int, max_clicks: int | None, pick_fn: Callable[[], dict | None],
+    def start(self, *, cooldown_ms: int, max_clicks: int | None, pick_fn: Callable[[], LoopDecision],
               click_fn: Callable[[dict], dict], poll_ms: int = 150, start_delay_ms: int = 0) -> dict:
         with self._lock:
             if self.running:
@@ -506,7 +574,7 @@ class ClickLoopRunner:
                                         max(0, int(start_delay_ms)) / 1000.0),
                 name="goblin-click-loop", daemon=True)
             self._thread.start()
-        return self.status()
+        return self.status().as_dict()
 
     def _run(self, cooldown_s: float, max_clicks: int | None, pick_fn, click_fn, poll_s: float,
              start_delay_s: float = 0.0) -> None:
@@ -517,17 +585,18 @@ class ClickLoopRunner:
                 if self.inactive:
                     self._stop.wait(poll_s)
                     continue
-                target = None
+                decision = LoopDecision.wait()
                 try:
-                    target = pick_fn()
+                    decision = pick_fn()
                 except Exception as exc:  # noqa: BLE001
                     self.last_error = f"{type(exc).__name__}: {exc}"
-                if target and target.get("inactive"):
+                if decision.inactive_reason:
                     with self._lock:
                         self.inactive = True
-                        self.inactive_reason = str(target["inactive"])
+                        self.inactive_reason = decision.inactive_reason
                     self._stop.wait(poll_s)
                     continue
+                target = decision.target
                 if not target:
                     self._stop.wait(poll_s)
                     continue
@@ -561,12 +630,13 @@ class ClickLoopRunner:
             thread.join(timeout=timeout)
         with self._lock:
             self.running = False
-        return self.status()
+        return self.status().as_dict()
 
-    def status(self) -> dict:
+    def status(self) -> LoopStatus:
         with self._lock:
-            return {"running": self.running, "clicks": self.clicks, "plans": self.plans,
-                    "attempts": self.attempts, "last_target": self.last_target,
-                    "last_error": self.last_error, "inactive": self.inactive,
-                    "inactive_reason": self.inactive_reason, "config": self.config,
-                    "started_at": self.started_at}
+            return LoopStatus(
+                running=self.running, clicks=self.clicks, plans=self.plans,
+                attempts=self.attempts, last_target=self.last_target,
+                last_error=self.last_error, started_at=self.started_at,
+                inactive=self.inactive, inactive_reason=self.inactive_reason,
+                config=dict(self.config))

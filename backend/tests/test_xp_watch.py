@@ -8,7 +8,7 @@ import cv2
 import numpy as np
 from fastapi.testclient import TestClient
 
-from backend.app.input import ClickLoopRunner, InputManager
+from backend.app.input import ClickLoopRunner, InputManager, LoopDecision
 from backend.app.windows import Bounds
 from backend.app.xp_watch import detect_xp
 
@@ -42,16 +42,16 @@ def test_click_loop_becomes_inactive_on_xp_signal():
     runner = ClickLoopRunner()
     clicks = []
     runner.start(cooldown_ms=50, max_clicks=None, poll_ms=10,
-                 pick_fn=lambda: {"inactive": "XP visible in XP tracker — script inactive"},
+                 pick_fn=lambda: LoopDecision.inactive("XP visible in XP tracker - script inactive"),
                  click_fn=lambda t: clicks.append(t) or {"sent": True})
     deadline = time.time() + 2
-    while time.time() < deadline and not runner.status()["inactive"]:
+    while time.time() < deadline and not runner.status().inactive:
         time.sleep(0.01)
     status = runner.status()
-    assert status["inactive"] is True
-    assert "XP" in (status["inactive_reason"] or "")
-    assert status["clicks"] == 0 and clicks == []
-    assert status["running"] is True  # sleeping/inactive, not clicking
+    assert status.inactive is True
+    assert "XP" in (status.inactive_reason or "")
+    assert status.clicks == 0 and clicks == []
+    assert status.running is True  # sleeping/inactive, not clicking
     final = runner.stop()
     assert final["running"] is False
 
@@ -63,15 +63,15 @@ def test_api_goblin_loop_inactive_when_xp_box_visible(monkeypatch):
     img = cv2.imread("assets/goblin/original/goblin_0003.png")
     h, w = img.shape[:2]
     frame[150 - h // 2:150 - h // 2 + h, 200 - w // 2:200 - w // 2 + w] = img
-    monkeypatch.setattr(app_main, "grab_client_area", lambda *_: (frame, Bounds(100, 50, 400, 300)))
-    monkeypatch.setattr(app_main, "windows", lambda: types.SimpleNamespace(
+    monkeypatch.setattr(app_main.services, "grab_client_area", lambda *_: (frame, Bounds(100, 50, 400, 300)))
+    monkeypatch.setattr(app_main.services, "windows", lambda: types.SimpleNamespace(
         resolve=lambda *_: Bounds(100, 50, 400, 300), title=lambda *_: "Vision Test Window"))
-    monkeypatch.setattr(app_main, "detect_xp", lambda image: {
+    monkeypatch.setattr(app_main.services, "detect_xp", lambda image: {
         "found": True, "xp_visible": True, "score": 0.99, "digits_pixels": 120,
         "bbox": [10, 10, 290, 80], "elapsed_ms": 1.0})
-    monkeypatch.setattr(app_main, "INPUT", InputManager())
-    monkeypatch.setattr(app_main, "RUNNER", ClickLoopRunner())
-    monkeypatch.setattr(app_main, "LAST_XP", {})
+    monkeypatch.setattr(app_main.services, "input", InputManager())
+    monkeypatch.setattr(app_main.services, "runner", ClickLoopRunner())
+    monkeypatch.setattr(app_main.services, "xp_state", {})
     client = TestClient(app_main.app, base_url="http://localhost")
     client.post("/api/input/config", json={"dry_run": False, "armed": False})
     client.post("/api/input/config", json={"armed": True})

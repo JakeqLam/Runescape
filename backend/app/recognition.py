@@ -26,6 +26,26 @@ MODEL_PATH = Path(__file__).resolve().with_name("recognition_model.npz")
 GOOD_IDS = [f"goblin_{i:04d}" for i in range(1, 16) if f"goblin_{i:04d}" not in ("goblin_0011", "goblin_0014")]
 HOG_DIM = 7 * 7 * 36
 
+# Colour-model / proposal / verification configuration (values frozen at v0.5)
+COLOR_MIN_SUPPORT = 0.0008
+COLOR_SMOOTHING = 0.0002
+TEXTURE_STD = 8.0
+DENSITY_LIKELIHOOD = 3.0
+DENSITY_WINDOW = 40
+PEAK_LIMIT = 120
+PEAK_MIN_DISTANCE = 34
+PEAK_MIN_VALUE = 0.05
+MASK_LIKELIHOOD = 2.5
+METAL_GATE = 0.03
+DEDUPE_RADIUS = 38.0
+SLAB_MIN_WIDTH = 80
+SLAB_MAX_HEIGHT = 40
+SLAB_MIN_AREA = 400
+COMPONENT_MIN_AREA = 150
+COMPONENT_MAX_DIM = 92
+COMPONENT_MAX_ASPECT = 2.4
+MIN_BOX_SIZE = 44
+
 _YS, _XS = np.indices((64, 64))
 _CELL_BIN = (((_YS // 8) * 8 + (_XS // 8)) * 9)
 _BLOCK_IDX = [(by, bx) for by in range(7) for bx in range(7)]
@@ -67,7 +87,7 @@ def _lut() -> np.ndarray:
     hf /= hf.sum()
     hb = np.bincount(np.concatenate(bg), minlength=18 * 64).astype(np.float64)
     hb /= hb.sum()
-    out = np.where(hf > 0.0008, np.log((hf + 0.0002) / (hb + 0.0002)), 0.0)
+    out = np.where(hf > COLOR_MIN_SUPPORT, np.log((hf + COLOR_SMOOTHING) / (hb + COLOR_SMOOTHING)), 0.0)
     return out.astype(np.float32)
 
 
@@ -167,7 +187,7 @@ def patch_features(patch: np.ndarray) -> np.ndarray:
     return np.concatenate([hog, hist, spatial, stats])
 
 
-def density_map(img: np.ndarray, thr: float = 3.0, tex: float = 8.0, window: int = 40) -> np.ndarray:
+def density_map(img: np.ndarray, thr: float = DENSITY_LIKELIHOOD, tex: float = TEXTURE_STD, window: int = DENSITY_WINDOW) -> np.ndarray:
     hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
     like = _lut()[_quantize_hsv_array(hsv)].reshape(img.shape[:2])
     m = (like > thr).astype(np.float32)
@@ -191,7 +211,7 @@ def hud_mask(shape: tuple[int, ...]) -> np.ndarray:
     return m
 
 
-def peaks_nms(dens: np.ndarray, k: int = 120, min_dist: int = 34, min_val: float = 0.05,
+def peaks_nms(dens: np.ndarray, k: int = PEAK_LIMIT, min_dist: int = PEAK_MIN_DISTANCE, min_val: float = PEAK_MIN_VALUE,
               allowed: np.ndarray | None = None) -> list[tuple[int, int, float]]:
     """Greedy NMS over local maxima of the density map."""
     size = 2 * min_dist + 1
@@ -217,16 +237,6 @@ def peaks_nms(dens: np.ndarray, k: int = 120, min_dist: int = 34, min_val: float
         if len(kept) >= k:
             break
     return kept
-
-
-def _build_mask(img: np.ndarray) -> np.ndarray:
-    like = fg_likelihood(img)
-    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY).astype(np.float32)
-    mu = cv2.blur(gray, (5, 5))
-    mu2 = cv2.blur(gray * gray, (5, 5))
-    std = np.sqrt(np.maximum(mu2 - mu * mu, 0))
-    m = ((like > 2.5) & (std > 8)).astype(np.uint8)
-    return cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
 
 
 def _refine_center(mask: np.ndarray, px: int, py: int, radius: int = 44, iters: int = 4) -> tuple[float, float]:
@@ -295,8 +305,9 @@ def _preprocess(image: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, 
     mu = cv2.blur(gray, (5, 5))
     mu2 = cv2.blur(gray * gray, (5, 5))
     std = np.sqrt(np.maximum(mu2 - mu * mu, 0))
-    tex = (std > 8).astype(np.float32)
-    dens = cv2.blur(((like > 3.0).astype(np.float32) * tex), (40, 40), borderType=cv2.BORDER_CONSTANT)
+    tex = (std > TEXTURE_STD).astype(np.float32)
+    dens = cv2.blur(((like > DENSITY_LIKELIHOOD).astype(np.float32) * tex), (DENSITY_WINDOW, DENSITY_WINDOW),
+                    borderType=cv2.BORDER_CONSTANT)
     return hsv, like, tex, dens
 
 
@@ -306,10 +317,10 @@ def detect(image: np.ndarray, min_confidence: float = 0.0) -> dict:
     w, b = _model()
     _hsv, like, tex, dens = _preprocess(image)
     gm = hud_mask(image.shape)
-    peaks = peaks_nms(dens, 120, allowed=gm)
+    peaks = peaks_nms(dens, PEAK_LIMIT, allowed=gm)
     t_prop = perf_counter()
 
-    mask = cv2.morphologyEx(((like > 2.5) & (tex > 0)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+    mask = cv2.morphologyEx(((like > MASK_LIKELIHOOD) & (tex > 0)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
     mc = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
     _n, comp_lab, comp_stats, _ = cv2.connectedComponentsWithStats(mc, 8)
 
@@ -328,7 +339,7 @@ def detect(image: np.ndarray, min_confidence: float = 0.0) -> dict:
         patch = crop64(image, px, py)
         hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV).astype(np.int32)
         metal = float(((hsv[:, :, 1] < 85) & (hsv[:, :, 2] > 95)).mean())
-        if metal < 0.03:
+        if metal < METAL_GATE:
             continue
         cx, cy = _refine_center(mask, px, py)
         # pick the mask component under/near the refined centre
@@ -343,14 +354,14 @@ def detect(image: np.ndarray, min_confidence: float = 0.0) -> dict:
             cw = int(comp_stats[comp, cv2.CC_STAT_WIDTH]); ch = int(comp_stats[comp, cv2.CC_STAT_HEIGHT])
             ca = int(comp_stats[comp, cv2.CC_STAT_AREA])
             # reject wide flat scenery slabs such as the hut staircase
-            if cw >= 80 and ch <= 40 and ca >= 400:
+            if cw >= SLAB_MIN_WIDTH and ch <= SLAB_MAX_HEIGHT and ca >= SLAB_MIN_AREA:
                 continue
         cands.append({"peak": (px, py), "center": (cx, cy), "score": float(scores[i]), "metal": metal, "comp": comp})
 
     kept = []
     for c in cands:
         cx, cy = c["center"]
-        if any((cx - k["center"][0]) ** 2 + (cy - k["center"][1]) ** 2 <= 38 ** 2 for k in kept):
+        if any((cx - k["center"][0]) ** 2 + (cy - k["center"][1]) ** 2 <= DEDUPE_RADIUS ** 2 for k in kept):
             continue
         kept.append(c)
 
@@ -362,16 +373,17 @@ def detect(image: np.ndarray, min_confidence: float = 0.0) -> dict:
             x = int(comp_stats[comp, cv2.CC_STAT_LEFT]); y = int(comp_stats[comp, cv2.CC_STAT_TOP])
             cw = int(comp_stats[comp, cv2.CC_STAT_WIDTH]); ch = int(comp_stats[comp, cv2.CC_STAT_HEIGHT])
             ca = int(comp_stats[comp, cv2.CC_STAT_AREA])
-            if 150 <= ca and cw <= 92 and ch <= 92 and max(cw / max(ch, 1), ch / max(cw, 1)) <= 2.4:
+            if (ca >= COMPONENT_MIN_AREA and cw <= COMPONENT_MAX_DIM and ch <= COMPONENT_MAX_DIM
+                    and max(cw / max(ch, 1), ch / max(cw, 1)) <= COMPONENT_MAX_ASPECT):
                 box = [x, y, x + cw, y + ch]
         if box is None:
             box = _mask_box(mask, *c["center"])
         # expand small component boxes to a minimum footprint centred on the box
         bcx = (box[0] + box[2]) // 2; bcy = (box[1] + box[3]) // 2
-        if box[2] - box[0] < 44:
-            box[0], box[2] = bcx - 22, bcx + 22
-        if box[3] - box[1] < 44:
-            box[1], box[3] = bcy - 22, bcy + 22
+        if box[2] - box[0] < MIN_BOX_SIZE:
+            box[0], box[2] = bcx - MIN_BOX_SIZE // 2, bcx + MIN_BOX_SIZE // 2
+        if box[3] - box[1] < MIN_BOX_SIZE:
+            box[1], box[3] = bcy - MIN_BOX_SIZE // 2, bcy + MIN_BOX_SIZE // 2
         patch = crop64(image, bcx, bcy)
         asset_id, similarity = _template_similarity(patch)
         detections.append({

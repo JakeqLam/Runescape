@@ -7,25 +7,11 @@ from ctypes import wintypes as wt
 from dataclasses import dataclass
 from pathlib import Path
 
+from .coordinates import Bounds
+
 
 class CaptureError(RuntimeError):
     """A window cannot currently be captured."""
-
-
-@dataclass(frozen=True)
-class Bounds:
-    left: int
-    top: int
-    width: int
-    height: int
-
-    def within(self, other: Bounds) -> bool:
-        return (
-            self.width > 0 and self.height > 0
-            and self.left >= other.left and self.top >= other.top
-            and self.left + self.width <= other.left + other.width
-            and self.top + self.height <= other.top + other.height
-        )
 
 
 @dataclass(frozen=True)

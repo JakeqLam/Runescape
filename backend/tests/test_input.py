@@ -16,6 +16,7 @@ from backend.app.input import (
     DesktopInput,
     InputError,
     InputManager,
+    LoopDecision,
     WindowInput,
 )
 from backend.app.windows import Bounds, CaptureError
@@ -229,6 +230,9 @@ class FakeController:
     def move(self, x, y, duration=0.0):
         self.calls.append(("move", x, y, duration))
 
+    def move_relative(self, dx, dy, duration=0.0):
+        self.calls.append(("move_relative", dx, dy, duration))
+
     def hover(self, x, y, duration_ms=0):
         self.calls.append(("hover", x, y, duration_ms))
 
@@ -283,7 +287,8 @@ def test_click_loop_runner_cooldown_and_max_clicks():
 
     def pick_fn():
         picks.append(time.perf_counter())
-        return next(targets, None)
+        target = next(targets, None)
+        return LoopDecision.click(target) if target else LoopDecision.wait()
 
     def click_fn(target):
         return {"sent": True, "target": target}
@@ -292,7 +297,7 @@ def test_click_loop_runner_cooldown_and_max_clicks():
     deadline = time.time() + 3
     while runner.running and time.time() < deadline:
         time.sleep(0.01)
-    status = runner.status()
+    status = runner.status().as_dict()
     assert status["running"] is False
     assert status["clicks"] == 3 and status["attempts"] == 3
     assert len(picks) >= 3
@@ -301,7 +306,7 @@ def test_click_loop_runner_cooldown_and_max_clicks():
 
 def test_click_loop_runner_stop():
     runner = ClickLoopRunner()
-    runner.start(cooldown_ms=5000, max_clicks=None, pick_fn=lambda: None, click_fn=lambda t: {"sent": True}, poll_ms=50)
+    runner.start(cooldown_ms=5000, max_clicks=None, pick_fn=LoopDecision.wait, click_fn=lambda t: {"sent": True}, poll_ms=50)
     time.sleep(0.05)
     status = runner.stop()
     assert status["running"] is False
@@ -322,9 +327,9 @@ class FakeWindowService:
 def api(monkeypatch):
     from backend.app import main as app_main
 
-    monkeypatch.setattr(app_main, "windows", lambda: FakeWindowService())
-    monkeypatch.setattr(app_main, "INPUT", InputManager())
-    monkeypatch.setattr(app_main, "RUNNER", ClickLoopRunner())
+    monkeypatch.setattr(app_main.services, "windows", lambda: FakeWindowService())
+    monkeypatch.setattr(app_main.services, "input", InputManager())
+    monkeypatch.setattr(app_main.services, "runner", ClickLoopRunner())
     client = TestClient(app_main.app, base_url="http://localhost")
     return client, app_main
 
@@ -393,7 +398,7 @@ def test_api_stop_disarms_and_releases(api, monkeypatch):
     client, app_main = api
     client.post("/api/input/config", json={"dry_run": False, "armed": True})
     released = []
-    monkeypatch.setattr(app_main.INPUT, "release_all", lambda: released.append(True))
+    monkeypatch.setattr(app_main.services.input, "release_all", lambda: released.append(True))
     response = client.post("/api/input/stop")
     assert response.status_code == 200
     state = client.get("/api/input/state").json()
@@ -413,8 +418,8 @@ def test_api_goblin_dry_run_loop_plans_click(api, monkeypatch):
     img = cv2.imread("assets/goblin/original/goblin_0003.png")
     h, w = img.shape[:2]
     frame[150 - h // 2:150 - h // 2 + h, 200 - w // 2:200 - w // 2 + w] = img
-    monkeypatch.setattr(app_main, "grab_client_area", lambda *_: (frame, Bounds(100, 50, 400, 300)))
-    monkeypatch.setattr(app_main, "windows", lambda: types.SimpleNamespace(
+    monkeypatch.setattr(app_main.services, "grab_client_area", lambda *_: (frame, Bounds(100, 50, 400, 300)))
+    monkeypatch.setattr(app_main.services, "windows", lambda: types.SimpleNamespace(
         resolve=lambda *_: Bounds(100, 50, 400, 300), title=lambda *_: "Vision Test Window"))
     response = client.post("/api/input/goblin/start", json={
         "window_id": "123", "pid": 456, "min_confidence": 0.0, "cooldown_ms": 10,
@@ -432,3 +437,27 @@ def test_api_goblin_dry_run_loop_plans_click(api, monkeypatch):
     assert status["plans"] == 1 and status["clicks"] == 0
     assert status["last_target"]["confidence"] > 0
     assert status["last_target"]["desktop"]["x"] == 100 + status["last_target"]["client"]["x"]
+
+
+def test_api_move_relative_dry_run_contract(api, monkeypatch):
+    client, app_main = api
+    response = client.post("/api/input/action", json={
+        "window_id": "123", "pid": 456, "action": "move_relative", "x": 0, "y": 0, "dx": 12, "dy": -8,
+    })
+    assert response.status_code == 200
+    payload = response.json()
+    assert set(payload) == {"ok", "sent", "dry_run", "resolved", "backend"}
+    assert payload["dry_run"] is True and payload["sent"] is False
+    assert payload["resolved"] == {"dx": 12.0, "dy": -8.0}
+    assert app_main.services.input.log[-1].operation == "move_relative"
+
+
+def test_manager_dispatches_move_relative(monkeypatch):
+    manager = InputManager()
+    manager.configure(dry_run=False, armed=True)
+    fake = FakeController()
+    monkeypatch.setattr(manager, "_controller", lambda backend, hwnd: fake)
+    monkeypatch.setattr(inp, "foreground_window", lambda: 1)
+    result = manager.perform("move_relative", target={"hwnd": 1}, hwnd=1, relative=(10, -5), resolved={"dx": 10, "dy": -5})
+    assert result["sent"] is True
+    assert fake.calls == [("move_relative", 10, -5, 0.0)]

@@ -108,8 +108,8 @@ def test_capture_endpoint_with_recognition(monkeypatch):
     img = cv2.imread("assets/goblin/original/goblin_0003.png")
     h, w = img.shape[:2]
     frame[300 - h // 2:300 - h // 2 + h, 450 - w // 2:450 - w // 2 + w] = img
-    monkeypatch.setattr(app_main, "grab_client_area", lambda *_: (frame, Bounds(100, 50, frame.shape[1], frame.shape[0])))
-    monkeypatch.setattr(app_main, "cursor_position", lambda: (105, 55))
+    monkeypatch.setattr(app_main.services, "grab_client_area", lambda *_: (frame, Bounds(100, 50, frame.shape[1], frame.shape[0])))
+    monkeypatch.setattr(app_main.services, "cursor_position", lambda: (105, 55))
     client = TestClient(app_main.app, base_url="http://localhost")
     response = client.post("/api/capture", json={"window_id": "123", "pid": 456, "recognize": True})
     assert response.status_code == 200
@@ -123,7 +123,7 @@ def test_capture_endpoint_with_recognition(monkeypatch):
 
 def test_capture_endpoint_without_recognition_unchanged(monkeypatch):
     frame = _terrain_frame(320, 200)
-    monkeypatch.setattr(app_main, "grab_client_area", lambda *_: (frame, Bounds(0, 0, 320, 200)))
+    monkeypatch.setattr(app_main.services, "grab_client_area", lambda *_: (frame, Bounds(0, 0, 320, 200)))
     client = TestClient(app_main.app, base_url="http://localhost")
     response = client.post("/api/capture", json={"window_id": "123", "pid": 456})
     assert response.status_code == 200

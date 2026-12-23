@@ -56,14 +56,14 @@ def test_window_discovery_contract(monkeypatch):
     service = Mock()
     item = Window("123", 456, "Demo", False, Bounds(-100, 70, 800, 600))
     service.enumerate.return_value = [item]
-    monkeypatch.setattr(main, "windows", lambda: service)
+    monkeypatch.setattr(main.services, "windows", lambda: service)
     assert client.get("/api/windows").json() == {"windows": [asdict(item)]}
 
 
 def test_capture_rejects_closed_window(monkeypatch):
     service = Mock()
     service.resolve.side_effect = CaptureError("Selected window closed.")
-    monkeypatch.setattr(main, "windows", lambda: service)
+    monkeypatch.setattr(main.services, "windows", lambda: service)
     response = client.post("/api/capture", json={"window_id": "123", "pid": 456})
     assert response.status_code == 409
     assert "closed" in response.json()["detail"]
@@ -74,7 +74,7 @@ def test_capture_moves_with_client_area(monkeypatch):
 
     service = Mock()
     service.resolve.side_effect = [Bounds(10, 20, 12, 10), Bounds(40, 50, 8, 6)]
-    monkeypatch.setattr(main, "windows", lambda: service)
+    monkeypatch.setattr(main.services, "windows", lambda: service)
     captured = []
 
     class FakeScreen:

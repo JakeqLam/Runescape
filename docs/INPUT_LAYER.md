@@ -64,6 +64,16 @@ Transformations are implemented in `backend/app/coordinates.py` with unit tests:
 For an uncropped client-area capture, image == client. Clicks in the preview are converted with
 the measured preview container size, so displayed letterboxing does not shift coordinates.
 
+## Typed loop contracts & lifecycle
+
+`ClickLoopRunner` is generic: its `pick_fn` returns a typed `LoopDecision`
+(`wait()`, `click(target)`, `inactive(reason)`) and `status()` returns a frozen `LoopStatus`
+with `.as_dict()` for API serialization. `GoblinClickService` (`interaction.py`) supplies the
+application-specific pick/click callbacks and XP watcher. `AppServices` (`services.py`) owns the
+shared state; FastAPI `lifespan` in `main.py` attaches it to `app.state.services` and stops the
+loop / releases buttons on shutdown. `move_relative` goes through the same `InputManager.perform`
+safety/foreground path as other actions.
+
 ## API endpoints
 
 | Endpoint | Purpose |

@@ -131,7 +131,7 @@ def test_runelite_window_detection_and_preselection(asset_env, monkeypatch):
     runelite = Window("101", 42, "RuneLite - AzDestroy0r", False, Bounds(0, 0, 800, 600))
     notepad = Window("102", 43, "Notepad - RuneLite notes", False, Bounds(0, 0, 400, 300))
     service = FakeWindowService([notepad, runelite], apps={42: "RuneLite.exe", 43: "notepad.exe"})
-    monkeypatch.setattr(main, "windows", lambda: service)
+    monkeypatch.setattr(main.services, "windows", lambda: service)
 
     data = client.get("/api/assets/windows").json()
     assert data["runelite_count"] == 1
@@ -163,7 +163,7 @@ def test_capture_stores_lossless_provenance_and_rejects_unavailable_window(asset
         titles={"101": "RuneLite - AzDestroy0r"},
         apps={42: "RuneLite.exe"},
     )
-    monkeypatch.setattr(main, "windows", lambda: service)
+    monkeypatch.setattr(main.services, "windows", lambda: service)
 
     class FakeScreen:
         def __init__(self):
