@@ -12,6 +12,10 @@ dist/
 .coverage
 htmlcov/
 
+# JavaScript
+node_modules/
+.vite/
+
 # Local configuration
 .env
 .env.local
