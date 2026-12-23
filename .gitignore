@@ -1,0 +1,29 @@
+# Python environment
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Testing and linting
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local configuration
+.env
+.env.local
+
+# IDE
+.vscode/
+.idea/
+
+# Generated outputs
+outputs/
+logs/
+
+# Operating system
+Thumbs.db
+.DS_Store
