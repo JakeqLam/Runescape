@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { request, type DesktopWindow, type Frame, type Health } from "./api";
 import "./styles.css";
+import { AssetLibrary } from "./AssetLibrary";
+import { LiveRecognition } from "./LiveRecognition";
 
 type Source = "window" | "fixture";
 type Mode = "source" | "edges";
@@ -9,6 +11,8 @@ const windowKey = (w: DesktopWindow) => w.id + ":" + w.pid;
 const errorText = (e: unknown) => e instanceof Error ? e.message : String(e);
 
 function App() {
+  const [assetLibrary, setAssetLibrary] = useState(false);
+  const [liveRecognition, setLiveRecognition] = useState(false);
   const [health, setHealth] = useState<Health | null>(null);
   const [healthError, setHealthError] = useState("");
   const [source, setSource] = useState<Source>("fixture");
@@ -111,6 +115,8 @@ function App() {
 
   const status = error ? "Error" : source === "fixture" ? (frame ? "Fixture loaded" : "Loading") : running ? "Capturing" : frame ? "Paused" : "Idle";
   const bounds = frame?.bounds;
+  if (liveRecognition) return <LiveRecognition close={() => setLiveRecognition(false)} />;
+  if (assetLibrary) return <AssetLibrary close={() => setAssetLibrary(false)} />;
   return (
     <div className="app">
       <header className="topbar">
@@ -119,6 +125,8 @@ function App() {
           <div><h1>Vision Studio</h1><div className="subbrand">RuneScape computer vision lab</div></div>
         </div>
         <div className="backend-status">
+          <button className="quiet" onClick={() => { setRunning(false); setLiveRecognition(true); }}>Live Recognition</button>
+          <button className="quiet" onClick={() => { setRunning(false); setAssetLibrary(true); }}>Asset Library</button>
           <span className={health ? "dot connected" : "dot disconnected"} />
           <span>{health ? "Backend online" : "Backend unavailable"}</span>
           <button className="quiet small" onClick={() => setRefreshHealth(n => n + 1)}>Retry</button>

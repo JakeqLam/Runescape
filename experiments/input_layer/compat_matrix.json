@@ -1,0 +1,66 @@
+{
+ "note": "WindowInput.PostMessageW against controlled Win32 test window; no physical mouse input.",
+ "events_probed": [
+  "move",
+  "lbutton_down/up",
+  "wheel",
+  "rbutton_down/up"
+ ],
+ "received_events": {
+  "foreground": {
+   "events": [
+    "lbutton_down",
+    "lbutton_up",
+    "move",
+    "rbutton_down",
+    "rbutton_up",
+    "wheel"
+   ],
+   "error": null
+  },
+  "unfocused": {
+   "events": [
+    "lbutton_down",
+    "lbutton_up",
+    "move",
+    "rbutton_down",
+    "rbutton_up",
+    "wheel"
+   ],
+   "error": null
+  },
+  "partially_obscured": {
+   "events": [
+    "lbutton_down",
+    "lbutton_up",
+    "move",
+    "rbutton_down",
+    "rbutton_up",
+    "wheel"
+   ],
+   "error": null
+  },
+  "fully_obscured": {
+   "events": [
+    "lbutton_down",
+    "lbutton_up",
+    "move",
+    "rbutton_down",
+    "rbutton_up",
+    "wheel"
+   ],
+   "error": null
+  },
+  "minimized": {
+   "events": [],
+   "error": "InputError: Point is outside the target client area."
+  }
+ },
+ "matrix": {
+  "foreground": "received",
+  "unfocused": "received",
+  "partially_obscured": "received",
+  "fully_obscured": "received",
+  "minimized": "rejected: InputError: Point is outside the target client area."
+ }
+}
