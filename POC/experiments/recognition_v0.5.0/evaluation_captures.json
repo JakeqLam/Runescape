@@ -1,0 +1,70 @@
+[
+  {
+    "index": 1,
+    "screenshot": "9471e595ac73f9098a5e.png",
+    "source_sha256": "9471e595ac73f9098a5e0680e46f1a6420c1aae96c826c157ec03e17638b2eb7",
+    "width": 2560,
+    "height": 1369,
+    "bounds": {
+      "left": 0,
+      "top": 23,
+      "width": 2560,
+      "height": 1369
+    },
+    "window_id": "34737926",
+    "pid": 35704,
+    "window_title": "RuneLite - AzDestroy0r",
+    "captured_at": "2026-12-23T20:43:28.393665+00:00"
+  },
+  {
+    "index": 2,
+    "screenshot": "29d2c6662c8204304b95.png",
+    "source_sha256": "29d2c6662c8204304b95f5ec473b74e194639216781da9c64361759dd09ba5a3",
+    "width": 2560,
+    "height": 1369,
+    "bounds": {
+      "left": 0,
+      "top": 23,
+      "width": 2560,
+      "height": 1369
+    },
+    "window_id": "34737926",
+    "pid": 35704,
+    "window_title": "RuneLite - AzDestroy0r",
+    "captured_at": "2026-12-23T20:43:30.709591+00:00"
+  },
+  {
+    "index": 3,
+    "screenshot": "90500b58d23d046c577b.png",
+    "source_sha256": "90500b58d23d046c577baba9e502f27d98bfd9de5141f60468f7bb3bee0e6b20",
+    "width": 2560,
+    "height": 1369,
+    "bounds": {
+      "left": 0,
+      "top": 23,
+      "width": 2560,
+      "height": 1369
+    },
+    "window_id": "34737926",
+    "pid": 35704,
+    "window_title": "RuneLite - AzDestroy0r",
+    "captured_at": "2026-12-23T20:43:33.029430+00:00"
+  },
+  {
+    "index": 4,
+    "screenshot": "9877ea668122b0b0980c.png",
+    "source_sha256": "9877ea668122b0b0980ce5910f2a0f00da121ba2aac912aec0ce38f6d561b1d3",
+    "width": 2560,
+    "height": 1369,
+    "bounds": {
+      "left": 0,
+      "top": 23,
+      "width": 2560,
+      "height": 1369
+    },
+    "window_id": "34737926",
+    "pid": 35704,
+    "window_title": "RuneLite - AzDestroy0r",
+    "captured_at": "2026-12-23T20:43:35.352172+00:00"
+  }
+]

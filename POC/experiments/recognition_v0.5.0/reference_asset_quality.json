@@ -1,0 +1,601 @@
+[
+  {
+    "id": "goblin_0001",
+    "shape": [
+      84,
+      88
+    ],
+    "fg_pixels": 2565,
+    "fg_pct": 34.7,
+    "mask_bbox": [
+      0,
+      2,
+      82,
+      86
+    ],
+    "components": [
+      {
+        "area": 2321,
+        "bbox": [
+          1,
+          2,
+          81,
+          59
+        ],
+        "centroid": [
+          35.8,
+          34.0
+        ]
+      },
+      {
+        "area": 226,
+        "bbox": [
+          37,
+          61,
+          23,
+          21
+        ],
+        "centroid": [
+          46.3,
+          71.7
+        ]
+      },
+      {
+        "area": 10,
+        "bbox": [
+          0,
+          69,
+          5,
+          10
+        ],
+        "centroid": [
+          2.0,
+          73.5
+        ]
+      },
+      {
+        "area": 8,
+        "bbox": [
+          5,
+          80,
+          1,
+          8
+        ],
+        "centroid": [
+          5.0,
+          83.5
+        ]
+      }
+    ],
+    "orientation": "SE",
+    "pose": "walking",
+    "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 68/100 (agent estimate; separate from human_score, which is null). Mask assessment: fair; 4 connected components, main silhouette mostly covered but lower leg fragment separated and a thin background artifact remains along the water edge. Orientation and pose are agent best-effort estimates from the screenshot."
+  },
+  {
+    "id": "goblin_0002",
+    "shape": [
+      65,
+      59
+    ],
+    "fg_pixels": 1753,
+    "fg_pct": 45.7,
+    "mask_bbox": [
+      2,
+      2,
+      61,
+      56
+    ],
+    "components": [
+      {
+        "area": 1753,
+        "bbox": [
+          2,
+          2,
+          61,
+          56
+        ],
+        "centroid": [
+          31.4,
+          26.7
+        ]
+      }
+    ],
+    "orientation": "S",
+    "pose": "idle",
+    "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 90/100 (agent estimate; separate from human_score, which is null). Mask assessment: strong; 1 connected component, clean full-body silhouette with good edge adherence on uniform grass background. Orientation and pose are agent best-effort estimates from the screenshot."
+  },
+  {
+    "id": "goblin_0003",
+    "shape": [
+      62,
+      72
+    ],
+    "fg_pixels": 1754,
+    "fg_pct": 39.3,
+    "mask_bbox": [
+      2,
+      2,
+      58,
+      65
+    ],
+    "components": [
+      {
+        "area": 1754,
+        "bbox": [
+          2,
+          2,
+          58,
+          65
+        ],
+        "centroid": [
+          29.0,
+          32.2
+        ]
+      }
+    ],
+    "orientation": "NW",
+    "pose": "walking",
+    "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 86/100 (agent estimate; separate from human_score, which is null). Mask assessment: good; 1 connected component, solid body/limb coverage with only minor edge softness around the left gauntlet. Orientation and pose are agent best-effort estimates from the screenshot."
+  },
+  {
+    "id": "goblin_0004",
+    "shape": [
+      59,
+      70
+    ],
+    "fg_pixels": 1897,
+    "fg_pct": 45.9,
+    "mask_bbox": [
+      1,
+      2,
+      56,
+      66
+    ],
+    "components": [
+      {
+        "area": 1897,
+        "bbox": [
+          1,
+          2,
+          56,
+          66
+        ],
+        "centroid": [
+          31.0,
+          34.9
+        ]
+      }
+    ],
+    "orientation": "N",
+    "pose": "idle",
+    "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 82/100 (agent estimate; separate from human_score, which is null). Mask assessment: good; 1 connected component, full silhouette captured on plain dirt, with slight over-inclusion between closely packed limbs. Orientation and pose are agent best-effort estimates from the screenshot."
+  },
+  {
+    "id": "goblin_0005",
+    "shape": [
+      70,
+      67
+    ],
+    "fg_pixels": 1906,
+    "fg_pct": 40.6,
+    "mask_bbox": [
+      2,
+      2,
+      65,
+      62
+    ],
+    "components": [
+      {
+        "area": 1906,
+        "bbox": [
+          2,
+          2,
+          65,
+          62
+        ],
+        "centroid": [
+          33.4,
+          31.3
+        ]
+      }
+    ],
+    "orientation": "W",
+    "pose": "idle",
+    "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 84/100 (agent estimate; separate from human_score, which is null). Mask assessment: good; 1 connected component, full silhouette with the interior gap between limbs preserved and only minor edge softness on the armor/weapon tips. Orientation and pose are agent best-effort estimates from the screenshot."
+  },
+  {
+    "id": "goblin_0006",
+    "shape": [
+      68,
+      70
+    ],
+    "fg_pixels": 1641,
+    "fg_pct": 34.5,
+    "mask_bbox": [
+      3,
+      5,
+      59,
+      59
+    ],
+    "components": [
+      {
+        "area": 1636,
+        "bbox": [
+          3,
+          5,
+          59,
+          59
+        ],
+        "centroid": [
+          32.8,
+          31.9
+        ]
+      },
+      {
+        "area": 5,
+        "bbox": [
+          48,
+          51,
+          2,
+          3
+        ],
+        "centroid": [
+          48.4,
+          51.8
+        ]
+      }
+    ],
+    "orientation": "E",
+    "pose": "walking",
+    "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 84/100 (agent estimate; separate from human_score, which is null). Mask assessment: good; full compact silhouette captured with one tiny detached speck; 2 connected components, 1641 foreground pixels (34.4748% coverage), sharpness 516.116798. Orientation and pose are agent best-effort estimates from the screenshot."
+  },
+  {
+    "id": "goblin_0007",
+    "shape": [
+      88,
+      78
+    ],
+    "fg_pixels": 1780,
+    "fg_pct": 25.9,
+    "mask_bbox": [
+      0,
+      7,
+      81,
+      62
+    ],
+    "components": [
+      {
+        "area": 1779,
+        "bbox": [
+          11,
+          7,
+          70,
+          62
+        ],
+        "centroid": [
+          42.0,
+          37.3
+        ]
+      },
+      {
+        "area": 1,
+        "bbox": [
+          0,
+          34,
+          1,
+          1
+        ],
+        "centroid": [
+          0.0,
+          34.0
+        ]
+      }
+    ],
+    "orientation": "SE",
+    "pose": "attacking",
+    "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 86/100 (agent estimate; separate from human_score, which is null). Mask assessment: good; main body silhouette captured with a small separated lower fragment; 2 connected components, 1780 foreground pixels (25.9324% coverage), sharpness 714.53775. Orientation and pose are agent best-effort estimates from the screenshot."
+  },
+  {
+    "id": "goblin_0008",
+    "shape": [
+      78,
+      64
+    ],
+    "fg_pixels": 1771,
+    "fg_pct": 35.5,
+    "mask_bbox": [
+      7,
+      7,
+      64,
+      51
+    ],
+    "components": [
+      {
+        "area": 1771,
+        "bbox": [
+          7,
+          7,
+          64,
+          51
+        ],
+        "centroid": [
+          36.7,
+          32.8
+        ]
+      }
+    ],
+    "orientation": "W",
+    "pose": "attacking",
+    "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 88/100 (agent estimate; separate from human_score, which is null). Mask assessment: strong; full horizontal silhouette with extended limb preserved cleanly; 1 connected components, 1771 foreground pixels (35.4768% coverage), sharpness 1045.521833. Orientation and pose are agent best-effort estimates from the screenshot."
+  },
+  {
+    "id": "goblin_0009",
+    "shape": [
+      101,
+      76
+    ],
+    "fg_pixels": 2297,
+    "fg_pct": 29.9,
+    "mask_bbox": [
+      8,
+      7,
+      79,
+      64
+    ],
+    "components": [
+      {
+        "area": 2297,
+        "bbox": [
+          8,
+          7,
+          79,
+          64
+        ],
+        "centroid": [
+          53.0,
+          40.6
+        ]
+      }
+    ],
+    "orientation": "N",
+    "pose": "running",
+    "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 86/100 (agent estimate; separate from human_score, which is null). Mask assessment: good; full running silhouette with extended limbs preserved despite grass texture; 1 connected components, 2297 foreground pixels (29.9244% coverage), sharpness 354.45246. Orientation and pose are agent best-effort estimates from the screenshot."
+  },
+  {
+    "id": "goblin_0010",
+    "shape": [
+      58,
+      79
+    ],
+    "fg_pixels": 1627,
+    "fg_pct": 35.5,
+    "mask_bbox": [
+      7,
+      7,
+      44,
+      65
+    ],
+    "components": [
+      {
+        "area": 1627,
+        "bbox": [
+          7,
+          7,
+          44,
+          65
+        ],
+        "centroid": [
+          30.9,
+          36.6
+        ]
+      }
+    ],
+    "orientation": "NE",
+    "pose": "walking",
+    "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 91/100 (agent estimate; separate from human_score, which is null). Mask assessment: strong; clean full-body silhouette on uniform dirt; 1 connected components, 1627 foreground pixels (35.5085% coverage), sharpness 817.03077. Orientation and pose are agent best-effort estimates from the screenshot."
+  },
+  {
+    "id": "goblin_0011",
+    "shape": [
+      74,
+      76
+    ],
+    "fg_pixels": 2083,
+    "fg_pct": 37.0,
+    "mask_bbox": [
+      6,
+      3,
+      61,
+      66
+    ],
+    "components": [
+      {
+        "area": 1977,
+        "bbox": [
+          6,
+          4,
+          61,
+          65
+        ],
+        "centroid": [
+          38.1,
+          35.9
+        ]
+      },
+      {
+        "area": 72,
+        "bbox": [
+          14,
+          3,
+          10,
+          13
+        ],
+        "centroid": [
+          17.5,
+          8.1
+        ]
+      },
+      {
+        "area": 34,
+        "bbox": [
+          11,
+          57,
+          8,
+          8
+        ],
+        "centroid": [
+          13.4,
+          61.1
+        ]
+      }
+    ],
+    "orientation": "S",
+    "pose": "idle",
+    "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 72/100 (agent estimate; separate from human_score, which is null). Mask assessment: fair; main body captured but two detached background dirt patches remain; 3 connected components, 2083 foreground pixels (37.0377% coverage), sharpness 794.205716. Orientation and pose are agent best-effort estimates from the screenshot."
+  },
+  {
+    "id": "goblin_0012",
+    "shape": [
+      78,
+      77
+    ],
+    "fg_pixels": 1955,
+    "fg_pct": 32.6,
+    "mask_bbox": [
+      7,
+      7,
+      64,
+      63
+    ],
+    "components": [
+      {
+        "area": 1955,
+        "bbox": [
+          7,
+          7,
+          64,
+          63
+        ],
+        "centroid": [
+          40.2,
+          37.9
+        ]
+      }
+    ],
+    "orientation": "SW",
+    "pose": "walking",
+    "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 88/100 (agent estimate; separate from human_score, which is null). Mask assessment: strong; full upright silhouette preserved on plain path; 1 connected components, 1955 foreground pixels (32.5508% coverage), sharpness 499.235403. Orientation and pose are agent best-effort estimates from the screenshot."
+  },
+  {
+    "id": "goblin_0013",
+    "shape": [
+      77,
+      69
+    ],
+    "fg_pixels": 2022,
+    "fg_pct": 38.1,
+    "mask_bbox": [
+      7,
+      11,
+      66,
+      51
+    ],
+    "components": [
+      {
+        "area": 2022,
+        "bbox": [
+          7,
+          11,
+          66,
+          51
+        ],
+        "centroid": [
+          35.9,
+          37.2
+        ]
+      }
+    ],
+    "orientation": "NE",
+    "pose": "attacking",
+    "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 87/100 (agent estimate; separate from human_score, which is null). Mask assessment: good; dynamic pose with extended limbs captured on uniform dirt; 1 connected components, 2022 foreground pixels (38.0576% coverage), sharpness 583.730118. Orientation and pose are agent best-effort estimates from the screenshot."
+  },
+  {
+    "id": "goblin_0014",
+    "shape": [
+      79,
+      71
+    ],
+    "fg_pixels": 2100,
+    "fg_pct": 37.4,
+    "mask_bbox": [
+      6,
+      6,
+      66,
+      58
+    ],
+    "components": [
+      {
+        "area": 2069,
+        "bbox": [
+          6,
+          6,
+          66,
+          58
+        ],
+        "centroid": [
+          37.9,
+          35.3
+        ]
+      },
+      {
+        "area": 31,
+        "bbox": [
+          64,
+          56,
+          7,
+          8
+        ],
+        "centroid": [
+          67.7,
+          60.4
+        ]
+      }
+    ],
+    "orientation": "E",
+    "pose": "blocking",
+    "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 83/100 (agent estimate; separate from human_score, which is null). Mask assessment: good; main shield-and-body silhouette captured with a small detached speck; 2 connected components, 2100 foreground pixels (37.4398% coverage), sharpness 730.099862. Orientation and pose are agent best-effort estimates from the screenshot."
+  },
+  {
+    "id": "goblin_0015",
+    "shape": [
+      63,
+      68
+    ],
+    "fg_pixels": 1547,
+    "fg_pct": 36.1,
+    "mask_bbox": [
+      7,
+      7,
+      50,
+      54
+    ],
+    "components": [
+      {
+        "area": 1547,
+        "bbox": [
+          7,
+          7,
+          50,
+          54
+        ],
+        "centroid": [
+          32.9,
+          33.1
+        ]
+      }
+    ],
+    "orientation": "SW",
+    "pose": "blocking",
+    "notes": "Agent-assisted intake pending human review. Agent-proposed quality score: 92/100 (agent estimate; separate from human_score, which is null). Mask assessment: strong; clean shield and body silhouette on plain path; 1 connected components, 1547 foreground pixels (36.1111% coverage), sharpness 648.825618. Orientation and pose are agent best-effort estimates from the screenshot."
+  }
+]

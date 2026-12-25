@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "experiment_id": "illumination-robustness-v1",
+  "version": "1.0.0",
+  "title": "Phase 3C: illumination normalization and adaptive segmentation vs fixed-threshold baselines",
+  "description": "Compares seven fixed-threshold Phase 2 color-distance baselines with clean-room illumination normalization methods (gray-world, shades-of-gray, LAB lightness percentile/CLAHE, local illumination correction, chroma-only LAB) and adaptive segmentation (per-image Otsu, border-distance ratio calibrated only on calibration split) on the expanded 69-fixture set. Reports fixed-threshold mask metrics and threshold-independent pixel AP/oracle IoU.",
+  "note": "Phase 3C offline experiment. Fixed tolerances/ratios use only the 10 calibration-split fixtures; development/heldout fixtures never contribute to selection. No live capture/input or production changes.",
+  "fixture_manifest": "../fixtures/v2/manifest.json",
+  "fixture_set_id": "color_generalization_v1",
+  "fixture_set_version": "1.0.0",
+  "algorithms_module": "experiments.illumination_robustness_v1.algorithms",
+  "calibration": {
+    "split": "calibration",
+    "mask_annotation": "target_mask"
+  },
+  "timing": {
+    "warmup": 1,
+    "repetitions": 3
+  },
+  "algorithms": [
+    {"id": "rgb_pct", "params": {"kind": "fixed", "transform": "raw", "metric": "rgb", "description": "Phase 2 raw fixed-threshold RGB baseline."}},
+    {"id": "hsv_pct", "params": {"kind": "fixed", "transform": "raw", "metric": "hsv", "description": "Phase 2 raw fixed-threshold HSV baseline."}},
+    {"id": "hsl_pct", "params": {"kind": "fixed", "transform": "raw", "metric": "hsl", "description": "Phase 2 raw fixed-threshold HSL baseline."}},
+    {"id": "xyz_pct", "params": {"kind": "fixed", "transform": "raw", "metric": "xyz", "description": "Phase 2 raw fixed-threshold XYZ baseline."}},
+    {"id": "lab_pct", "params": {"kind": "fixed", "transform": "raw", "metric": "lab", "description": "Phase 2 raw fixed-threshold LAB baseline."}},
+    {"id": "lch_pct", "params": {"kind": "fixed", "transform": "raw", "metric": "lch", "description": "Phase 2 raw fixed-threshold LCh baseline."}},
+    {"id": "deltae_pct", "params": {"kind": "fixed", "transform": "raw", "metric": "deltae", "description": "Phase 2 raw fixed-threshold Simba-style DeltaE baseline."}},
+    {"id": "lab_grayworld_fixed", "params": {"kind": "fixed", "transform": "gray_world", "metric": "lab", "description": "LAB with fixed tolerance after gray-world channel balancing."}},
+    {"id": "lab_shades_gray_fixed", "params": {"kind": "fixed", "transform": "shades_of_gray", "metric": "lab", "description": "LAB with fixed tolerance after p=6 shades-of-gray balancing."}},
+    {"id": "lab_l_percentile_fixed", "params": {"kind": "fixed", "transform": "lab_l_percentile", "metric": "lab", "description": "LAB distance after 2-98% lightness percentile stretch (a/b preserved)."}},
+    {"id": "lab_l_std_fixed", "params": {"kind": "fixed", "transform": "lab_l_std", "metric": "lab", "description": "LAB distance after lightness standardization to fixed mean/std (a/b preserved)."}},
+    {"id": "lab_clahe_l_fixed", "params": {"kind": "fixed", "transform": "clahe_l", "metric": "lab", "description": "LAB distance after CLAHE on lightness only."}},
+    {"id": "lab_local_illum_fixed", "params": {"kind": "fixed", "transform": "local_illum", "metric": "lab", "description": "LAB distance after low-frequency spatial illumination flattening."}},
+    {"id": "lab_grayworld_l_fixed", "params": {"kind": "fixed", "transform": "gray_world_l_percentile", "metric": "lab", "description": "LAB distance after gray-world plus lightness percentile stretch."}},
+    {"id": "lab_grayworld_l_std_fixed", "params": {"kind": "fixed", "transform": "gray_world_l_std", "metric": "lab", "description": "LAB distance after gray-world plus lightness standardization."}},
+    {"id": "lab_grayworld_local_fixed", "params": {"kind": "fixed", "transform": "gray_world_local_illum", "metric": "lab", "description": "LAB distance after gray-world plus local illumination flattening."}},
+    {"id": "lab_chroma_only_fixed", "params": {"kind": "fixed", "transform": "raw", "metric": "lab", "multipliers": [0.0, 1.0, 1.0], "description": "Fixed-threshold LAB distance using only a*/b* chroma (L downweighted to zero)."}},
+    {"id": "lab_otsu", "params": {"kind": "otsu", "transform": "raw", "metric": "lab", "description": "Per-image Otsu threshold on raw LAB distance map."}},
+    {"id": "lab_grayworld_otsu", "params": {"kind": "otsu", "transform": "gray_world", "metric": "lab", "description": "Per-image Otsu threshold after gray-world balancing."}},
+    {"id": "lab_grayworld_l_otsu", "params": {"kind": "otsu", "transform": "gray_world_l_percentile", "metric": "lab", "description": "Per-image Otsu threshold after gray-world + lightness percentile normalization."}},
+    {"id": "lab_grayworld_l_std_otsu", "params": {"kind": "otsu", "transform": "gray_world_l_std", "metric": "lab", "description": "Per-image Otsu threshold after gray-world + lightness standardization."}},
+    {"id": "lab_border_adaptive", "params": {"kind": "border", "transform": "raw", "metric": "lab", "description": "Adaptive threshold = calibrated ratio x per-image border median LAB distance."}},
+    {"id": "lab_grayworld_border_adaptive", "params": {"kind": "border", "transform": "gray_world", "metric": "lab", "description": "Adaptive border-ratio threshold after gray-world balancing."}}
+  ],
+  "output": {
+    "result": "results/latest.json",
+    "report": "results/latest_report.md",
+    "diagnostics": "diagnostics"
+  },
+  "regression": {
+    "baseline_path": "results/baseline.json",
+    "metrics": ["iou", "f1", "precision", "recall", "average_precision"],
+    "min_delta": 0.0,
+    "check_latency": false,
+    "latency_factor": 2.5,
+    "latency_abs_ms": 5.0
+  }
+}

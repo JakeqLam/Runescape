@@ -1,0 +1,198 @@
+{
+  "schema_version": 1,
+  "set_id": "synthetic_color_v1",
+  "version": "1.0.0",
+  "created_at": "2026-12-23T00:00:00Z",
+  "generator": "experiments.fixtures.generate_synthetic_color_v1",
+  "seed": 20261223,
+  "metadata": {
+    "description": "Synthetic color-distance parity fixtures with boolean target masks.",
+    "license": "Project-owned synthetic fixture set; no upstream assets or code copied.",
+    "notes": [
+      "Target geometry is identical across fixtures; only color/lighting perturbations differ.",
+      "clean_patches is reserved for tolerance calibration; other fixtures are evaluation-only."
+    ]
+  },
+  "fixtures": [
+    {
+      "id": "clean_patches",
+      "version": "1.0.0",
+      "image": "images/clean_patches.png",
+      "sha256": "78809067e0a83e02af98922ecc3f9693fd788a140c4c40939f24edb01a43afc9",
+      "width": 160,
+      "height": 96,
+      "metadata": {
+        "description": "Flat target patches with minor sensor-like noise.",
+        "perturbation": "clean",
+        "target_rgb": [
+          176,
+          112,
+          64
+        ],
+        "target_bgr": [
+          64,
+          112,
+          176
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/clean_patches.png",
+          "sha256": "d216551a0207ccd20d0f57c4befcaadf0323f638670fe25e137be3e71a26a34e"
+        }
+      ]
+    },
+    {
+      "id": "bright_shift",
+      "version": "1.0.0",
+      "image": "images/bright_shift.png",
+      "sha256": "78d97f11ac4479a6e6519d875425d16189fbeee72244ee7b888b106a13c9b9c1",
+      "width": 160,
+      "height": 96,
+      "metadata": {
+        "description": "Same geometry with a +38 RGB luma shift on every pixel.",
+        "perturbation": "bright_shift",
+        "target_rgb": [
+          176,
+          112,
+          64
+        ],
+        "target_bgr": [
+          64,
+          112,
+          176
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/bright_shift.png",
+          "sha256": "d216551a0207ccd20d0f57c4befcaadf0323f638670fe25e137be3e71a26a34e"
+        }
+      ]
+    },
+    {
+      "id": "low_contrast",
+      "version": "1.0.0",
+      "image": "images/low_contrast.png",
+      "sha256": "7fd6f7424993d3b89fca1757b3d3c2cc7ad2d2c73231cb8a80f8951709618f5b",
+      "width": 160,
+      "height": 96,
+      "metadata": {
+        "description": "Target patches on a background closer to the target color.",
+        "perturbation": "low_contrast",
+        "target_rgb": [
+          176,
+          112,
+          64
+        ],
+        "target_bgr": [
+          64,
+          112,
+          176
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/low_contrast.png",
+          "sha256": "d216551a0207ccd20d0f57c4befcaadf0323f638670fe25e137be3e71a26a34e"
+        }
+      ]
+    },
+    {
+      "id": "shading_gradient",
+      "version": "1.0.0",
+      "image": "images/shading_gradient.png",
+      "sha256": "418ef3147bd5e4305cf9fae58aee48effdf958f844e94015b70a7e0dd8066c5b",
+      "width": 160,
+      "height": 96,
+      "metadata": {
+        "description": "Spatial shading gradient across target and background.",
+        "perturbation": "shading_gradient",
+        "target_rgb": [
+          176,
+          112,
+          64
+        ],
+        "target_bgr": [
+          64,
+          112,
+          176
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/shading_gradient.png",
+          "sha256": "d216551a0207ccd20d0f57c4befcaadf0323f638670fe25e137be3e71a26a34e"
+        }
+      ]
+    },
+    {
+      "id": "noisy_blurred",
+      "version": "1.0.0",
+      "image": "images/noisy_blurred.png",
+      "sha256": "26811f29d9a0e8ac0b94dbbf97b19f823f520f1ea5c40635298fdf9f97e0a865",
+      "width": 160,
+      "height": 96,
+      "metadata": {
+        "description": "Gaussian blur plus sigma=11 pixel noise and softened edges.",
+        "perturbation": "noisy_blurred",
+        "target_rgb": [
+          176,
+          112,
+          64
+        ],
+        "target_bgr": [
+          64,
+          112,
+          176
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/noisy_blurred.png",
+          "sha256": "d216551a0207ccd20d0f57c4befcaadf0323f638670fe25e137be3e71a26a34e"
+        }
+      ]
+    },
+    {
+      "id": "close_decoys",
+      "version": "1.0.0",
+      "image": "images/close_decoys.png",
+      "sha256": "caf6caa0143da4dfba5903af584ba4ee096ed2ffc4da47bb0c4c6f483ce63257",
+      "width": 160,
+      "height": 96,
+      "metadata": {
+        "description": "Near-hue/luminance decoys plus a neutral-gray decoy.",
+        "perturbation": "close_decoys",
+        "target_rgb": [
+          176,
+          112,
+          64
+        ],
+        "target_bgr": [
+          64,
+          112,
+          176
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/close_decoys.png",
+          "sha256": "d216551a0207ccd20d0f57c4befcaadf0323f638670fe25e137be3e71a26a34e"
+        }
+      ]
+    }
+  ]
+}

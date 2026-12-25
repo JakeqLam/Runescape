@@ -1,0 +1,3436 @@
+{
+  "schema_version": 1,
+  "set_id": "color_generalization_v1",
+  "version": "1.0.0",
+  "created_at": "2026-12-25T00:00:00Z",
+  "generator": "experiments.fixtures.generate_color_generalization_v2",
+  "seed": 20261225,
+  "metadata": {
+    "description": "Phase 3 expanded color-generalization fixtures spanning multiple target colors, geometries, illumination conditions, backgrounds, resolutions, JPEG artifacts, partial occlusion, and CC0/public-domain real-photo/stop-motion composite backgrounds.",
+    "license": "Project-owned synthetic fixtures; external backgrounds are CC0/public-domain sources documented in sources/sources.json and sources/SOURCES.md.",
+    "splits": {
+      "calibration": 10,
+      "development": 27,
+      "heldout": 32
+    },
+    "split_policy": "Only fixtures with metadata.split == 'calibration' may influence tolerance/ratio selection. Development fixtures are for failure analysis/method design; heldout fixtures are frozen for final evaluation only.",
+    "sources_manifest": "sources/sources.json",
+    "sources_manifest_sha256": "d271f9197761dacff30d08f01b52a877aba7c8080f5b38942db1ebfce53acde1"
+  },
+  "fixtures": [
+    {
+      "id": "cal_copper_clean",
+      "version": "1.0.0",
+      "image": "images/cal_copper_clean.png",
+      "sha256": "0825998c23160abb72cfb6cd4a2906a2418782be737c11f0c133c42e83b707b6",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Copper target, simple shapes, flat neutral background.",
+        "split": "calibration",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g1",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181632,
+        "resolution_bucket": "standard",
+        "tags": [
+          "clean"
+        ],
+        "target_rgb": [
+          176,
+          112,
+          64
+        ],
+        "target_bgr": [
+          64,
+          112,
+          176
+        ],
+        "background_color_bgr": [
+          26,
+          23,
+          39
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/cal_copper_clean.png",
+          "sha256": "b188c65eacdba75c1653ded4b4a2e67c2e05d8ac979c8a8ecdbbb4eca08d8e1b"
+        }
+      ]
+    },
+    {
+      "id": "cal_red_clean",
+      "version": "1.0.0",
+      "image": "images/cal_red_clean.png",
+      "sha256": "6422ca05a8577265a8730c0876fc1074fde8c82fad510af3c32fc12f883a81f9",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Red target, triangle bars, flat neutral background.",
+        "split": "calibration",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g2",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181649,
+        "resolution_bucket": "standard",
+        "tags": [
+          "clean"
+        ],
+        "target_rgb": [
+          194,
+          62,
+          52
+        ],
+        "target_bgr": [
+          52,
+          62,
+          194
+        ],
+        "background_color_bgr": [
+          28,
+          25,
+          41
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/cal_red_clean.png",
+          "sha256": "86e67adf2b091ff71d45a855b308d23e9c39178c97b8fe8ff52112df4aac4388"
+        }
+      ]
+    },
+    {
+      "id": "cal_green_clean",
+      "version": "1.0.0",
+      "image": "images/cal_green_clean.png",
+      "sha256": "2b27a463438b45430bb829d9f8d02a58fc393637112596b4e2b208cb22d7e2fe",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Green target, scattered dots, colored background.",
+        "split": "calibration",
+        "source_kind": "synthetic",
+        "family": "flat_colored",
+        "background": "flat_colored",
+        "geometry": "g3",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.086007,
+        "resolution_bucket": "standard",
+        "tags": [
+          "clean",
+          "color_background"
+        ],
+        "target_rgb": [
+          66,
+          148,
+          86
+        ],
+        "target_bgr": [
+          86,
+          148,
+          66
+        ],
+        "background_color_bgr": [
+          43,
+          64,
+          105
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/cal_green_clean.png",
+          "sha256": "7429b72333e55cb5ff423de9213a52deca4d8aeccc58784b3a8522925e4b1394"
+        }
+      ]
+    },
+    {
+      "id": "cal_blue_clean",
+      "version": "1.0.0",
+      "image": "images/cal_blue_clean.png",
+      "sha256": "b73aab117cfddd74970dade201f2c80539e8353518e07d785e783ff73316c02a",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Blue target, irregular polygon, flat neutral background.",
+        "split": "calibration",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g4",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.328247,
+        "resolution_bucket": "standard",
+        "tags": [
+          "clean"
+        ],
+        "target_rgb": [
+          62,
+          98,
+          188
+        ],
+        "target_bgr": [
+          188,
+          98,
+          62
+        ],
+        "background_color_bgr": [
+          28,
+          26,
+          33
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/cal_blue_clean.png",
+          "sha256": "f83b57b19668337c319cd282a045aa5513eb800850d5454da6f2130d11916997"
+        }
+      ]
+    },
+    {
+      "id": "cal_yellow_clean",
+      "version": "1.0.0",
+      "image": "images/cal_yellow_clean.png",
+      "sha256": "850b0bba0ab7e7c4890c32586fd3c48d5ccad4d399a6f6b7e3b44cc5b1209e99",
+      "width": 480,
+      "height": 270,
+      "metadata": {
+        "description": "Yellow target, thin bars, 480x270.",
+        "split": "calibration",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g5",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.073511,
+        "resolution_bucket": "standard",
+        "tags": [
+          "clean",
+          "resolution_standard"
+        ],
+        "target_rgb": [
+          210,
+          176,
+          62
+        ],
+        "target_bgr": [
+          62,
+          176,
+          210
+        ],
+        "background_color_bgr": [
+          31,
+          20,
+          30
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/cal_yellow_clean.png",
+          "sha256": "e00bde2b3d7ed2ae8d60ca32d8ed931cd5b5fc4bb7e09f6d601a276f7a822210"
+        }
+      ]
+    },
+    {
+      "id": "cal_magenta_clean",
+      "version": "1.0.0",
+      "image": "images/cal_magenta_clean.png",
+      "sha256": "99bff2c6f7349e9590cb174d62d939121343aefe2101e804682a284c053d1cbe",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Magenta target, bars, colored background.",
+        "split": "calibration",
+        "source_kind": "synthetic",
+        "family": "flat_colored",
+        "background": "flat_colored",
+        "geometry": "g2",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181649,
+        "resolution_bucket": "standard",
+        "tags": [
+          "clean",
+          "color_background"
+        ],
+        "target_rgb": [
+          176,
+          70,
+          154
+        ],
+        "target_bgr": [
+          154,
+          70,
+          176
+        ],
+        "background_color_bgr": [
+          34,
+          56,
+          41
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/cal_magenta_clean.png",
+          "sha256": "86e67adf2b091ff71d45a855b308d23e9c39178c97b8fe8ff52112df4aac4388"
+        }
+      ]
+    },
+    {
+      "id": "cal_copper_small",
+      "version": "1.0.0",
+      "image": "images/cal_copper_small.png",
+      "sha256": "461cb9a1732795c7f369a3462e4f8463d55c53c8f49016eb15d2cef78af2aef9",
+      "width": 96,
+      "height": 64,
+      "metadata": {
+        "description": "Copper target, tiny 96x64 resolution.",
+        "split": "calibration",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g3",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.107259,
+        "resolution_bucket": "tiny",
+        "tags": [
+          "clean",
+          "resolution_tiny"
+        ],
+        "target_rgb": [
+          176,
+          112,
+          64
+        ],
+        "target_bgr": [
+          64,
+          112,
+          176
+        ],
+        "background_color_bgr": [
+          25,
+          27,
+          26
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/cal_copper_small.png",
+          "sha256": "3a3c6f5ea2c07b2b7e0fdae407cf622759d3a950fa09becd3728aeb9b6ac2939"
+        }
+      ]
+    },
+    {
+      "id": "cal_red_shading_mild",
+      "version": "1.0.0",
+      "image": "images/cal_red_shading_mild.png",
+      "sha256": "121be173bb5fbbe23bdfa2b51fa003983114483b64c44fd542b390dd4bec7b81",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Mild spatial shading on red target.",
+        "split": "calibration",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g1",
+        "perturbation": "shading_mild",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181632,
+        "resolution_bucket": "standard",
+        "tags": [
+          "illumination",
+          "mild",
+          "shading",
+          "shading_mild"
+        ],
+        "target_rgb": [
+          194,
+          62,
+          52
+        ],
+        "target_bgr": [
+          52,
+          62,
+          194
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          27,
+          26,
+          38
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/cal_red_shading_mild.png",
+          "sha256": "b188c65eacdba75c1653ded4b4a2e67c2e05d8ac979c8a8ecdbbb4eca08d8e1b"
+        }
+      ]
+    },
+    {
+      "id": "cal_green_jpeg70",
+      "version": "1.0.0",
+      "image": "images/cal_green_jpeg70.jpg",
+      "sha256": "d8e20a0dd89841dc28fdba33ad97415603fea6870eb3159b11ce389104736906",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Mild JPEG compression (q=70) on green target with texture.",
+        "split": "calibration",
+        "source_kind": "synthetic",
+        "family": "texture_noise",
+        "background": "texture_noise",
+        "geometry": "g2",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181649,
+        "resolution_bucket": "standard",
+        "tags": [
+          "compression",
+          "jpeg",
+          "mild",
+          "texture"
+        ],
+        "target_rgb": [
+          66,
+          148,
+          86
+        ],
+        "target_bgr": [
+          86,
+          148,
+          66
+        ],
+        "decoys": "far",
+        "jpeg_quality": 70
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/cal_green_jpeg70.png",
+          "sha256": "86e67adf2b091ff71d45a855b308d23e9c39178c97b8fe8ff52112df4aac4388"
+        }
+      ]
+    },
+    {
+      "id": "cal_blue_occlusion_mild",
+      "version": "1.0.0",
+      "image": "images/cal_blue_occlusion_mild.png",
+      "sha256": "a4aa101a1ec4a4787015437e4390cb5b2413b565da33b44195fa799d3ba7c411",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Mild partial occlusion (~15%) on blue target.",
+        "split": "calibration",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g1",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.15,
+        "occlusion_actual": 0.1493,
+        "target_fraction_before_occlusion": 0.181632,
+        "resolution_bucket": "standard",
+        "tags": [
+          "mild",
+          "occlusion"
+        ],
+        "target_rgb": [
+          62,
+          98,
+          188
+        ],
+        "target_bgr": [
+          188,
+          98,
+          62
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          32,
+          25,
+          27
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/cal_blue_occlusion_mild.png",
+          "sha256": "0582d9bf1a4560b7dc03773428edae30f4cbe0937838c085859deb0ae3899eb3"
+        }
+      ]
+    },
+    {
+      "id": "dev_cyan_clean",
+      "version": "1.0.0",
+      "image": "images/dev_cyan_clean.png",
+      "sha256": "dac8acfae77e379c549bd7fcece9a0c862382f45edf117c2f7514b01596b2719",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Cyan target, triangles/bars.",
+        "split": "development",
+        "source_kind": "synthetic",
+        "family": "flat_colored",
+        "background": "flat_colored",
+        "geometry": "g2",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181649,
+        "resolution_bucket": "standard",
+        "tags": [
+          "clean",
+          "unseen_color"
+        ],
+        "target_rgb": [
+          62,
+          166,
+          178
+        ],
+        "target_bgr": [
+          178,
+          166,
+          62
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          30,
+          53,
+          58
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_cyan_clean.png",
+          "sha256": "86e67adf2b091ff71d45a855b308d23e9c39178c97b8fe8ff52112df4aac4388"
+        }
+      ]
+    },
+    {
+      "id": "dev_orange_decoys_close",
+      "version": "1.0.0",
+      "image": "images/dev_orange_decoys_close.png",
+      "sha256": "02c83fe516c958ff80a0f3f743bd9f7dcc5f35bd30869cabda2f3873de88453f",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Orange target with near-color decoys.",
+        "split": "development",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g4",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.328247,
+        "resolution_bucket": "standard",
+        "tags": [
+          "close_decoys",
+          "decoys",
+          "unseen_color"
+        ],
+        "target_rgb": [
+          226,
+          128,
+          44
+        ],
+        "target_bgr": [
+          44,
+          128,
+          226
+        ],
+        "decoys": "close",
+        "background_color_bgr": [
+          20,
+          34,
+          30
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_orange_decoys_close.png",
+          "sha256": "f83b57b19668337c319cd282a045aa5513eb800850d5454da6f2130d11916997"
+        }
+      ]
+    },
+    {
+      "id": "dev_blue_texture_bg",
+      "version": "1.0.0",
+      "image": "images/dev_blue_texture_bg.png",
+      "sha256": "eb57c77ac69af55ced40093b247eb04259d6542eb67ccead72cfcbdda1d6534a",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Blue target on noisy textured background.",
+        "split": "development",
+        "source_kind": "synthetic",
+        "family": "texture_noise",
+        "background": "texture_noise",
+        "geometry": "g1",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181632,
+        "resolution_bucket": "standard",
+        "tags": [
+          "background",
+          "texture"
+        ],
+        "target_rgb": [
+          62,
+          98,
+          188
+        ],
+        "target_bgr": [
+          188,
+          98,
+          62
+        ],
+        "decoys": "far"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_blue_texture_bg.png",
+          "sha256": "b188c65eacdba75c1653ded4b4a2e67c2e05d8ac979c8a8ecdbbb4eca08d8e1b"
+        }
+      ]
+    },
+    {
+      "id": "dev_green_photo_brick",
+      "version": "1.0.0",
+      "image": "images/dev_green_photo_brick.png",
+      "sha256": "3b7e015930bcd245ecc4ed7f7b94802bcec39c49a870306401dde406bfa0ef33",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Green target over a CC0 brick-wall photograph.",
+        "split": "development",
+        "source_kind": "real_image_composite",
+        "family": "photo:brick_wall",
+        "background": "photo:brick_wall",
+        "geometry": "g1",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181632,
+        "resolution_bucket": "standard",
+        "tags": [
+          "background",
+          "photo_composite",
+          "real_photo"
+        ],
+        "target_rgb": [
+          66,
+          148,
+          86
+        ],
+        "target_bgr": [
+          86,
+          148,
+          66
+        ],
+        "decoys": "far",
+        "source_id": "brick_wall",
+        "source_license": "CC0 1.0"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_green_photo_brick.png",
+          "sha256": "b188c65eacdba75c1653ded4b4a2e67c2e05d8ac979c8a8ecdbbb4eca08d8e1b"
+        }
+      ]
+    },
+    {
+      "id": "dev_red_photo_ferns",
+      "version": "1.0.0",
+      "image": "images/dev_red_photo_ferns.png",
+      "sha256": "3a169f4052e664c3db2f54d84848959c552d7e9d2503757e27a79b3c3042eda9",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Red target over a CC0 ferns-on-brick photograph.",
+        "split": "development",
+        "source_kind": "real_image_composite",
+        "family": "photo:ferns_brick",
+        "background": "photo:ferns_brick",
+        "geometry": "g3",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.098056,
+        "resolution_bucket": "standard",
+        "tags": [
+          "background",
+          "photo_composite",
+          "real_photo"
+        ],
+        "target_rgb": [
+          194,
+          62,
+          52
+        ],
+        "target_bgr": [
+          52,
+          62,
+          194
+        ],
+        "decoys": "far",
+        "source_id": "ferns_brick",
+        "source_license": "CC0 1.0"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_red_photo_ferns.png",
+          "sha256": "8cc67deaa13a3a3298411caa8638bb2837619a70b61413b9595eb9e08c16a61f"
+        }
+      ]
+    },
+    {
+      "id": "dev_copper_photo_grass",
+      "version": "1.0.0",
+      "image": "images/dev_copper_photo_grass.png",
+      "sha256": "87279e16413484e000110ebe665b4cdde601d8168254dde975e3f5e4989da25d",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Copper target over a CC0 grass-field photograph.",
+        "split": "development",
+        "source_kind": "real_image_composite",
+        "family": "photo:green_field",
+        "background": "photo:green_field",
+        "geometry": "g5",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.075035,
+        "resolution_bucket": "standard",
+        "tags": [
+          "background",
+          "photo_composite",
+          "real_photo"
+        ],
+        "target_rgb": [
+          176,
+          112,
+          64
+        ],
+        "target_bgr": [
+          64,
+          112,
+          176
+        ],
+        "decoys": "far",
+        "source_id": "green_field",
+        "source_license": "CC0 1.0"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_copper_photo_grass.png",
+          "sha256": "b720c6c49882b96dee369cc10c69142e58aa25d251aa8ece4b188856dc3cfed6"
+        }
+      ]
+    },
+    {
+      "id": "dev_magenta_stopmotion_clay",
+      "version": "1.0.0",
+      "image": "images/dev_magenta_stopmotion_clay.png",
+      "sha256": "c290cc6e752fc9a8c19000e5cab09784f7851555371e00c175d43c88437a48d9",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Magenta target over a public-domain stop-motion claymation still.",
+        "split": "development",
+        "source_kind": "real_image_composite",
+        "family": "stopmotion:stopmotion_claymation",
+        "background": "stopmotion:stopmotion_claymation",
+        "geometry": "g1",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181632,
+        "resolution_bucket": "standard",
+        "tags": [
+          "background",
+          "photo_composite",
+          "real_image",
+          "stop_motion"
+        ],
+        "target_rgb": [
+          176,
+          70,
+          154
+        ],
+        "target_bgr": [
+          154,
+          70,
+          176
+        ],
+        "decoys": "far",
+        "source_id": "stopmotion_claymation",
+        "source_license": "Public domain"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_magenta_stopmotion_clay.png",
+          "sha256": "b188c65eacdba75c1653ded4b4a2e67c2e05d8ac979c8a8ecdbbb4eca08d8e1b"
+        }
+      ]
+    },
+    {
+      "id": "dev_teal_stopmotion_iguanodon",
+      "version": "1.0.0",
+      "image": "images/dev_teal_stopmotion_iguanodon.png",
+      "sha256": "10d6e6f9e7525e0dd476826fb43b5e4a11d033e83c21cf999fbc27251f6d208a",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Teal target over a public-domain 1925 stop-motion frame.",
+        "split": "development",
+        "source_kind": "real_image_composite",
+        "family": "stopmotion:stopmotion_iguanodon",
+        "background": "stopmotion:stopmotion_iguanodon",
+        "geometry": "g3",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.088299,
+        "resolution_bucket": "standard",
+        "tags": [
+          "background",
+          "photo_composite",
+          "real_image",
+          "stop_motion",
+          "unseen_color"
+        ],
+        "target_rgb": [
+          48,
+          142,
+          136
+        ],
+        "target_bgr": [
+          136,
+          142,
+          48
+        ],
+        "decoys": "far",
+        "source_id": "stopmotion_iguanodon",
+        "source_license": "Public domain"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_teal_stopmotion_iguanodon.png",
+          "sha256": "87ead22d413d9f0015f1ff6cfb91581e37e0aac2515c69444f528d4230a6d116"
+        }
+      ]
+    },
+    {
+      "id": "dev_copper_bright",
+      "version": "1.0.0",
+      "image": "images/dev_copper_bright.png",
+      "sha256": "999e1c23be99ea79b3fb58a11754de81c03b9873da47ca176cfda7bfbecd18db",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Copper target with +55 uniform brightness shift.",
+        "split": "development",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g1",
+        "perturbation": "bright",
+        "perturbation_params": {
+          "delta": 55.0
+        },
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181632,
+        "resolution_bucket": "standard",
+        "tags": [
+          "bright",
+          "brightness",
+          "illumination"
+        ],
+        "target_rgb": [
+          176,
+          112,
+          64
+        ],
+        "target_bgr": [
+          64,
+          112,
+          176
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          22,
+          33,
+          30
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_copper_bright.png",
+          "sha256": "b188c65eacdba75c1653ded4b4a2e67c2e05d8ac979c8a8ecdbbb4eca08d8e1b"
+        }
+      ]
+    },
+    {
+      "id": "dev_red_dark",
+      "version": "1.0.0",
+      "image": "images/dev_red_dark.png",
+      "sha256": "ce3261470b511f82d671948830670ee114f6b7ade055e9948e429441d1ce50b8",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Red target under 0.48x exposure scaling.",
+        "split": "development",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g2",
+        "perturbation": "dark",
+        "perturbation_params": {
+          "scale": 0.48
+        },
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181649,
+        "resolution_bucket": "standard",
+        "tags": [
+          "brightness",
+          "dark",
+          "illumination"
+        ],
+        "target_rgb": [
+          194,
+          62,
+          52
+        ],
+        "target_bgr": [
+          52,
+          62,
+          194
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          32,
+          35,
+          42
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_red_dark.png",
+          "sha256": "86e67adf2b091ff71d45a855b308d23e9c39178c97b8fe8ff52112df4aac4388"
+        }
+      ]
+    },
+    {
+      "id": "dev_green_gamma_dark",
+      "version": "1.0.0",
+      "image": "images/dev_green_gamma_dark.png",
+      "sha256": "b5c2128c7d65b4809e5d6acf4cc51ea81055f7ba92f399deafcc308bf56fa23c",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Green target with gamma 1.8.",
+        "split": "development",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g4",
+        "perturbation": "gamma",
+        "perturbation_params": {
+          "gamma": 1.8
+        },
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.328247,
+        "resolution_bucket": "standard",
+        "tags": [
+          "gamma",
+          "illumination"
+        ],
+        "target_rgb": [
+          66,
+          148,
+          86
+        ],
+        "target_bgr": [
+          86,
+          148,
+          66
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          26,
+          26,
+          34
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_green_gamma_dark.png",
+          "sha256": "f83b57b19668337c319cd282a045aa5513eb800850d5454da6f2130d11916997"
+        }
+      ]
+    },
+    {
+      "id": "dev_blue_warm_cast",
+      "version": "1.0.0",
+      "image": "images/dev_blue_warm_cast.png",
+      "sha256": "8f2920b5fffa49c7e0f0603ed4e5734e3f079eaf01cc81d87c2bd731c5dfbbc0",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Blue target with warm channel cast.",
+        "split": "development",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g5",
+        "perturbation": "warm_cast",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.075035,
+        "resolution_bucket": "standard",
+        "tags": [
+          "color_temperature",
+          "illumination",
+          "warm_cast"
+        ],
+        "target_rgb": [
+          62,
+          98,
+          188
+        ],
+        "target_bgr": [
+          188,
+          98,
+          62
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          27,
+          25,
+          36
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_blue_warm_cast.png",
+          "sha256": "b720c6c49882b96dee369cc10c69142e58aa25d251aa8ece4b188856dc3cfed6"
+        }
+      ]
+    },
+    {
+      "id": "dev_yellow_cool_cast",
+      "version": "1.0.0",
+      "image": "images/dev_yellow_cool_cast.png",
+      "sha256": "efdfea9e781ea8f40b6aa102dce0f9a8cc578bcd8257e8edc6b5da11f017d74b",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Yellow target with cool channel cast.",
+        "split": "development",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g3",
+        "perturbation": "cool_cast",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.081632,
+        "resolution_bucket": "standard",
+        "tags": [
+          "color_temperature",
+          "cool_cast",
+          "illumination"
+        ],
+        "target_rgb": [
+          210,
+          176,
+          62
+        ],
+        "target_bgr": [
+          62,
+          176,
+          210
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          30,
+          22,
+          36
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_yellow_cool_cast.png",
+          "sha256": "58db9ad75b147e806743ca0871d02168f7d60dad22343045838580977bb1d6ce"
+        }
+      ]
+    },
+    {
+      "id": "dev_magenta_shading_strong",
+      "version": "1.0.0",
+      "image": "images/dev_magenta_shading_strong.png",
+      "sha256": "51e99c55fb02e63f8e0054c1cedee2eac5160f97c424bd266ede94fd5fdd756b",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Magenta target with strong spatial shading gradient.",
+        "split": "development",
+        "source_kind": "synthetic",
+        "family": "texture_noise",
+        "background": "texture_noise",
+        "geometry": "g2",
+        "perturbation": "shading",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181649,
+        "resolution_bucket": "standard",
+        "tags": [
+          "illumination",
+          "shading",
+          "texture"
+        ],
+        "target_rgb": [
+          176,
+          70,
+          154
+        ],
+        "target_bgr": [
+          154,
+          70,
+          176
+        ],
+        "decoys": "far"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_magenta_shading_strong.png",
+          "sha256": "86e67adf2b091ff71d45a855b308d23e9c39178c97b8fe8ff52112df4aac4388"
+        }
+      ]
+    },
+    {
+      "id": "dev_cyan_vignette",
+      "version": "1.0.0",
+      "image": "images/dev_cyan_vignette.png",
+      "sha256": "927659c9d050a7ae76bd86206114c2a05bfb1e9b9a7c074a6035ca7719d6058d",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Cyan target with radial vignette.",
+        "split": "development",
+        "source_kind": "synthetic",
+        "family": "flat_colored",
+        "background": "flat_colored",
+        "geometry": "g1",
+        "perturbation": "vignette",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181632,
+        "resolution_bucket": "standard",
+        "tags": [
+          "illumination",
+          "vignette"
+        ],
+        "target_rgb": [
+          62,
+          166,
+          178
+        ],
+        "target_bgr": [
+          178,
+          166,
+          62
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          94,
+          69,
+          44
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_cyan_vignette.png",
+          "sha256": "b188c65eacdba75c1653ded4b4a2e67c2e05d8ac979c8a8ecdbbb4eca08d8e1b"
+        }
+      ]
+    },
+    {
+      "id": "dev_red_mixed_light",
+      "version": "1.0.0",
+      "image": "images/dev_red_mixed_light.png",
+      "sha256": "245f6e12a5e3f8dee0a629a7b63baa464371b53e96dbedff99d8d2b1eaf5e556",
+      "width": 480,
+      "height": 270,
+      "metadata": {
+        "description": "Red target with spatial warm-to-cool mixed lighting.",
+        "split": "development",
+        "source_kind": "synthetic",
+        "family": "gradient",
+        "background": "gradient",
+        "geometry": "g4",
+        "perturbation": "mixed_light",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.327083,
+        "resolution_bucket": "standard",
+        "tags": [
+          "illumination",
+          "mixed_light",
+          "mixed_lighting",
+          "resolution_standard"
+        ],
+        "target_rgb": [
+          194,
+          62,
+          52
+        ],
+        "target_bgr": [
+          52,
+          62,
+          194
+        ],
+        "decoys": "far"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_red_mixed_light.png",
+          "sha256": "9d452b91af3e3bdbde3e1765d2602fd3d764bcdc7b3b130c535b63a73ed2e52c"
+        }
+      ]
+    },
+    {
+      "id": "dev_blue_lowcontrast",
+      "version": "1.0.0",
+      "image": "images/dev_blue_lowcontrast.png",
+      "sha256": "c412f2d8c948dbd9a55dab8fc05f4aa29c7a6d42f2b2baccb97d3620b34f7024",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Blue target with 0.42 contrast compression.",
+        "split": "development",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g1",
+        "perturbation": "low_contrast",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181632,
+        "resolution_bucket": "standard",
+        "tags": [
+          "illumination",
+          "low_contrast"
+        ],
+        "target_rgb": [
+          62,
+          98,
+          188
+        ],
+        "target_bgr": [
+          188,
+          98,
+          62
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          32,
+          19,
+          29
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_blue_lowcontrast.png",
+          "sha256": "b188c65eacdba75c1653ded4b4a2e67c2e05d8ac979c8a8ecdbbb4eca08d8e1b"
+        }
+      ]
+    },
+    {
+      "id": "dev_yellow_saturate",
+      "version": "1.0.0",
+      "image": "images/dev_yellow_saturate.png",
+      "sha256": "98842da078ba33bd3dc314297f2e955cd050d2b625c6b248dba1860e7141db85",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Yellow target with increased saturation.",
+        "split": "development",
+        "source_kind": "synthetic",
+        "family": "flat_colored",
+        "background": "flat_colored",
+        "geometry": "g2",
+        "perturbation": "saturate",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181649,
+        "resolution_bucket": "standard",
+        "tags": [
+          "color",
+          "saturate",
+          "saturation"
+        ],
+        "target_rgb": [
+          210,
+          176,
+          62
+        ],
+        "target_bgr": [
+          62,
+          176,
+          210
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          93,
+          77,
+          54
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_yellow_saturate.png",
+          "sha256": "86e67adf2b091ff71d45a855b308d23e9c39178c97b8fe8ff52112df4aac4388"
+        }
+      ]
+    },
+    {
+      "id": "dev_green_desaturate",
+      "version": "1.0.0",
+      "image": "images/dev_green_desaturate.png",
+      "sha256": "585ec3d098f75c07b72acac997482e533bcfd2eef07cb21a2ef0c4edb25c936e",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Green target with reduced saturation.",
+        "split": "development",
+        "source_kind": "synthetic",
+        "family": "flat_colored",
+        "background": "flat_colored",
+        "geometry": "g5",
+        "perturbation": "desaturate",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.075035,
+        "resolution_bucket": "standard",
+        "tags": [
+          "color",
+          "desaturate",
+          "saturation"
+        ],
+        "target_rgb": [
+          66,
+          148,
+          86
+        ],
+        "target_bgr": [
+          86,
+          148,
+          66
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          28,
+          27,
+          44
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_green_desaturate.png",
+          "sha256": "b720c6c49882b96dee369cc10c69142e58aa25d251aa8ece4b188856dc3cfed6"
+        }
+      ]
+    },
+    {
+      "id": "dev_copper_jpeg20",
+      "version": "1.0.0",
+      "image": "images/dev_copper_jpeg20.jpg",
+      "sha256": "52dadb16699cc385d62276d25e9cf880604316e5adb45452244c80f48d324df6",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Copper target with strong JPEG compression q=20.",
+        "split": "development",
+        "source_kind": "synthetic",
+        "family": "texture_noise",
+        "background": "texture_noise",
+        "geometry": "g3",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.097639,
+        "resolution_bucket": "standard",
+        "tags": [
+          "compression",
+          "jpeg",
+          "texture"
+        ],
+        "target_rgb": [
+          176,
+          112,
+          64
+        ],
+        "target_bgr": [
+          64,
+          112,
+          176
+        ],
+        "decoys": "far",
+        "jpeg_quality": 20
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_copper_jpeg20.png",
+          "sha256": "743df3eb52e42e7a8b018ad3265fef7c3571cdce196d62ee910e74f314b4de48"
+        }
+      ]
+    },
+    {
+      "id": "dev_red_blur_noise",
+      "version": "1.0.0",
+      "image": "images/dev_red_blur_noise.png",
+      "sha256": "016d4a5f4a6c1e99eb8cb09735c3961b8e02e53b7fb22f82ef0be85ecdc432f5",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Red target with blur and Gaussian noise.",
+        "split": "development",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g1",
+        "perturbation": "noise_blur",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181632,
+        "resolution_bucket": "standard",
+        "tags": [
+          "blur",
+          "noise",
+          "noise_blur"
+        ],
+        "target_rgb": [
+          194,
+          62,
+          52
+        ],
+        "target_bgr": [
+          52,
+          62,
+          194
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          28,
+          28,
+          27
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_red_blur_noise.png",
+          "sha256": "b188c65eacdba75c1653ded4b4a2e67c2e05d8ac979c8a8ecdbbb4eca08d8e1b"
+        }
+      ]
+    },
+    {
+      "id": "dev_blue_occlusion25",
+      "version": "1.0.0",
+      "image": "images/dev_blue_occlusion25.png",
+      "sha256": "e199c18ce7f00a08720064c2c86f3d94fdbe900ba3efdc53160a11216808d741",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Blue target with ~25% occlusion.",
+        "split": "development",
+        "source_kind": "synthetic",
+        "family": "texture_noise",
+        "background": "texture_noise",
+        "geometry": "g2",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.25,
+        "occlusion_actual": 0.2366,
+        "target_fraction_before_occlusion": 0.181649,
+        "resolution_bucket": "standard",
+        "tags": [
+          "occlusion",
+          "texture"
+        ],
+        "target_rgb": [
+          62,
+          98,
+          188
+        ],
+        "target_bgr": [
+          188,
+          98,
+          62
+        ],
+        "decoys": "far"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_blue_occlusion25.png",
+          "sha256": "427ca674d27fbc603c113cf548f8780aa6d6ffba8c43cc9541e36bd77bbe0429"
+        }
+      ]
+    },
+    {
+      "id": "dev_green_occlusion50",
+      "version": "1.0.0",
+      "image": "images/dev_green_occlusion50.png",
+      "sha256": "e056f93f214655da37612bea2533803895f8497c9f538906503f91a023e30664",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Green target with ~50% occlusion.",
+        "split": "development",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g4",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.5,
+        "occlusion_actual": 0.5136,
+        "target_fraction_before_occlusion": 0.328247,
+        "resolution_bucket": "standard",
+        "tags": [
+          "occlusion",
+          "strong_occlusion"
+        ],
+        "target_rgb": [
+          66,
+          148,
+          86
+        ],
+        "target_bgr": [
+          86,
+          148,
+          66
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          22,
+          25,
+          28
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_green_occlusion50.png",
+          "sha256": "2ca393002f33a9efcc301e6be0bf0dcac0f5f0507d00326fff9c3ecc497e00ac"
+        }
+      ]
+    },
+    {
+      "id": "dev_yellow_tiny",
+      "version": "1.0.0",
+      "image": "images/dev_yellow_tiny.png",
+      "sha256": "b9097c8b6d274bbdc63cccea41a524b252d58ae620bebb6949547b227bfe69b1",
+      "width": 96,
+      "height": 64,
+      "metadata": {
+        "description": "Yellow target at 96x64.",
+        "split": "development",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g1",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.189128,
+        "resolution_bucket": "tiny",
+        "tags": [
+          "resolution",
+          "resolution_tiny"
+        ],
+        "target_rgb": [
+          210,
+          176,
+          62
+        ],
+        "target_bgr": [
+          62,
+          176,
+          210
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          32,
+          22,
+          37
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_yellow_tiny.png",
+          "sha256": "02305491370c9bc732d5deb28449436a454dfff8fac04cccd6266eff45610294"
+        }
+      ]
+    },
+    {
+      "id": "dev_magenta_large",
+      "version": "1.0.0",
+      "image": "images/dev_magenta_large.jpg",
+      "sha256": "3ebd69f8c4a7c3ec9742ddb0e802b5f0a02b489422ac5732312a064d352f23b6",
+      "width": 640,
+      "height": 360,
+      "metadata": {
+        "description": "Magenta target at 640x360 with JPEG q=60 and texture.",
+        "split": "development",
+        "source_kind": "synthetic",
+        "family": "texture_noise",
+        "background": "texture_noise",
+        "geometry": "g1",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.178112,
+        "resolution_bucket": "large",
+        "tags": [
+          "compression",
+          "jpeg",
+          "resolution",
+          "resolution_large"
+        ],
+        "target_rgb": [
+          176,
+          70,
+          154
+        ],
+        "target_bgr": [
+          154,
+          70,
+          176
+        ],
+        "decoys": "far",
+        "jpeg_quality": 60
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_magenta_large.png",
+          "sha256": "bd191e825b0605a0e31c69de8b51c3f377770410175e80c3818c3a0693b0ca50"
+        }
+      ]
+    },
+    {
+      "id": "dev_cyan_portrait",
+      "version": "1.0.0",
+      "image": "images/dev_cyan_portrait.png",
+      "sha256": "c6b611076c67f4f5322967129b36a5ec298ddd871f84085d692a8acf674ac792",
+      "width": 180,
+      "height": 320,
+      "metadata": {
+        "description": "Cyan target at 180x320 portrait.",
+        "split": "development",
+        "source_kind": "synthetic",
+        "family": "flat_colored",
+        "background": "flat_colored",
+        "geometry": "g3",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.092309,
+        "resolution_bucket": "portrait",
+        "tags": [
+          "resolution",
+          "resolution_portrait"
+        ],
+        "target_rgb": [
+          62,
+          166,
+          178
+        ],
+        "target_bgr": [
+          178,
+          166,
+          62
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          102,
+          87,
+          71
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_cyan_portrait.png",
+          "sha256": "a93f3a95dfadab3b6dce5decd0635ca8ad5cc929120cfb0e861be1092bf25260"
+        }
+      ]
+    },
+    {
+      "id": "dev_copper_vfx_synth",
+      "version": "1.0.0",
+      "image": "images/dev_copper_vfx_synth.jpg",
+      "sha256": "3baad8ab03ef9b819c2765e837d48b14ee4ed6974fe80a3cc9b0d979173ff5a7",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Synthetic VFX-style stage with copper target and film-like grade/grain.",
+        "split": "development",
+        "source_kind": "synthetic",
+        "family": "vfx_stage",
+        "background": "vfx_stage",
+        "geometry": "g5",
+        "perturbation": "vfx_style",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.075035,
+        "resolution_bucket": "standard",
+        "tags": [
+          "compression",
+          "jpeg",
+          "synthetic_vfx",
+          "vfx"
+        ],
+        "target_rgb": [
+          176,
+          112,
+          64
+        ],
+        "target_bgr": [
+          64,
+          112,
+          176
+        ],
+        "decoys": "far",
+        "jpeg_quality": 85
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/dev_copper_vfx_synth.png",
+          "sha256": "b720c6c49882b96dee369cc10c69142e58aa25d251aa8ece4b188856dc3cfed6"
+        }
+      ]
+    },
+    {
+      "id": "heldout_orange_clean",
+      "version": "1.0.0",
+      "image": "images/heldout_orange_clean.png",
+      "sha256": "b4c9b9268ad67b83c2e7b857ff2f51b763d74472be4d78d606d0fad637292e43",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out orange target, triangle/bar geometry.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g2",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181649,
+        "resolution_bucket": "standard",
+        "tags": [
+          "clean",
+          "unseen_color"
+        ],
+        "target_rgb": [
+          226,
+          128,
+          44
+        ],
+        "target_bgr": [
+          44,
+          128,
+          226
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          16,
+          19,
+          42
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_orange_clean.png",
+          "sha256": "86e67adf2b091ff71d45a855b308d23e9c39178c97b8fe8ff52112df4aac4388"
+        }
+      ]
+    },
+    {
+      "id": "heldout_teal_decoys_close",
+      "version": "1.0.0",
+      "image": "images/heldout_teal_decoys_close.png",
+      "sha256": "e36ed5dc529165afe669e1cf1d9e7e3cf0461dea39ad07e9124bbf879652a1bf",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out teal target with near-color decoys.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g5",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.075035,
+        "resolution_bucket": "standard",
+        "tags": [
+          "close_decoys",
+          "decoys",
+          "unseen_color"
+        ],
+        "target_rgb": [
+          48,
+          142,
+          136
+        ],
+        "target_bgr": [
+          136,
+          142,
+          48
+        ],
+        "decoys": "close",
+        "background_color_bgr": [
+          23,
+          34,
+          37
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_teal_decoys_close.png",
+          "sha256": "b720c6c49882b96dee369cc10c69142e58aa25d251aa8ece4b188856dc3cfed6"
+        }
+      ]
+    },
+    {
+      "id": "heldout_violet_clean",
+      "version": "1.0.0",
+      "image": "images/heldout_violet_clean.png",
+      "sha256": "c0d8430195116c4cf6db2982bc85d214112369e098ed143444a58db39ca2a0d0",
+      "width": 480,
+      "height": 270,
+      "metadata": {
+        "description": "Held-out violet target at 480x270.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "flat_colored",
+        "background": "flat_colored",
+        "geometry": "g4",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.327083,
+        "resolution_bucket": "standard",
+        "tags": [
+          "clean",
+          "resolution_standard",
+          "unseen_color"
+        ],
+        "target_rgb": [
+          112,
+          78,
+          184
+        ],
+        "target_bgr": [
+          184,
+          78,
+          112
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          63,
+          39,
+          39
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_violet_clean.png",
+          "sha256": "9d452b91af3e3bdbde3e1765d2602fd3d764bcdc7b3b130c535b63a73ed2e52c"
+        }
+      ]
+    },
+    {
+      "id": "heldout_green_clean",
+      "version": "1.0.0",
+      "image": "images/heldout_green_clean.png",
+      "sha256": "48aff874dbd0d9a761ddba5d38d5406315ca4833567186214a92bbe32d3202cd",
+      "width": 160,
+      "height": 96,
+      "metadata": {
+        "description": "Held-out green target at 160x96.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "flat_colored",
+        "background": "flat_colored",
+        "geometry": "g3",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.11901,
+        "resolution_bucket": "standard",
+        "tags": [
+          "clean",
+          "resolution_small"
+        ],
+        "target_rgb": [
+          66,
+          148,
+          86
+        ],
+        "target_bgr": [
+          86,
+          148,
+          66
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          65,
+          48,
+          28
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_green_clean.png",
+          "sha256": "a240e4abce4b3e1c3895e14c39b5017a314cf015666effcb2bfa870ca18de7d1"
+        }
+      ]
+    },
+    {
+      "id": "heldout_blue_bright",
+      "version": "1.0.0",
+      "image": "images/heldout_blue_bright.png",
+      "sha256": "0aa5a0d7f1df5fdd7b78dcb0499c430e9f2ed42d1210a6541066244dd3bac2cf",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out blue target with +72 brightness.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g2",
+        "perturbation": "bright",
+        "perturbation_params": {
+          "delta": 72.0
+        },
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181649,
+        "resolution_bucket": "standard",
+        "tags": [
+          "bright",
+          "brightness",
+          "illumination"
+        ],
+        "target_rgb": [
+          62,
+          98,
+          188
+        ],
+        "target_bgr": [
+          188,
+          98,
+          62
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          31,
+          25,
+          31
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_blue_bright.png",
+          "sha256": "86e67adf2b091ff71d45a855b308d23e9c39178c97b8fe8ff52112df4aac4388"
+        }
+      ]
+    },
+    {
+      "id": "heldout_copper_dark",
+      "version": "1.0.0",
+      "image": "images/heldout_copper_dark.png",
+      "sha256": "8544e60f11165b4e108409dde25548d85354dc590f612182b18af24478b7282f",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out copper target at 0.42x exposure.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g4",
+        "perturbation": "dark",
+        "perturbation_params": {
+          "scale": 0.42
+        },
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.328247,
+        "resolution_bucket": "standard",
+        "tags": [
+          "brightness",
+          "dark",
+          "illumination"
+        ],
+        "target_rgb": [
+          176,
+          112,
+          64
+        ],
+        "target_bgr": [
+          64,
+          112,
+          176
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          27,
+          25,
+          40
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_copper_dark.png",
+          "sha256": "f83b57b19668337c319cd282a045aa5513eb800850d5454da6f2130d11916997"
+        }
+      ]
+    },
+    {
+      "id": "heldout_yellow_gamma_bright",
+      "version": "1.0.0",
+      "image": "images/heldout_yellow_gamma_bright.png",
+      "sha256": "dcea89d118a1425318665637a87f23a60eed581b2701f516b9c3ba0c61303846",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out yellow target with gamma 0.65.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "texture_noise",
+        "background": "texture_noise",
+        "geometry": "g1",
+        "perturbation": "gamma",
+        "perturbation_params": {
+          "gamma": 0.65
+        },
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181632,
+        "resolution_bucket": "standard",
+        "tags": [
+          "gamma",
+          "illumination",
+          "texture"
+        ],
+        "target_rgb": [
+          210,
+          176,
+          62
+        ],
+        "target_bgr": [
+          62,
+          176,
+          210
+        ],
+        "decoys": "far"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_yellow_gamma_bright.png",
+          "sha256": "b188c65eacdba75c1653ded4b4a2e67c2e05d8ac979c8a8ecdbbb4eca08d8e1b"
+        }
+      ]
+    },
+    {
+      "id": "heldout_red_warm_cast",
+      "version": "1.0.0",
+      "image": "images/heldout_red_warm_cast.png",
+      "sha256": "2adb9a9af0ff8b4b1ac5c41964d7f6c4065c19db0934afed756c4a392cb54b4a",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out red target with warm cast.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g3",
+        "perturbation": "warm_cast",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.080764,
+        "resolution_bucket": "standard",
+        "tags": [
+          "color_temperature",
+          "illumination",
+          "warm_cast"
+        ],
+        "target_rgb": [
+          194,
+          62,
+          52
+        ],
+        "target_bgr": [
+          52,
+          62,
+          194
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          17,
+          34,
+          40
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_red_warm_cast.png",
+          "sha256": "a276cd111d6adfcc3e9e23d5fd13524c910478cb43c7d68b2aa587ac3816c286"
+        }
+      ]
+    },
+    {
+      "id": "heldout_cyan_cool_cast",
+      "version": "1.0.0",
+      "image": "images/heldout_cyan_cool_cast.png",
+      "sha256": "98f883b9e69d9b34c7e238c033f31cbebbbb29a2f5511d500ced82f4226f4e83",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out cyan target with cool cast.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g5",
+        "perturbation": "cool_cast",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.075035,
+        "resolution_bucket": "standard",
+        "tags": [
+          "color_temperature",
+          "cool_cast",
+          "illumination",
+          "unseen_color"
+        ],
+        "target_rgb": [
+          62,
+          166,
+          178
+        ],
+        "target_bgr": [
+          178,
+          166,
+          62
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          29,
+          29,
+          40
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_cyan_cool_cast.png",
+          "sha256": "b720c6c49882b96dee369cc10c69142e58aa25d251aa8ece4b188856dc3cfed6"
+        }
+      ]
+    },
+    {
+      "id": "heldout_magenta_shading_strong",
+      "version": "1.0.0",
+      "image": "images/heldout_magenta_shading_strong.png",
+      "sha256": "a772d2ec054688fda511d5fa7c967b44b680e1a37ec8738d868a16fa21b363dc",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out magenta target with strong shading.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "gradient",
+        "background": "gradient",
+        "geometry": "g2",
+        "perturbation": "shading",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181649,
+        "resolution_bucket": "standard",
+        "tags": [
+          "gradient",
+          "illumination",
+          "shading"
+        ],
+        "target_rgb": [
+          176,
+          70,
+          154
+        ],
+        "target_bgr": [
+          154,
+          70,
+          176
+        ],
+        "decoys": "far"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_magenta_shading_strong.png",
+          "sha256": "86e67adf2b091ff71d45a855b308d23e9c39178c97b8fe8ff52112df4aac4388"
+        }
+      ]
+    },
+    {
+      "id": "heldout_green_vignette",
+      "version": "1.0.0",
+      "image": "images/heldout_green_vignette.png",
+      "sha256": "8fd66cd7e482e6f621f78551ba31093afc7e72d812e639f00fed64393fd274a2",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out green target with vignette.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g1",
+        "perturbation": "vignette",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181632,
+        "resolution_bucket": "standard",
+        "tags": [
+          "illumination",
+          "vignette"
+        ],
+        "target_rgb": [
+          66,
+          148,
+          86
+        ],
+        "target_bgr": [
+          86,
+          148,
+          66
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          27,
+          35,
+          28
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_green_vignette.png",
+          "sha256": "b188c65eacdba75c1653ded4b4a2e67c2e05d8ac979c8a8ecdbbb4eca08d8e1b"
+        }
+      ]
+    },
+    {
+      "id": "heldout_teal_spotlight",
+      "version": "1.0.0",
+      "image": "images/heldout_teal_spotlight.png",
+      "sha256": "7f30a51cb1615061ed2eff3833ceceb808fbbae2dfccde477a9caa08cef5da0d",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out teal target with spotlight.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g4",
+        "perturbation": "spotlight",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.328247,
+        "resolution_bucket": "standard",
+        "tags": [
+          "illumination",
+          "spotlight",
+          "unseen_color"
+        ],
+        "target_rgb": [
+          48,
+          142,
+          136
+        ],
+        "target_bgr": [
+          136,
+          142,
+          48
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          21,
+          34,
+          32
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_teal_spotlight.png",
+          "sha256": "f83b57b19668337c319cd282a045aa5513eb800850d5454da6f2130d11916997"
+        }
+      ]
+    },
+    {
+      "id": "heldout_red_mixed_light",
+      "version": "1.0.0",
+      "image": "images/heldout_red_mixed_light.png",
+      "sha256": "3fef1db88aca14fd4329d2754fc89c337f6a0d1d2908330a3bee3cdb8eb26b64",
+      "width": 480,
+      "height": 270,
+      "metadata": {
+        "description": "Held-out red target with mixed spatial lighting.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "gradient",
+        "background": "gradient",
+        "geometry": "g6",
+        "perturbation": "mixed_light",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.1001,
+        "resolution_bucket": "standard",
+        "tags": [
+          "illumination",
+          "mixed_light",
+          "mixed_lighting",
+          "resolution_standard"
+        ],
+        "target_rgb": [
+          194,
+          62,
+          52
+        ],
+        "target_bgr": [
+          52,
+          62,
+          194
+        ],
+        "decoys": "far"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_red_mixed_light.png",
+          "sha256": "5938c4881e8759f47cac92478e3a685354b574d68a94877b1ea08a02127b4feb"
+        }
+      ]
+    },
+    {
+      "id": "heldout_blue_lowcontrast",
+      "version": "1.0.0",
+      "image": "images/heldout_blue_lowcontrast.png",
+      "sha256": "db8353323a09c5dc496c62339abd3d0ec6d513b34d8353c811ed7ae9621f892a",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out blue target with low contrast.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g3",
+        "perturbation": "low_contrast",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.077917,
+        "resolution_bucket": "standard",
+        "tags": [
+          "illumination",
+          "low_contrast"
+        ],
+        "target_rgb": [
+          62,
+          98,
+          188
+        ],
+        "target_bgr": [
+          188,
+          98,
+          62
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          18,
+          32,
+          42
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_blue_lowcontrast.png",
+          "sha256": "f1fbed802bf20bf7630dbd0940db163ce85b7b7428d053555f3d9ddc5cf3e121"
+        }
+      ]
+    },
+    {
+      "id": "heldout_yellow_desaturate",
+      "version": "1.0.0",
+      "image": "images/heldout_yellow_desaturate.png",
+      "sha256": "0cb26c9d416f3bc4fc3fbdf62dd9a226c66485fd4c64c962fbbfadc4abe31557",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out yellow target with reduced saturation.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "texture_noise",
+        "background": "texture_noise",
+        "geometry": "g4",
+        "perturbation": "desaturate",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.328247,
+        "resolution_bucket": "standard",
+        "tags": [
+          "color",
+          "desaturate",
+          "saturation",
+          "texture"
+        ],
+        "target_rgb": [
+          210,
+          176,
+          62
+        ],
+        "target_bgr": [
+          62,
+          176,
+          210
+        ],
+        "decoys": "far"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_yellow_desaturate.png",
+          "sha256": "f83b57b19668337c319cd282a045aa5513eb800850d5454da6f2130d11916997"
+        }
+      ]
+    },
+    {
+      "id": "heldout_copper_saturate",
+      "version": "1.0.0",
+      "image": "images/heldout_copper_saturate.png",
+      "sha256": "d8e6a02bf6fcc60dadef462c30632b07cf6aa55d2f151474558d048ed8312036",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out copper target with increased saturation.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "flat_colored",
+        "background": "flat_colored",
+        "geometry": "g2",
+        "perturbation": "saturate",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181649,
+        "resolution_bucket": "standard",
+        "tags": [
+          "color",
+          "saturate",
+          "saturation"
+        ],
+        "target_rgb": [
+          176,
+          112,
+          64
+        ],
+        "target_bgr": [
+          64,
+          112,
+          176
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          31,
+          40,
+          58
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_copper_saturate.png",
+          "sha256": "86e67adf2b091ff71d45a855b308d23e9c39178c97b8fe8ff52112df4aac4388"
+        }
+      ]
+    },
+    {
+      "id": "heldout_violet_jpeg15",
+      "version": "1.0.0",
+      "image": "images/heldout_violet_jpeg15.jpg",
+      "sha256": "e7b5f9acb0a5c6a79a7afe75c7ba5c693e40c4fcb42aeca2a0569b8573c1f305",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out violet target with JPEG q=15.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "gradient",
+        "background": "gradient",
+        "geometry": "g5",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.075035,
+        "resolution_bucket": "standard",
+        "tags": [
+          "compression",
+          "jpeg",
+          "strong_compression",
+          "unseen_color"
+        ],
+        "target_rgb": [
+          112,
+          78,
+          184
+        ],
+        "target_bgr": [
+          184,
+          78,
+          112
+        ],
+        "decoys": "far",
+        "jpeg_quality": 15
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_violet_jpeg15.png",
+          "sha256": "b720c6c49882b96dee369cc10c69142e58aa25d251aa8ece4b188856dc3cfed6"
+        }
+      ]
+    },
+    {
+      "id": "heldout_orange_jpeg40",
+      "version": "1.0.0",
+      "image": "images/heldout_orange_jpeg40.jpg",
+      "sha256": "f9123506ff8d690fe454a5f6b0aeaffe40339837aaae26c04490dc583165ac09",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out orange target with JPEG q=40.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "texture_noise",
+        "background": "texture_noise",
+        "geometry": "g1",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181632,
+        "resolution_bucket": "standard",
+        "tags": [
+          "compression",
+          "jpeg",
+          "texture"
+        ],
+        "target_rgb": [
+          226,
+          128,
+          44
+        ],
+        "target_bgr": [
+          44,
+          128,
+          226
+        ],
+        "decoys": "far",
+        "jpeg_quality": 40
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_orange_jpeg40.png",
+          "sha256": "b188c65eacdba75c1653ded4b4a2e67c2e05d8ac979c8a8ecdbbb4eca08d8e1b"
+        }
+      ]
+    },
+    {
+      "id": "heldout_green_blur_noise",
+      "version": "1.0.0",
+      "image": "images/heldout_green_blur_noise.png",
+      "sha256": "3994e5fe83532bb291d099866cc0ff6954ebb9940f03fd5587cbb413c3b5a9ad",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out green target with blur and noise.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "texture_noise",
+        "background": "texture_noise",
+        "geometry": "g1",
+        "perturbation": "noise_blur",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181632,
+        "resolution_bucket": "standard",
+        "tags": [
+          "blur",
+          "noise",
+          "noise_blur",
+          "texture"
+        ],
+        "target_rgb": [
+          66,
+          148,
+          86
+        ],
+        "target_bgr": [
+          86,
+          148,
+          66
+        ],
+        "decoys": "far"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_green_blur_noise.png",
+          "sha256": "b188c65eacdba75c1653ded4b4a2e67c2e05d8ac979c8a8ecdbbb4eca08d8e1b"
+        }
+      ]
+    },
+    {
+      "id": "heldout_orange_tiny",
+      "version": "1.0.0",
+      "image": "images/heldout_orange_tiny.png",
+      "sha256": "518fce2d1c780f557ebed8795167b03c737ad460c6877407975fc428bfdccad8",
+      "width": 96,
+      "height": 64,
+      "metadata": {
+        "description": "Held-out 96x64 orange target.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "flat_colored",
+        "background": "flat_colored",
+        "geometry": "g4",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.332194,
+        "resolution_bucket": "tiny",
+        "tags": [
+          "resolution",
+          "resolution_tiny"
+        ],
+        "target_rgb": [
+          226,
+          128,
+          44
+        ],
+        "target_bgr": [
+          44,
+          128,
+          226
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          49,
+          80,
+          48
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_orange_tiny.png",
+          "sha256": "876a037b96637b017adcf7ea004c606f7fae2dc6f27c97367cdc3036f26efc7c"
+        }
+      ]
+    },
+    {
+      "id": "heldout_magenta_large",
+      "version": "1.0.0",
+      "image": "images/heldout_magenta_large.jpg",
+      "sha256": "844d93f73796796bee2ba32bb179494115e91141169496b25a4afffef3735bc9",
+      "width": 640,
+      "height": 360,
+      "metadata": {
+        "description": "Held-out 640x360 magenta target with JPEG q=50.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g6",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.095742,
+        "resolution_bucket": "large",
+        "tags": [
+          "compression",
+          "jpeg",
+          "resolution",
+          "resolution_large"
+        ],
+        "target_rgb": [
+          176,
+          70,
+          154
+        ],
+        "target_bgr": [
+          154,
+          70,
+          176
+        ],
+        "decoys": "far",
+        "jpeg_quality": 50,
+        "background_color_bgr": [
+          23,
+          30,
+          42
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_magenta_large.png",
+          "sha256": "fc8dee578fb8d98667a3691057f17bb4effdb23304b84b47bfb3a5ea26ce708b"
+        }
+      ]
+    },
+    {
+      "id": "heldout_cyan_occlusion30",
+      "version": "1.0.0",
+      "image": "images/heldout_cyan_occlusion30.png",
+      "sha256": "e41436b6755605677abb1f5abd75366ad0bd027a3b495c093aa7ccb5002d20ac",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out cyan target with ~30% occlusion.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "texture_noise",
+        "background": "texture_noise",
+        "geometry": "g1",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.3,
+        "occlusion_actual": 0.3723,
+        "target_fraction_before_occlusion": 0.181632,
+        "resolution_bucket": "standard",
+        "tags": [
+          "occlusion",
+          "texture"
+        ],
+        "target_rgb": [
+          62,
+          166,
+          178
+        ],
+        "target_bgr": [
+          178,
+          166,
+          62
+        ],
+        "decoys": "far"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_cyan_occlusion30.png",
+          "sha256": "dbafd588b7f3b69924959a5d6f9f062e8791d64853ef35d214f06da517af9e88"
+        }
+      ]
+    },
+    {
+      "id": "heldout_red_occlusion55",
+      "version": "1.0.0",
+      "image": "images/heldout_red_occlusion55.png",
+      "sha256": "4bed89fe6e7c8cc4dca28e9d13d9252664d281ef7d92f81d1a3665d95d6d54ac",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out red target with ~55% occlusion.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "flat_neutral",
+        "background": "flat_neutral",
+        "geometry": "g4",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.55,
+        "occlusion_actual": 0.5379,
+        "target_fraction_before_occlusion": 0.328247,
+        "resolution_bucket": "standard",
+        "tags": [
+          "occlusion",
+          "strong_occlusion"
+        ],
+        "target_rgb": [
+          194,
+          62,
+          52
+        ],
+        "target_bgr": [
+          52,
+          62,
+          194
+        ],
+        "decoys": "far",
+        "background_color_bgr": [
+          22,
+          22,
+          28
+        ]
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_red_occlusion55.png",
+          "sha256": "1cead451d41fd98ecb7044efb4a136fc9af23fa835405393c79bd1a2e4c934b8"
+        }
+      ]
+    },
+    {
+      "id": "heldout_yellow_photo_brick",
+      "version": "1.0.0",
+      "image": "images/heldout_yellow_photo_brick.png",
+      "sha256": "741ffa45098e30a02d608621d650d0292c4d4ec84ce5a9036c7f04afa6d352a5",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out yellow target over a CC0 brick photograph with warm cast.",
+        "split": "heldout",
+        "source_kind": "real_image_composite",
+        "family": "photo:brick_closeup",
+        "background": "photo:brick_closeup",
+        "geometry": "g2",
+        "perturbation": "warm_cast",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181649,
+        "resolution_bucket": "standard",
+        "tags": [
+          "background",
+          "illumination",
+          "photo_composite",
+          "real_photo",
+          "warm_cast"
+        ],
+        "target_rgb": [
+          210,
+          176,
+          62
+        ],
+        "target_bgr": [
+          62,
+          176,
+          210
+        ],
+        "decoys": "far",
+        "source_id": "brick_closeup",
+        "source_license": "CC0 1.0"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_yellow_photo_brick.png",
+          "sha256": "86e67adf2b091ff71d45a855b308d23e9c39178c97b8fe8ff52112df4aac4388"
+        }
+      ]
+    },
+    {
+      "id": "heldout_green_photo_ferns",
+      "version": "1.0.0",
+      "image": "images/heldout_green_photo_ferns.png",
+      "sha256": "e0d2cfa1987d925fb5a6f4682c1da4c9cb8e23fd36aeac647002fd557119a726",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out green target over a CC0 fern-on-brick photograph.",
+        "split": "heldout",
+        "source_kind": "real_image_composite",
+        "family": "photo:ferns_brick",
+        "background": "photo:ferns_brick",
+        "geometry": "g1",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181632,
+        "resolution_bucket": "standard",
+        "tags": [
+          "background",
+          "photo_composite",
+          "real_photo"
+        ],
+        "target_rgb": [
+          66,
+          148,
+          86
+        ],
+        "target_bgr": [
+          86,
+          148,
+          66
+        ],
+        "decoys": "far",
+        "source_id": "ferns_brick",
+        "source_license": "CC0 1.0"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_green_photo_ferns.png",
+          "sha256": "b188c65eacdba75c1653ded4b4a2e67c2e05d8ac979c8a8ecdbbb4eca08d8e1b"
+        }
+      ]
+    },
+    {
+      "id": "heldout_copper_photo_grass",
+      "version": "1.0.0",
+      "image": "images/heldout_copper_photo_grass.jpg",
+      "sha256": "d39fd0e2d2368374cf41dc7770e7c51241b244efbe7b250ec511a32737d2deb3",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out copper target over a CC0 grass photograph with JPEG q=50.",
+        "split": "heldout",
+        "source_kind": "real_image_composite",
+        "family": "photo:green_grass",
+        "background": "photo:green_grass",
+        "geometry": "g3",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.091076,
+        "resolution_bucket": "standard",
+        "tags": [
+          "background",
+          "compression",
+          "jpeg",
+          "photo_composite",
+          "real_photo"
+        ],
+        "target_rgb": [
+          176,
+          112,
+          64
+        ],
+        "target_bgr": [
+          64,
+          112,
+          176
+        ],
+        "decoys": "far",
+        "jpeg_quality": 50,
+        "source_id": "green_grass",
+        "source_license": "CC0 1.0"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_copper_photo_grass.png",
+          "sha256": "cc7cd1da74d8b7b5434459e21ebb19717eb7525c79ea5f48cf43bf8c6d89d8b2"
+        }
+      ]
+    },
+    {
+      "id": "heldout_blue_photo_gravel",
+      "version": "1.0.0",
+      "image": "images/heldout_blue_photo_gravel.png",
+      "sha256": "e71d00ba794c9f5543caa22043d9a7494b5c034842ad95bae5357628179f7151",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out blue target over a CC0 gravel photograph with cool cast.",
+        "split": "heldout",
+        "source_kind": "real_image_composite",
+        "family": "photo:gravel",
+        "background": "photo:gravel",
+        "geometry": "g4",
+        "perturbation": "cool_cast",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.328247,
+        "resolution_bucket": "standard",
+        "tags": [
+          "background",
+          "cool_cast",
+          "illumination",
+          "photo_composite",
+          "real_photo"
+        ],
+        "target_rgb": [
+          62,
+          98,
+          188
+        ],
+        "target_bgr": [
+          188,
+          98,
+          62
+        ],
+        "decoys": "far",
+        "source_id": "gravel",
+        "source_license": "CC0 1.0"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_blue_photo_gravel.png",
+          "sha256": "f83b57b19668337c319cd282a045aa5513eb800850d5454da6f2130d11916997"
+        }
+      ]
+    },
+    {
+      "id": "heldout_magenta_stopmotion_clay",
+      "version": "1.0.0",
+      "image": "images/heldout_magenta_stopmotion_clay.jpg",
+      "sha256": "fe5bb52bad1df4afdb6449f4abc0f3abd5fac2ca7cd7718dbc162f3b63a41fa9",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out magenta target over a public-domain stop-motion claymation still.",
+        "split": "heldout",
+        "source_kind": "real_image_composite",
+        "family": "stopmotion:stopmotion_claymation",
+        "background": "stopmotion:stopmotion_claymation",
+        "geometry": "g2",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181649,
+        "resolution_bucket": "standard",
+        "tags": [
+          "background",
+          "compression",
+          "jpeg",
+          "photo_composite",
+          "real_image",
+          "stop_motion"
+        ],
+        "target_rgb": [
+          176,
+          70,
+          154
+        ],
+        "target_bgr": [
+          154,
+          70,
+          176
+        ],
+        "decoys": "far",
+        "jpeg_quality": 60,
+        "source_id": "stopmotion_claymation",
+        "source_license": "Public domain"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_magenta_stopmotion_clay.png",
+          "sha256": "86e67adf2b091ff71d45a855b308d23e9c39178c97b8fe8ff52112df4aac4388"
+        }
+      ]
+    },
+    {
+      "id": "heldout_teal_stopmotion_iguanodon",
+      "version": "1.0.0",
+      "image": "images/heldout_teal_stopmotion_iguanodon.png",
+      "sha256": "d80b3aefa76ca9fd15328105a802aac6383d974b5ad51342e0672273c5ebf008",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out teal target over a public-domain 1925 stop-motion frame.",
+        "split": "heldout",
+        "source_kind": "real_image_composite",
+        "family": "stopmotion:stopmotion_iguanodon",
+        "background": "stopmotion:stopmotion_iguanodon",
+        "geometry": "g1",
+        "perturbation": "none",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.181632,
+        "resolution_bucket": "standard",
+        "tags": [
+          "background",
+          "photo_composite",
+          "real_image",
+          "stop_motion",
+          "unseen_color"
+        ],
+        "target_rgb": [
+          48,
+          142,
+          136
+        ],
+        "target_bgr": [
+          136,
+          142,
+          48
+        ],
+        "decoys": "far",
+        "source_id": "stopmotion_iguanodon",
+        "source_license": "Public domain"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_teal_stopmotion_iguanodon.png",
+          "sha256": "b188c65eacdba75c1653ded4b4a2e67c2e05d8ac979c8a8ecdbbb4eca08d8e1b"
+        }
+      ]
+    },
+    {
+      "id": "heldout_yellow_stopmotion_production",
+      "version": "1.0.0",
+      "image": "images/heldout_yellow_stopmotion_production.png",
+      "sha256": "a614015eeb37a5844d1d04501cb2b029a8affbb9217ee28be85131d0510c7fee",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out yellow target over a CC0 stop-motion production photograph, desaturated.",
+        "split": "heldout",
+        "source_kind": "real_image_composite",
+        "family": "stopmotion:stopmotion_production",
+        "background": "stopmotion:stopmotion_production",
+        "geometry": "g3",
+        "perturbation": "desaturate",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.081562,
+        "resolution_bucket": "standard",
+        "tags": [
+          "background",
+          "color",
+          "desaturate",
+          "photo_composite",
+          "real_image",
+          "saturation",
+          "stop_motion"
+        ],
+        "target_rgb": [
+          210,
+          176,
+          62
+        ],
+        "target_bgr": [
+          62,
+          176,
+          210
+        ],
+        "decoys": "far",
+        "source_id": "stopmotion_production",
+        "source_license": "CC0 1.0"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_yellow_stopmotion_production.png",
+          "sha256": "fdac0789f571ba10ea1fb4214e515463e81c929a249d6270a1dee7ef04058506"
+        }
+      ]
+    },
+    {
+      "id": "heldout_copper_vfx_synth",
+      "version": "1.0.0",
+      "image": "images/heldout_copper_vfx_synth.jpg",
+      "sha256": "1ca7257e02ab3514a0ee2227a89bd1beae86879bd8a98caea963ff354e9520b1",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out synthetic VFX-style stage, copper target.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "vfx_stage",
+        "background": "vfx_stage",
+        "geometry": "g5",
+        "perturbation": "vfx_style",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.075035,
+        "resolution_bucket": "standard",
+        "tags": [
+          "compression",
+          "jpeg",
+          "synthetic_vfx",
+          "vfx"
+        ],
+        "target_rgb": [
+          176,
+          112,
+          64
+        ],
+        "target_bgr": [
+          64,
+          112,
+          176
+        ],
+        "decoys": "far",
+        "jpeg_quality": 80
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_copper_vfx_synth.png",
+          "sha256": "b720c6c49882b96dee369cc10c69142e58aa25d251aa8ece4b188856dc3cfed6"
+        }
+      ]
+    },
+    {
+      "id": "heldout_violet_vfx_synth",
+      "version": "1.0.0",
+      "image": "images/heldout_violet_vfx_synth.png",
+      "sha256": "28094a7e93bf2def2ce101719af56a024db752f08799d961ea21cee6abb46e14",
+      "width": 320,
+      "height": 180,
+      "metadata": {
+        "description": "Held-out synthetic VFX-style stage, violet target, blur/noise.",
+        "split": "heldout",
+        "source_kind": "synthetic",
+        "family": "vfx_stage",
+        "background": "vfx_stage",
+        "geometry": "g3",
+        "perturbation": "noise_blur",
+        "perturbation_params": {},
+        "occlusion_nominal": 0.0,
+        "occlusion_actual": 0.0,
+        "target_fraction_before_occlusion": 0.096493,
+        "resolution_bucket": "standard",
+        "tags": [
+          "blur",
+          "noise",
+          "noise_blur",
+          "synthetic_vfx",
+          "unseen_color",
+          "vfx"
+        ],
+        "target_rgb": [
+          112,
+          78,
+          184
+        ],
+        "target_bgr": [
+          184,
+          78,
+          112
+        ],
+        "decoys": "far"
+      },
+      "annotations": [
+        {
+          "id": "target_mask",
+          "kind": "mask",
+          "path": "masks/heldout_violet_vfx_synth.png",
+          "sha256": "173ab4da817120771f8009dbccbce48235ec8170ecd34e4999c6d460cc476636"
+        }
+      ]
+    }
+  ]
+}

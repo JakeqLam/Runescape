@@ -1,0 +1,2347 @@
+{
+  "schema_version": 1,
+  "experiment": {
+    "id": "color-distance-v1",
+    "version": "1.0.0",
+    "title": "Color-distance parity across seven color spaces",
+    "description": "Offline comparison of normalized color-distance formulas on a versioned synthetic fixture set. Each metric calibrates one tolerance on clean_patches only, then reuses it unchanged on brightness, low-contrast, shading, blur/noise, and close-decoy fixtures. Reports mask IoU/precision/recall/F1, pixel average precision and runtime.",
+    "note": "Phase 2C initial experiment for the offline learning framework. Does not modify or feed the frozen v0.5 recognizer."
+  },
+  "generated_at": "2026-12-24T04:07:22Z",
+  "config_path": "experiments/color_distance_v1/config.json",
+  "environment": {
+    "python": "3.12.16",
+    "implementation": "CPython",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "opencv": "5.1.0",
+    "numpy": "2.5.5",
+    "git_commit": "ad50759"
+  },
+  "fixture_set": {
+    "id": "synthetic_color_v1",
+    "version": "1.0.0",
+    "manifest": "experiments/fixtures/v1/manifest.json",
+    "fixtures": [
+      {
+        "id": "clean_patches",
+        "version": "1.0.0",
+        "image": "experiments/fixtures/v1/images/clean_patches.png",
+        "sha256": "78809067e0a83e02af98922ecc3f9693fd788a140c4c40939f24edb01a43afc9",
+        "width": 160,
+        "height": 96,
+        "metadata": {
+          "description": "Flat target patches with minor sensor-like noise.",
+          "perturbation": "clean",
+          "target_rgb": [
+            176,
+            112,
+            64
+          ],
+          "target_bgr": [
+            64,
+            112,
+            176
+          ]
+        },
+        "annotations": [
+          {
+            "id": "target_mask",
+            "kind": "mask",
+            "path": "experiments/fixtures/v1/masks/clean_patches.png",
+            "sha256": "d216551a0207ccd20d0f57c4befcaadf0323f638670fe25e137be3e71a26a34e"
+          }
+        ]
+      },
+      {
+        "id": "bright_shift",
+        "version": "1.0.0",
+        "image": "experiments/fixtures/v1/images/bright_shift.png",
+        "sha256": "78d97f11ac4479a6e6519d875425d16189fbeee72244ee7b888b106a13c9b9c1",
+        "width": 160,
+        "height": 96,
+        "metadata": {
+          "description": "Same geometry with a +38 RGB luma shift on every pixel.",
+          "perturbation": "bright_shift",
+          "target_rgb": [
+            176,
+            112,
+            64
+          ],
+          "target_bgr": [
+            64,
+            112,
+            176
+          ]
+        },
+        "annotations": [
+          {
+            "id": "target_mask",
+            "kind": "mask",
+            "path": "experiments/fixtures/v1/masks/bright_shift.png",
+            "sha256": "d216551a0207ccd20d0f57c4befcaadf0323f638670fe25e137be3e71a26a34e"
+          }
+        ]
+      },
+      {
+        "id": "low_contrast",
+        "version": "1.0.0",
+        "image": "experiments/fixtures/v1/images/low_contrast.png",
+        "sha256": "7fd6f7424993d3b89fca1757b3d3c2cc7ad2d2c73231cb8a80f8951709618f5b",
+        "width": 160,
+        "height": 96,
+        "metadata": {
+          "description": "Target patches on a background closer to the target color.",
+          "perturbation": "low_contrast",
+          "target_rgb": [
+            176,
+            112,
+            64
+          ],
+          "target_bgr": [
+            64,
+            112,
+            176
+          ]
+        },
+        "annotations": [
+          {
+            "id": "target_mask",
+            "kind": "mask",
+            "path": "experiments/fixtures/v1/masks/low_contrast.png",
+            "sha256": "d216551a0207ccd20d0f57c4befcaadf0323f638670fe25e137be3e71a26a34e"
+          }
+        ]
+      },
+      {
+        "id": "shading_gradient",
+        "version": "1.0.0",
+        "image": "experiments/fixtures/v1/images/shading_gradient.png",
+        "sha256": "418ef3147bd5e4305cf9fae58aee48effdf958f844e94015b70a7e0dd8066c5b",
+        "width": 160,
+        "height": 96,
+        "metadata": {
+          "description": "Spatial shading gradient across target and background.",
+          "perturbation": "shading_gradient",
+          "target_rgb": [
+            176,
+            112,
+            64
+          ],
+          "target_bgr": [
+            64,
+            112,
+            176
+          ]
+        },
+        "annotations": [
+          {
+            "id": "target_mask",
+            "kind": "mask",
+            "path": "experiments/fixtures/v1/masks/shading_gradient.png",
+            "sha256": "d216551a0207ccd20d0f57c4befcaadf0323f638670fe25e137be3e71a26a34e"
+          }
+        ]
+      },
+      {
+        "id": "noisy_blurred",
+        "version": "1.0.0",
+        "image": "experiments/fixtures/v1/images/noisy_blurred.png",
+        "sha256": "26811f29d9a0e8ac0b94dbbf97b19f823f520f1ea5c40635298fdf9f97e0a865",
+        "width": 160,
+        "height": 96,
+        "metadata": {
+          "description": "Gaussian blur plus sigma=11 pixel noise and softened edges.",
+          "perturbation": "noisy_blurred",
+          "target_rgb": [
+            176,
+            112,
+            64
+          ],
+          "target_bgr": [
+            64,
+            112,
+            176
+          ]
+        },
+        "annotations": [
+          {
+            "id": "target_mask",
+            "kind": "mask",
+            "path": "experiments/fixtures/v1/masks/noisy_blurred.png",
+            "sha256": "d216551a0207ccd20d0f57c4befcaadf0323f638670fe25e137be3e71a26a34e"
+          }
+        ]
+      },
+      {
+        "id": "close_decoys",
+        "version": "1.0.0",
+        "image": "experiments/fixtures/v1/images/close_decoys.png",
+        "sha256": "caf6caa0143da4dfba5903af584ba4ee096ed2ffc4da47bb0c4c6f483ce63257",
+        "width": 160,
+        "height": 96,
+        "metadata": {
+          "description": "Near-hue/luminance decoys plus a neutral-gray decoy.",
+          "perturbation": "close_decoys",
+          "target_rgb": [
+            176,
+            112,
+            64
+          ],
+          "target_bgr": [
+            64,
+            112,
+            176
+          ]
+        },
+        "annotations": [
+          {
+            "id": "target_mask",
+            "kind": "mask",
+            "path": "experiments/fixtures/v1/masks/close_decoys.png",
+            "sha256": "d216551a0207ccd20d0f57c4befcaadf0323f638670fe25e137be3e71a26a34e"
+          }
+        ]
+      }
+    ]
+  },
+  "algorithm_setup": {
+    "calibration_fixture": "clean_patches",
+    "calibration_mask_annotation": "target_mask",
+    "calibration_note": "Tolerances are selected once on clean_patches and reused unchanged on all evaluation fixtures. No other fixture contributes to threshold selection.",
+    "algorithms": {
+      "rgb_pct": {
+        "metric": "rgb",
+        "multipliers": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "tolerance_pct": 7.243484,
+        "selection_method": "midpoint_between_max_target_and_min_background",
+        "target_max_distance_pct": 2.275411,
+        "nearest_background_distance_pct": 12.211557,
+        "calibration_iou": 1.0,
+        "margin_pct": 9.936146
+      },
+      "hsv_pct": {
+        "metric": "hsv",
+        "multipliers": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "tolerance_pct": 5.197886,
+        "selection_method": "midpoint_between_max_target_and_min_background",
+        "target_max_distance_pct": 2.055769,
+        "nearest_background_distance_pct": 8.340002,
+        "calibration_iou": 1.0,
+        "margin_pct": 6.284233
+      },
+      "hsl_pct": {
+        "metric": "hsl",
+        "multipliers": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "tolerance_pct": 4.921254,
+        "selection_method": "midpoint_between_max_target_and_min_background",
+        "target_max_distance_pct": 2.2313,
+        "nearest_background_distance_pct": 7.611208,
+        "calibration_iou": 1.0,
+        "margin_pct": 5.379908
+      },
+      "xyz_pct": {
+        "metric": "xyz",
+        "multipliers": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "tolerance_pct": 2.929676,
+        "selection_method": "midpoint_between_max_target_and_min_background",
+        "target_max_distance_pct": 1.634543,
+        "nearest_background_distance_pct": 4.224809,
+        "calibration_iou": 1.0,
+        "margin_pct": 2.590266
+      },
+      "lab_pct": {
+        "metric": "lab",
+        "multipliers": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "tolerance_pct": 5.759008,
+        "selection_method": "midpoint_between_max_target_and_min_background",
+        "target_max_distance_pct": 2.020644,
+        "nearest_background_distance_pct": 9.497372,
+        "calibration_iou": 1.0,
+        "margin_pct": 7.476727
+      },
+      "lch_pct": {
+        "metric": "lch",
+        "multipliers": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "tolerance_pct": 5.013855,
+        "selection_method": "midpoint_between_max_target_and_min_background",
+        "target_max_distance_pct": 1.760164,
+        "nearest_background_distance_pct": 8.267545,
+        "calibration_iou": 1.0,
+        "margin_pct": 6.50738
+      },
+      "deltae_pct": {
+        "metric": "deltae",
+        "multipliers": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "tolerance_pct": 5.261646,
+        "selection_method": "midpoint_between_max_target_and_min_background",
+        "target_max_distance_pct": 2.903511,
+        "nearest_background_distance_pct": 7.61978,
+        "calibration_iou": 1.0,
+        "margin_pct": 4.716268
+      }
+    },
+    "parity_note": "Formulas follow the mathematical definitions documented in the upstream architecture study; upstream Simba code and scripts were not executed. This is clean-room mathematical parity, not runtime binary parity."
+  },
+  "algorithms": {
+    "deltae_pct": {
+      "description": "Simba-style CIE94-like DeltaE approximation with channel multipliers.",
+      "params": {
+        "metric": "deltae",
+        "multipliers": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    "hsl_pct": {
+      "description": "Weighted HSL distance with saturation-gated hue and normalized 0-100 scale.",
+      "params": {
+        "metric": "hsl",
+        "multipliers": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    "hsv_pct": {
+      "description": "Weighted HSV distance with saturation-gated hue and normalized 0-100 scale.",
+      "params": {
+        "metric": "hsv",
+        "multipliers": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    "lab_pct": {
+      "description": "D65 CIELAB Euclidean distance with channel multipliers.",
+      "params": {
+        "metric": "lab",
+        "multipliers": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    "lch_pct": {
+      "description": "CIELAB-derived LCh distance with chroma-gated hue and normalized scale.",
+      "params": {
+        "metric": "lch",
+        "multipliers": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    "rgb_pct": {
+      "description": "Euclidean RGB distance normalized by the weighted RGB cube diagonal.",
+      "params": {
+        "metric": "rgb",
+        "multipliers": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    },
+    "xyz_pct": {
+      "description": "D65-normalized XYZ Euclidean distance with channel multipliers.",
+      "params": {
+        "metric": "xyz",
+        "multipliers": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      }
+    }
+  },
+  "timing_config": {
+    "warmup": 1,
+    "repetitions": 5
+  },
+  "runs": {
+    "clean_patches": {
+      "deltae_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 0,
+            "fn": 0,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "iou": 1.0,
+            "dice": 1.0
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 3.5597,
+          "median_ms": 3.681,
+          "min_ms": 3.1412,
+          "max_ms": 3.816,
+          "p95_ms": 3.8019
+        },
+        "metadata": {
+          "metric": "deltae",
+          "tolerance_pct": 5.261646,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "hsl_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 0,
+            "fn": 0,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "iou": 1.0,
+            "dice": 1.0
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 1.1098,
+          "median_ms": 1.0672,
+          "min_ms": 1.0243,
+          "max_ms": 1.3137,
+          "p95_ms": 1.2729
+        },
+        "metadata": {
+          "metric": "hsl",
+          "tolerance_pct": 4.921254,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "hsv_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 0,
+            "fn": 0,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "iou": 1.0,
+            "dice": 1.0
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 1.2566,
+          "median_ms": 1.221,
+          "min_ms": 1.1403,
+          "max_ms": 1.4042,
+          "p95_ms": 1.3854
+        },
+        "metadata": {
+          "metric": "hsv",
+          "tolerance_pct": 5.197886,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "lab_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 0,
+            "fn": 0,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "iou": 1.0,
+            "dice": 1.0
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 3.3759,
+          "median_ms": 3.4631,
+          "min_ms": 2.9717,
+          "max_ms": 3.6644,
+          "p95_ms": 3.6296
+        },
+        "metadata": {
+          "metric": "lab",
+          "tolerance_pct": 5.759008,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "lch_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 0,
+            "fn": 0,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "iou": 1.0,
+            "dice": 1.0
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 3.5148,
+          "median_ms": 3.3512,
+          "min_ms": 2.9623,
+          "max_ms": 4.1616,
+          "p95_ms": 4.0823
+        },
+        "metadata": {
+          "metric": "lch",
+          "tolerance_pct": 5.013855,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "rgb_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 0,
+            "fn": 0,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "iou": 1.0,
+            "dice": 1.0
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 0.6717,
+          "median_ms": 0.6415,
+          "min_ms": 0.6232,
+          "max_ms": 0.7495,
+          "p95_ms": 0.7402
+        },
+        "metadata": {
+          "metric": "rgb",
+          "tolerance_pct": 7.243484,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "xyz_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 0,
+            "fn": 0,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "iou": 1.0,
+            "dice": 1.0
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 2.9821,
+          "median_ms": 3.0226,
+          "min_ms": 2.8284,
+          "max_ms": 3.0923,
+          "p95_ms": 3.0839
+        },
+        "metadata": {
+          "metric": "xyz",
+          "tolerance_pct": 2.929676,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    "bright_shift": {
+      "deltae_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 0,
+            "fp": 589,
+            "fn": 2677,
+            "tn": 12094,
+            "pixels": 15360,
+            "accuracy": 0.78737,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "iou": 0.0,
+            "dice": 0.0
+          },
+          "average_precision": 0.785505
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 3.2856,
+          "median_ms": 3.1308,
+          "min_ms": 3.0266,
+          "max_ms": 3.611,
+          "p95_ms": 3.6105
+        },
+        "metadata": {
+          "metric": "deltae",
+          "tolerance_pct": 5.261646,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "hsl_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2677,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 0.825716,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "iou": 0.0,
+            "dice": 0.0
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 1.3799,
+          "median_ms": 1.3298,
+          "min_ms": 1.2949,
+          "max_ms": 1.5398,
+          "p95_ms": 1.5154
+        },
+        "metadata": {
+          "metric": "hsl",
+          "tolerance_pct": 4.921254,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "hsv_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2677,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 0.825716,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "iou": 0.0,
+            "dice": 0.0
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 1.3771,
+          "median_ms": 1.3172,
+          "min_ms": 1.1851,
+          "max_ms": 1.6198,
+          "p95_ms": 1.6105
+        },
+        "metadata": {
+          "metric": "hsv",
+          "tolerance_pct": 5.197886,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "lab_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 0,
+            "fn": 0,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "iou": 1.0,
+            "dice": 1.0
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 3.1367,
+          "median_ms": 3.1384,
+          "min_ms": 2.9645,
+          "max_ms": 3.3855,
+          "p95_ms": 3.3391
+        },
+        "metadata": {
+          "metric": "lab",
+          "tolerance_pct": 5.759008,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "lch_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 2675,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 0.825846,
+            "precision": 1.0,
+            "recall": 0.000747,
+            "f1": 0.001493,
+            "iou": 0.000747,
+            "dice": 0.001493
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 3.4423,
+          "median_ms": 3.3308,
+          "min_ms": 3.2632,
+          "max_ms": 3.9622,
+          "p95_ms": 3.8457
+        },
+        "metadata": {
+          "metric": "lch",
+          "tolerance_pct": 5.013855,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "rgb_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2677,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 0.825716,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "iou": 0.0,
+            "dice": 0.0
+          },
+          "average_precision": 0.785505
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 0.6721,
+          "median_ms": 0.6213,
+          "min_ms": 0.6119,
+          "max_ms": 0.7616,
+          "p95_ms": 0.759
+        },
+        "metadata": {
+          "metric": "rgb",
+          "tolerance_pct": 7.243484,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "xyz_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2677,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 0.825716,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "iou": 0.0,
+            "dice": 0.0
+          },
+          "average_precision": 0.208594
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 3.2345,
+          "median_ms": 3.1549,
+          "min_ms": 2.9489,
+          "max_ms": 3.6769,
+          "p95_ms": 3.6057
+        },
+        "metadata": {
+          "metric": "xyz",
+          "tolerance_pct": 2.929676,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    "low_contrast": {
+      "deltae_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 0,
+            "fn": 0,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "iou": 1.0,
+            "dice": 1.0
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 3.4494,
+          "median_ms": 3.5002,
+          "min_ms": 3.1767,
+          "max_ms": 3.7882,
+          "p95_ms": 3.7499
+        },
+        "metadata": {
+          "metric": "deltae",
+          "tolerance_pct": 5.261646,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "hsl_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 0,
+            "fn": 0,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "iou": 1.0,
+            "dice": 1.0
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 1.089,
+          "median_ms": 1.0591,
+          "min_ms": 0.9676,
+          "max_ms": 1.2764,
+          "p95_ms": 1.2471
+        },
+        "metadata": {
+          "metric": "hsl",
+          "tolerance_pct": 4.921254,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "hsv_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 0,
+            "fn": 0,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "iou": 1.0,
+            "dice": 1.0
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 1.1745,
+          "median_ms": 1.1525,
+          "min_ms": 0.9887,
+          "max_ms": 1.3341,
+          "p95_ms": 1.3329
+        },
+        "metadata": {
+          "metric": "hsv",
+          "tolerance_pct": 5.197886,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "lab_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 0,
+            "fn": 0,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "iou": 1.0,
+            "dice": 1.0
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 2.9122,
+          "median_ms": 2.8111,
+          "min_ms": 2.7888,
+          "max_ms": 3.1257,
+          "p95_ms": 3.1057
+        },
+        "metadata": {
+          "metric": "lab",
+          "tolerance_pct": 5.759008,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "lch_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 0,
+            "fn": 0,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "iou": 1.0,
+            "dice": 1.0
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 3.0488,
+          "median_ms": 3.0375,
+          "min_ms": 2.7363,
+          "max_ms": 3.2939,
+          "p95_ms": 3.2768
+        },
+        "metadata": {
+          "metric": "lch",
+          "tolerance_pct": 5.013855,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "rgb_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 0,
+            "fn": 0,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "iou": 1.0,
+            "dice": 1.0
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 0.7041,
+          "median_ms": 0.6748,
+          "min_ms": 0.6511,
+          "max_ms": 0.8449,
+          "p95_ms": 0.8146
+        },
+        "metadata": {
+          "metric": "rgb",
+          "tolerance_pct": 7.243484,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "xyz_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 0,
+            "fn": 0,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "iou": 1.0,
+            "dice": 1.0
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 3.0174,
+          "median_ms": 2.9585,
+          "min_ms": 2.5177,
+          "max_ms": 3.5619,
+          "p95_ms": 3.49
+        },
+        "metadata": {
+          "metric": "xyz",
+          "tolerance_pct": 2.929676,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    "shading_gradient": {
+      "deltae_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 1923,
+            "fp": 0,
+            "fn": 754,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 0.950911,
+            "precision": 1.0,
+            "recall": 0.718341,
+            "f1": 0.836087,
+            "iou": 0.718341,
+            "dice": 0.836087
+          },
+          "average_precision": 0.995511
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 3.1456,
+          "median_ms": 3.0933,
+          "min_ms": 2.8323,
+          "max_ms": 3.5575,
+          "p95_ms": 3.4868
+        },
+        "metadata": {
+          "metric": "deltae",
+          "tolerance_pct": 5.261646,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "hsl_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2669,
+            "fp": 0,
+            "fn": 8,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 0.999479,
+            "precision": 1.0,
+            "recall": 0.997012,
+            "f1": 0.998504,
+            "iou": 0.997012,
+            "dice": 0.998504
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 1.039,
+          "median_ms": 1.0458,
+          "min_ms": 0.9809,
+          "max_ms": 1.1253,
+          "p95_ms": 1.1107
+        },
+        "metadata": {
+          "metric": "hsl",
+          "tolerance_pct": 4.921254,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "hsv_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2433,
+            "fp": 0,
+            "fn": 244,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 0.984115,
+            "precision": 1.0,
+            "recall": 0.908853,
+            "f1": 0.95225,
+            "iou": 0.908853,
+            "dice": 0.95225
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 1.3356,
+          "median_ms": 1.3423,
+          "min_ms": 1.0948,
+          "max_ms": 1.556,
+          "p95_ms": 1.5407
+        },
+        "metadata": {
+          "metric": "hsv",
+          "tolerance_pct": 5.197886,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "lab_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 0,
+            "fn": 0,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "iou": 1.0,
+            "dice": 1.0
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 3.1622,
+          "median_ms": 3.2594,
+          "min_ms": 2.8658,
+          "max_ms": 3.3351,
+          "p95_ms": 3.3317
+        },
+        "metadata": {
+          "metric": "lab",
+          "tolerance_pct": 5.759008,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "lch_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2655,
+            "fp": 0,
+            "fn": 22,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 0.998568,
+            "precision": 1.0,
+            "recall": 0.991782,
+            "f1": 0.995874,
+            "iou": 0.991782,
+            "dice": 0.995874
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 3.0912,
+          "median_ms": 3.0251,
+          "min_ms": 2.8062,
+          "max_ms": 3.5424,
+          "p95_ms": 3.4493
+        },
+        "metadata": {
+          "metric": "lch",
+          "tolerance_pct": 5.013855,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "rgb_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2086,
+            "fp": 0,
+            "fn": 591,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 0.961523,
+            "precision": 1.0,
+            "recall": 0.77923,
+            "f1": 0.875919,
+            "iou": 0.77923,
+            "dice": 0.875919
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 0.6125,
+          "median_ms": 0.6654,
+          "min_ms": 0.4471,
+          "max_ms": 0.7841,
+          "p95_ms": 0.766
+        },
+        "metadata": {
+          "metric": "rgb",
+          "tolerance_pct": 7.243484,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "xyz_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 592,
+            "fp": 0,
+            "fn": 2085,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 0.864258,
+            "precision": 1.0,
+            "recall": 0.221143,
+            "f1": 0.36219,
+            "iou": 0.221143,
+            "dice": 0.36219
+          },
+          "average_precision": 0.845199
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 2.6272,
+          "median_ms": 2.4096,
+          "min_ms": 2.2659,
+          "max_ms": 3.3925,
+          "p95_ms": 3.271
+        },
+        "metadata": {
+          "metric": "xyz",
+          "tolerance_pct": 2.929676,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    "noisy_blurred": {
+      "deltae_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2015,
+            "fp": 7,
+            "fn": 662,
+            "tn": 12676,
+            "pixels": 15360,
+            "accuracy": 0.956445,
+            "precision": 0.996538,
+            "recall": 0.752708,
+            "f1": 0.857629,
+            "iou": 0.750745,
+            "dice": 0.857629
+          },
+          "average_precision": 0.97437
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 2.9244,
+          "median_ms": 2.8981,
+          "min_ms": 2.4649,
+          "max_ms": 3.5079,
+          "p95_ms": 3.4136
+        },
+        "metadata": {
+          "metric": "deltae",
+          "tolerance_pct": 5.261646,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "hsl_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 1975,
+            "fp": 6,
+            "fn": 702,
+            "tn": 12677,
+            "pixels": 15360,
+            "accuracy": 0.953906,
+            "precision": 0.996971,
+            "recall": 0.737766,
+            "f1": 0.848003,
+            "iou": 0.736116,
+            "dice": 0.848003
+          },
+          "average_precision": 0.989967
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 1.0819,
+          "median_ms": 1.0241,
+          "min_ms": 0.9597,
+          "max_ms": 1.2927,
+          "p95_ms": 1.2568
+        },
+        "metadata": {
+          "metric": "hsl",
+          "tolerance_pct": 4.921254,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "hsv_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 1886,
+            "fp": 0,
+            "fn": 791,
+            "tn": 12683,
+            "pixels": 15360,
+            "accuracy": 0.948503,
+            "precision": 1.0,
+            "recall": 0.70452,
+            "f1": 0.826649,
+            "iou": 0.70452,
+            "dice": 0.826649
+          },
+          "average_precision": 0.985514
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 1.429,
+          "median_ms": 1.4202,
+          "min_ms": 1.0843,
+          "max_ms": 1.7797,
+          "p95_ms": 1.7258
+        },
+        "metadata": {
+          "metric": "hsv",
+          "tolerance_pct": 5.197886,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "lab_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2314,
+            "fp": 4,
+            "fn": 363,
+            "tn": 12679,
+            "pixels": 15360,
+            "accuracy": 0.976107,
+            "precision": 0.998274,
+            "recall": 0.8644,
+            "f1": 0.926527,
+            "iou": 0.863111,
+            "dice": 0.926527
+          },
+          "average_precision": 0.996524
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 3.1284,
+          "median_ms": 2.934,
+          "min_ms": 2.8968,
+          "max_ms": 3.5284,
+          "p95_ms": 3.4967
+        },
+        "metadata": {
+          "metric": "lab",
+          "tolerance_pct": 5.759008,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "lch_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2251,
+            "fp": 1,
+            "fn": 426,
+            "tn": 12682,
+            "pixels": 15360,
+            "accuracy": 0.972201,
+            "precision": 0.999556,
+            "recall": 0.840867,
+            "f1": 0.91337,
+            "iou": 0.840553,
+            "dice": 0.91337
+          },
+          "average_precision": 0.993292
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 3.0905,
+          "median_ms": 3.1718,
+          "min_ms": 2.6967,
+          "max_ms": 3.3598,
+          "p95_ms": 3.3548
+        },
+        "metadata": {
+          "metric": "lch",
+          "tolerance_pct": 5.013855,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "rgb_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2265,
+            "fp": 1,
+            "fn": 412,
+            "tn": 12682,
+            "pixels": 15360,
+            "accuracy": 0.973112,
+            "precision": 0.999559,
+            "recall": 0.846096,
+            "f1": 0.916448,
+            "iou": 0.84578,
+            "dice": 0.916448
+          },
+          "average_precision": 0.98901
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 0.456,
+          "median_ms": 0.41,
+          "min_ms": 0.3728,
+          "max_ms": 0.6485,
+          "p95_ms": 0.6103
+        },
+        "metadata": {
+          "metric": "rgb",
+          "tolerance_pct": 7.243484,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "xyz_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 1748,
+            "fp": 10,
+            "fn": 929,
+            "tn": 12673,
+            "pixels": 15360,
+            "accuracy": 0.938867,
+            "precision": 0.994312,
+            "recall": 0.65297,
+            "f1": 0.788275,
+            "iou": 0.65054,
+            "dice": 0.788275
+          },
+          "average_precision": 0.952989
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 2.949,
+          "median_ms": 2.812,
+          "min_ms": 2.5553,
+          "max_ms": 3.7295,
+          "p95_ms": 3.5989
+        },
+        "metadata": {
+          "metric": "xyz",
+          "tolerance_pct": 2.929676,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    "close_decoys": {
+      "deltae_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 22,
+            "fn": 0,
+            "tn": 12661,
+            "pixels": 15360,
+            "accuracy": 0.998568,
+            "precision": 0.991849,
+            "recall": 1.0,
+            "f1": 0.995908,
+            "iou": 0.991849,
+            "dice": 0.995908
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 2.8937,
+          "median_ms": 3.0125,
+          "min_ms": 2.4476,
+          "max_ms": 3.3653,
+          "p95_ms": 3.3248
+        },
+        "metadata": {
+          "metric": "deltae",
+          "tolerance_pct": 5.261646,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "hsl_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 73,
+            "fn": 0,
+            "tn": 12610,
+            "pixels": 15360,
+            "accuracy": 0.995247,
+            "precision": 0.973455,
+            "recall": 1.0,
+            "f1": 0.986549,
+            "iou": 0.973455,
+            "dice": 0.986549
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 1.0096,
+          "median_ms": 1.0108,
+          "min_ms": 0.9251,
+          "max_ms": 1.0997,
+          "p95_ms": 1.0833
+        },
+        "metadata": {
+          "metric": "hsl",
+          "tolerance_pct": 4.921254,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "hsv_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 503,
+            "fn": 0,
+            "tn": 12180,
+            "pixels": 15360,
+            "accuracy": 0.967253,
+            "precision": 0.841824,
+            "recall": 1.0,
+            "f1": 0.91412,
+            "iou": 0.841824,
+            "dice": 0.91412
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 0.985,
+          "median_ms": 0.9238,
+          "min_ms": 0.7857,
+          "max_ms": 1.2991,
+          "p95_ms": 1.2583
+        },
+        "metadata": {
+          "metric": "hsv",
+          "tolerance_pct": 5.197886,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "lab_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 732,
+            "fn": 0,
+            "tn": 11951,
+            "pixels": 15360,
+            "accuracy": 0.952344,
+            "precision": 0.785274,
+            "recall": 1.0,
+            "f1": 0.879724,
+            "iou": 0.785274,
+            "dice": 0.879724
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 2.7079,
+          "median_ms": 2.6507,
+          "min_ms": 2.5275,
+          "max_ms": 3.0467,
+          "p95_ms": 2.9941
+        },
+        "metadata": {
+          "metric": "lab",
+          "tolerance_pct": 5.759008,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "lch_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 1083,
+            "fn": 0,
+            "tn": 11600,
+            "pixels": 15360,
+            "accuracy": 0.929492,
+            "precision": 0.711968,
+            "recall": 1.0,
+            "f1": 0.831754,
+            "iou": 0.711968,
+            "dice": 0.831754
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 2.965,
+          "median_ms": 2.9072,
+          "min_ms": 2.6196,
+          "max_ms": 3.3365,
+          "p95_ms": 3.2857
+        },
+        "metadata": {
+          "metric": "lch",
+          "tolerance_pct": 5.013855,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "rgb_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 198,
+            "fn": 0,
+            "tn": 12485,
+            "pixels": 15360,
+            "accuracy": 0.987109,
+            "precision": 0.93113,
+            "recall": 1.0,
+            "f1": 0.964337,
+            "iou": 0.93113,
+            "dice": 0.964337
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 0.4857,
+          "median_ms": 0.4428,
+          "min_ms": 0.3731,
+          "max_ms": 0.617,
+          "p95_ms": 0.6167
+        },
+        "metadata": {
+          "metric": "rgb",
+          "tolerance_pct": 7.243484,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "xyz_pct": {
+        "metrics": {
+          "mask": {
+            "tp": 2677,
+            "fp": 391,
+            "fn": 0,
+            "tn": 12292,
+            "pixels": 15360,
+            "accuracy": 0.974544,
+            "precision": 0.872555,
+            "recall": 1.0,
+            "f1": 0.931941,
+            "iou": 0.872555,
+            "dice": 0.931941
+          },
+          "average_precision": 1.0
+        },
+        "timing": {
+          "count": 5,
+          "mean_ms": 2.3274,
+          "median_ms": 2.3213,
+          "min_ms": 2.0801,
+          "max_ms": 2.6764,
+          "p95_ms": 2.6055
+        },
+        "metadata": {
+          "metric": "xyz",
+          "tolerance_pct": 2.929676,
+          "multipliers": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    }
+  },
+  "aggregate": {
+    "deltae_pct": {
+      "mask": {
+        "accuracy": 0.948882,
+        "dice": 0.781604,
+        "f1": 0.781604,
+        "iou": 0.743489,
+        "precision": 0.831398,
+        "recall": 0.745175
+      },
+      "average_precision": 0.959231,
+      "timing": {
+        "count": 30,
+        "mean_ms": 3.2097,
+        "median_ms": 3.1697,
+        "min_ms": 2.4476,
+        "max_ms": 3.816,
+        "p95_ms": 3.769
+      }
+    },
+    "hsl_pct": {
+      "mask": {
+        "accuracy": 0.962391,
+        "dice": 0.805509,
+        "f1": 0.805509,
+        "iou": 0.784431,
+        "precision": 0.828404,
+        "recall": 0.78913
+      },
+      "average_precision": 0.998328,
+      "timing": {
+        "count": 30,
+        "mean_ms": 1.1182,
+        "median_ms": 1.0558,
+        "min_ms": 0.9251,
+        "max_ms": 1.5398,
+        "p95_ms": 1.3781
+      }
+    },
+    "hsv_pct": {
+      "mask": {
+        "accuracy": 0.954264,
+        "dice": 0.78217,
+        "f1": 0.78217,
+        "iou": 0.742533,
+        "precision": 0.806971,
+        "recall": 0.768896
+      },
+      "average_precision": 0.997586,
+      "timing": {
+        "count": 30,
+        "mean_ms": 1.2597,
+        "median_ms": 1.2601,
+        "min_ms": 0.7857,
+        "max_ms": 1.7797,
+        "p95_ms": 1.5989
+      }
+    },
+    "lab_pct": {
+      "mask": {
+        "accuracy": 0.988075,
+        "dice": 0.967708,
+        "f1": 0.967708,
+        "iou": 0.941397,
+        "precision": 0.963925,
+        "recall": 0.9774
+      },
+      "average_precision": 0.999421,
+      "timing": {
+        "count": 30,
+        "mean_ms": 3.0705,
+        "median_ms": 3.037,
+        "min_ms": 2.5275,
+        "max_ms": 3.6644,
+        "p95_ms": 3.5113
+      }
+    },
+    "lch_pct": {
+      "mask": {
+        "accuracy": 0.954351,
+        "dice": 0.790415,
+        "f1": 0.790415,
+        "iou": 0.757508,
+        "precision": 0.951921,
+        "recall": 0.805566
+      },
+      "average_precision": 0.998882,
+      "timing": {
+        "count": 30,
+        "mean_ms": 3.1921,
+        "median_ms": 3.1901,
+        "min_ms": 2.6196,
+        "max_ms": 4.1616,
+        "p95_ms": 3.8736
+      }
+    },
+    "rgb_pct": {
+      "mask": {
+        "accuracy": 0.95791,
+        "dice": 0.792784,
+        "f1": 0.792784,
+        "iou": 0.759357,
+        "precision": 0.821782,
+        "recall": 0.770888
+      },
+      "average_precision": 0.962419,
+      "timing": {
+        "count": 30,
+        "mean_ms": 0.6003,
+        "median_ms": 0.6322,
+        "min_ms": 0.3728,
+        "max_ms": 0.8449,
+        "p95_ms": 0.774
+      }
+    },
+    "xyz_pct": {
+      "mask": {
+        "accuracy": 0.933897,
+        "dice": 0.680401,
+        "f1": 0.680401,
+        "iou": 0.62404,
+        "precision": 0.811145,
+        "recall": 0.645686
+      },
+      "average_precision": 0.834464,
+      "timing": {
+        "count": 30,
+        "mean_ms": 2.8563,
+        "median_ms": 2.8816,
+        "min_ms": 2.0801,
+        "max_ms": 3.7295,
+        "p95_ms": 3.6251
+      }
+    }
+  },
+  "diagnostics": {
+    "clean_patches": "experiments/color_distance_v1/diagnostics/clean_patches.png",
+    "bright_shift": "experiments/color_distance_v1/diagnostics/bright_shift.png",
+    "low_contrast": "experiments/color_distance_v1/diagnostics/low_contrast.png",
+    "shading_gradient": "experiments/color_distance_v1/diagnostics/shading_gradient.png",
+    "noisy_blurred": "experiments/color_distance_v1/diagnostics/noisy_blurred.png",
+    "close_decoys": "experiments/color_distance_v1/diagnostics/close_decoys.png"
+  },
+  "regression": {
+    "status": "passed",
+    "check_latency": false,
+    "notes": "Timing comparisons are optional because they depend on hardware/load.",
+    "comparisons": [
+      {
+        "algorithm": "deltae_pct",
+        "metric": "iou",
+        "baseline": 0.743489,
+        "current": 0.743489,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "deltae_pct",
+        "metric": "f1",
+        "baseline": 0.781604,
+        "current": 0.781604,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "deltae_pct",
+        "metric": "precision",
+        "baseline": 0.831398,
+        "current": 0.831398,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "deltae_pct",
+        "metric": "recall",
+        "baseline": 0.745175,
+        "current": 0.745175,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "deltae_pct",
+        "metric": "average_precision",
+        "baseline": 0.959231,
+        "current": 0.959231,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "hsl_pct",
+        "metric": "iou",
+        "baseline": 0.784431,
+        "current": 0.784431,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "hsl_pct",
+        "metric": "f1",
+        "baseline": 0.805509,
+        "current": 0.805509,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "hsl_pct",
+        "metric": "precision",
+        "baseline": 0.828404,
+        "current": 0.828404,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "hsl_pct",
+        "metric": "recall",
+        "baseline": 0.78913,
+        "current": 0.78913,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "hsl_pct",
+        "metric": "average_precision",
+        "baseline": 0.998328,
+        "current": 0.998328,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "hsv_pct",
+        "metric": "iou",
+        "baseline": 0.742533,
+        "current": 0.742533,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "hsv_pct",
+        "metric": "f1",
+        "baseline": 0.78217,
+        "current": 0.78217,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "hsv_pct",
+        "metric": "precision",
+        "baseline": 0.806971,
+        "current": 0.806971,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "hsv_pct",
+        "metric": "recall",
+        "baseline": 0.768896,
+        "current": 0.768896,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "hsv_pct",
+        "metric": "average_precision",
+        "baseline": 0.997586,
+        "current": 0.997586,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "lab_pct",
+        "metric": "iou",
+        "baseline": 0.941397,
+        "current": 0.941397,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "lab_pct",
+        "metric": "f1",
+        "baseline": 0.967708,
+        "current": 0.967708,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "lab_pct",
+        "metric": "precision",
+        "baseline": 0.963925,
+        "current": 0.963925,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "lab_pct",
+        "metric": "recall",
+        "baseline": 0.9774,
+        "current": 0.9774,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "lab_pct",
+        "metric": "average_precision",
+        "baseline": 0.999421,
+        "current": 0.999421,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "lch_pct",
+        "metric": "iou",
+        "baseline": 0.757508,
+        "current": 0.757508,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "lch_pct",
+        "metric": "f1",
+        "baseline": 0.790415,
+        "current": 0.790415,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "lch_pct",
+        "metric": "precision",
+        "baseline": 0.951921,
+        "current": 0.951921,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "lch_pct",
+        "metric": "recall",
+        "baseline": 0.805566,
+        "current": 0.805566,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "lch_pct",
+        "metric": "average_precision",
+        "baseline": 0.998882,
+        "current": 0.998882,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "rgb_pct",
+        "metric": "iou",
+        "baseline": 0.759357,
+        "current": 0.759357,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "rgb_pct",
+        "metric": "f1",
+        "baseline": 0.792784,
+        "current": 0.792784,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "rgb_pct",
+        "metric": "precision",
+        "baseline": 0.821782,
+        "current": 0.821782,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "rgb_pct",
+        "metric": "recall",
+        "baseline": 0.770888,
+        "current": 0.770888,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "rgb_pct",
+        "metric": "average_precision",
+        "baseline": 0.962419,
+        "current": 0.962419,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "xyz_pct",
+        "metric": "iou",
+        "baseline": 0.62404,
+        "current": 0.62404,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "xyz_pct",
+        "metric": "f1",
+        "baseline": 0.680401,
+        "current": 0.680401,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "xyz_pct",
+        "metric": "precision",
+        "baseline": 0.811145,
+        "current": 0.811145,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "xyz_pct",
+        "metric": "recall",
+        "baseline": 0.645686,
+        "current": 0.645686,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      },
+      {
+        "algorithm": "xyz_pct",
+        "metric": "average_precision",
+        "baseline": 0.834464,
+        "current": 0.834464,
+        "delta": 0.0,
+        "passed": true,
+        "note": "allowed drop <= 0"
+      }
+    ],
+    "new_algorithms": [],
+    "baseline_path": "experiments/color_distance_v1/results/baseline.json"
+  }
+}

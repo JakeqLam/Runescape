@@ -1,0 +1,20 @@
+[project]
+name = "runescape-vision"
+version = "0.4.1"
+requires-python = "==3.12.16"
+dependencies = [
+    "opencv-python",
+    "numpy",
+    "fastapi",
+    "uvicorn",
+    "mss",
+    "pyautogui>=0.9.54",
+    "pywin32>=312",
+]
+
+[dependency-groups]
+dev = ["pytest", "ruff", "httpx"]
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+pythonpath = ["."]

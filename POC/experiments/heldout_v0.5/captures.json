@@ -1,0 +1,48 @@
+{
+ "window": {
+  "id": "34737926",
+  "pid": 35704,
+  "title": "RuneLite - AzDestroy0r",
+  "bounds": {
+   "left": 0,
+   "top": 23,
+   "width": 2560,
+   "height": 1369
+  }
+ },
+ "captures": [
+  {
+   "file": "heldout_01.png",
+   "sha256": "55ecf5adc73ecdddbeeb090fdd9f075cb0fa583c725168d220f23340ead0b6ce",
+   "bounds": {
+    "left": 0,
+    "top": 23,
+    "width": 2560,
+    "height": 1369
+   },
+   "captured_at": "2026-12-23T22:24:27Z"
+  },
+  {
+   "file": "heldout_02.png",
+   "sha256": "7fb354462a0ae3fc16f373abf6d056d42d1899cc63253060733589b95eda0125",
+   "bounds": {
+    "left": 0,
+    "top": 23,
+    "width": 2560,
+    "height": 1369
+   },
+   "captured_at": "2026-12-23T22:24:29Z"
+  },
+  {
+   "file": "heldout_03.png",
+   "sha256": "edb08350447b983ec43c1f8e039490e3c3915f80e92447180fe806bf2c19eb94",
+   "bounds": {
+    "left": 0,
+    "top": 23,
+    "width": 2560,
+    "height": 1369
+   },
+   "captured_at": "2026-12-23T22:24:31Z"
+  }
+ ]
+}

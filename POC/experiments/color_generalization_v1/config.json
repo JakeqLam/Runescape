@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "experiment_id": "color-generalization-v1",
+  "version": "1.0.0",
+  "title": "Phase 3B: color-distance metrics across an expanded generalization fixture set",
+  "description": "Reevaluates the seven Phase 2 normalized color-distance metrics on 69 fixtures spanning diverse target colors, geometries, illumination conditions, backgrounds, resolutions, JPEG compression, partial occlusion, and real-photo/stop-motion composite backgrounds. One global tolerance per metric is calibrated only on the 10 calibration-split fixtures and applied unchanged to development and held-out splits.",
+  "note": "Phase 3B offline experiment. No production/frozen recognizer changes, no live capture/input, and no upstream code execution. Held-out fixtures were not used for threshold selection.",
+  "fixture_manifest": "../fixtures/v2/manifest.json",
+  "fixture_set_id": "color_generalization_v1",
+  "fixture_set_version": "1.0.0",
+  "algorithms_module": "experiments.color_generalization_v1.algorithms",
+  "calibration": {
+    "split": "calibration",
+    "mask_annotation": "target_mask"
+  },
+  "timing": {
+    "warmup": 1,
+    "repetitions": 5
+  },
+  "algorithms": [
+    {"id": "rgb_pct", "params": {"metric": "rgb", "multipliers": [1.0, 1.0, 1.0]}},
+    {"id": "hsv_pct", "params": {"metric": "hsv", "multipliers": [1.0, 1.0, 1.0]}},
+    {"id": "hsl_pct", "params": {"metric": "hsl", "multipliers": [1.0, 1.0, 1.0]}},
+    {"id": "xyz_pct", "params": {"metric": "xyz", "multipliers": [1.0, 1.0, 1.0]}},
+    {"id": "lab_pct", "params": {"metric": "lab", "multipliers": [1.0, 1.0, 1.0]}},
+    {"id": "lch_pct", "params": {"metric": "lch", "multipliers": [1.0, 1.0, 1.0]}},
+    {"id": "deltae_pct", "params": {"metric": "deltae", "multipliers": [1.0, 1.0, 1.0]}}
+  ],
+  "output": {
+    "result": "results/latest.json",
+    "report": "results/latest_report.md",
+    "diagnostics": "diagnostics"
+  },
+  "regression": {
+    "baseline_path": "results/baseline.json",
+    "metrics": ["iou", "f1", "precision", "recall", "average_precision"],
+    "min_delta": 0.0,
+    "check_latency": false,
+    "latency_factor": 2.5,
+    "latency_abs_ms": 5.0
+  }
+}
