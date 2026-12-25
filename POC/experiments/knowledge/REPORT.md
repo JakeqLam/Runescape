@@ -1,0 +1,718 @@
+# Offline CV Knowledge Report
+
+- **Schema version:** 1
+- **Updated:** 2026-12-25T18:52:49Z
+- **Entries:** 67 (research_finding=14, algorithm_description=8, hypothesis=5, validated_finding=6, failed_approach=3, known_limitation=10, architectural_decision=9, open_question=12)
+- **Experiments referenced:** color-distance-v1, color-generalization-v1, illumination-robustness-v1
+
+This registry separates observations from interpretations. Entries marked `validated_finding` must cite one or more persisted experiments; failed approaches and negative results are preserved.
+
+## Research findings
+
+### RF-001 — Simba normalizes color-space distances to a common 0-100 tolerance scale
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Simba converts RGB pixels into a selectable color space and divides weighted distance by the maximum weighted distance for that space, producing a percentage tolerance with optional channel multipliers.
+- **Observation:** Static reading of Simba 2000 source found RGB, HSV, HSL, XYZ, LAB, LCH and DeltaE distance functions normalized by space-specific maxima, with 0-100 finder tolerance semantics.
+- **Interpretation:** A normalized distance API can make color thresholds comparable across metrics while keeping metric-specific geometry and weights explicit.
+- **Source refs:** `docs/research/upstream-architecture-study.md`, `Simba 2000 Source/simba.colormath_distance.pas:47-154,214-249`, `Simba 2000 DocGen/source/tutorials/Color Finding.rst`
+- **Related:** `ALG-001`, `ALG-002`, `ALG-003`, `ALG-004`, `ALG-005`, `ALG-006`, `ALG-007`
+- **Limitations:** Documented and statically inspected only; upstream was not executed.; Simba HSV/HSL/LAB units differ from OpenCV's default HSV ranges and require explicit conversion.
+
+### RF-002 — Hue differences are gated for low-saturation or low-chroma colors
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** The upstream HSV, HSL and LCH distance formulas scale hue difference by saturation/chroma and force hue difference to zero for near-gray colors.
+- **Observation:** Simba source explicitly guards hue contribution when saturation or chroma is near zero and weights hue by max saturation or chroma otherwise.
+- **Interpretation:** Unstable hue coordinates near neutral colors can inflate distances unless gated; this is transferable to any hue-based segmentation metric.
+- **Source refs:** `docs/research/upstream-architecture-study.md`, `Simba 2000 Source/simba.colormath_distance.pas:58-96,128-149`
+- **Related:** `ALG-002`, `ALG-003`, `ALG-006`
+- **Limitations:** Gating removes hue sensitivity for gray decoys, so other channels must carry separation.; Exact gray thresholds and chroma scaling constants are implementation choices.
+
+### RF-003 — WaspLib v2 uses explicit read-only capability flags for probes
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Modern WaspLib separates read-only probes from input-capable actions through WL_READ_ONLY/WL_TEST directives and distinct probe/act preludes.
+- **Observation:** main/fakeinput.simba disables fake input under WL_READ_ONLY and makes WL_TEST imply read-only; tools/agents/probe.simba and act.simba are separate entry points.
+- **Interpretation:** Offline research infrastructure should be structurally isolated from input paths, not merely documented as read-only.
+- **Source refs:** `docs/research/upstream-architecture-study.md`, `WaspLib v2 main/fakeinput.simba:15-30`, `WaspLib v2 tools/agents/probe.simba:1-25`
+- **Related:** `ADR-001`
+- **Limitations:** Upstream flags are compile-time library controls, not a runtime security boundary.; Our harness isolation is enforced by module layout/tests rather than a sandbox.
+
+### RF-004 — Mature upstream libraries separate cheap candidates from expensive verification
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** SRL-T/WaspLib item matching and map localization use cheap hashes, downscaled proposals or cached FFT correlations before local high-cost verification.
+- **Observation:** Item finders combine hash/CRC candidate retrieval with aligned image comparison; map positioning performs downscaled template matching with top-K peaks and local full-resolution refinement.
+- **Interpretation:** Template-matching experiment pipelines should expose proposal caching and verification stages separately so cost/accuracy trade-offs are measurable.
+- **Source refs:** `docs/research/upstream-architecture-study.md`, `SRL-T v0.1.3 main/finders/itemfinder/itemfinder.simba:91-111,356-426`, `WaspLib v2 main/position/map/map.simba:246-317`
+- **Related:** `ADR-005`
+- **Limitations:** Candidate stages can miss true matches; collision/proposal recall needs offline validation.; Upstream shared cache semantics were not runtime tested.
+
+### RF-005 — WaspLib ColorFinder composes morphology, clustering and zoom-normalized shape filters
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** TColorFinder combines color sets, primary-secondary proximity clusters, grow/erode operations, radius clustering, minimum-area-rectangle side filters and reference-distance normalization.
+- **Observation:** colorfinder.simba composes these stages explicitly and normalizes design distances through MainScreen.NormalizeDistance.
+- **Interpretation:** Color-mask post-processing is a testable pipeline of independent stages, not one monolithic threshold.
+- **Source refs:** `docs/research/upstream-architecture-study.md`, `WaspLib v2 main/interfaces/mainscreen/finders/colorfinder.simba:89-267,271-310`, `WaspLib v2 main/projection/projection.simba:767-809`
+- **Related:** `Q-004`
+- **Limitations:** No upstream runtime tests were available for this pipeline.; Reference-distance normalization depends on known viewport/zoom geometry.
+
+### RF-006 — Legacy WaspScripts lacked versioned fixtures and automated tests
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** The legacy WaspScripts snapshot is procedural script code with hard-coded coordinates, fixed sleeps and ad-hoc debug scripts rather than reproducible experiment infrastructure.
+- **Observation:** The snapshot has 45 .simba scripts, no tests or version manifest in its directory, and several debug scripts that loop position printing/overlays.
+- **Interpretation:** This motivates versioned fixtures, explicit ground truth, deterministic configurations and machine-readable results in the new research framework.
+- **Source refs:** `docs/research/upstream-architecture-study.md`, `legacy/waspscripts/Combat/gemstoneDebug.simba`, `legacy/waspscripts/Farming/titheDebug.simba`
+- **Related:** `ADR-002`, `ADR-003`
+- **Limitations:** Static audit only; legacy scripts were not executed.; Legacy files remain unchanged and are not used as runtime dependencies.
+
+### RF-007 — SRL-T and WaspLib model slot interfaces as layout-resolved boxes with preconditions
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Both SRL-T and WaspLib represent slotted interfaces as named slot geometry resolved from the current client mode/layout and guarded by an open/precondition check, rather than fixed coordinates embedded in higher-level actions.
+- **Observation:** SRL-T TInventory derives a 4x7 slot grid from GameTab bounds and exposes PointToSlot/GetSlotBox through TItemInterface; WaspLib v2 TSlotInterface holds static or dynamic slot boxes plus a precondition, TItemInterface composes slots with a recognize offset and precondition, TInventory uses 4x7x31x31 boxes spacing [11,5], and TInterfaceArea selects bounds per client mode (fixed, resizable, modern compact, modern wide).
+- **Interpretation:** A provider-independent interface model should separate layout profiles, named regions, and slot boxes from item recognition/state semantics, and resolve geometry per capture with provenance.
+- **Source refs:** `docs/research/env-001-environment-architecture.md`, `SRL-T main/interfaces/gametabs/inventory.simba:28-120`, `SRL-T main/interfaces/core/iteminterface.simba:12-61`, `WaspLib v2 main/interfaces/slotinterface.simba:50`, `WaspLib v2 main/interfaces/iteminterface.simba:51`, `WaspLib v2 main/interfaces/interfacearea.simba:24`
+- **Related:** `ADR-008`, `LIM-008`
+- **Limitations:** Static source inspection only; no upstream scripts/libraries were compiled or executed.; Upstream layouts still assume specific client modes/fonts and can change with game updates; hidden/covered interfaces and dynamic tabs are not solved.
+
+### RF-008 — WaspLib v2 separates cache-derived object/NPC catalogs and collision graphs from runtime finders
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** WaspLib v2 stores object/NPC metadata and spawn coordinates as cache-derived knowledge (ids, names, actions, size, rotations, colours, minimap flags) and generates a walkable web graph from collision data, while runtime TEntity/TObject records hold image-finder, minimap-dot, UpText, and movement state.
+- **Observation:** TMapNPCData/TMapNPCs (main/position/map/mapnpcs.simba:40,62) and TMapObjectData/TMapObjects (mapobjects.simba:40,60) contain cache-derived definitions/coordinates; TEntity/TObject (entities.simba:33, objects.simba:23) wrap runtime observation/interaction; TWebGraph (utils/webgraph.simba:30) holds Nodes, Paths, WalkableClusters, Blocking and a KD-tree; webgraphgen.simba:30 builds a graph from a collision image.
+- **Interpretation:** A provider-independent environment abstraction should keep versioned, hash-addressed world catalogs and graph packs in a knowledge plane, separate from observation records and runtime entity/object observations.
+- **Source refs:** `docs/research/env-001-environment-architecture.md`, `WaspLib v2 main/position/map/mapnpcs.simba:40,62`, `WaspLib v2 main/position/map/mapobjects.simba:40,60`, `WaspLib v2 main/position/map/entities.simba:33`, `WaspLib v2 main/position/map/objects.simba:23`, `WaspLib v2 utils/webgraph.simba:30,159,265,427,473`, `WaspLib v2 utils/webgraphgen.simba:30`
+- **Related:** `RF-007`, `ADR-008`, `Q-011`
+- **Limitations:** Static source inspection only; WaspLib v2 cache-reader/assets submodules were absent from the archive.; Cache-derived game data has separate provenance/licensing from the GPLv3 library and may change with game revisions.
+
+### RF-009 — Quest Helper represents quest progress as declarative requirements and a conditional step graph
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Quest Helper models quests through Requirement predicates over items, skills, quests, varps/varbits, zones, NPCs, objects, widgets, dialogue and chat, plus ConditionalStep maps from requirements to QuestStep objects, updated from RuneLite ticks/events.
+- **Observation:** Requirement.check(Client) is implemented across item/var/zone/npc/dialog/widget/condition classes; ConditionalStep holds an ordered LinkedHashMap<Requirement,QuestStep> and updates the active step each tick; QuestHelperQuest has about 284 quest entries with varp/varbit/skill/quest metadata and state heuristics; QuestHelperPlugin subscribes to game ticks, item container, varbit, menu and chat events.
+- **Interpretation:** Environment reasoning should use versioned declarative objective predicates and step specs over a normalized StateView, rather than embedding live client calls or direct input actions in quest logic.
+- **Source refs:** `docs/research/env-001-environment-architecture.md`, `Quest Helper 4.19.0 requirements/Requirement.java:45-52`, `Quest Helper 4.19.0 requirements/conditional/ConditionalStep.java:58,79,379`, `Quest Helper 4.19.0 questinfo/QuestHelperQuest.java:307,863,898`, `Quest Helper 4.19.0 questhelpers/QuestHelper.java:90,187,266`, `Quest Helper 4.19.0 QuestHelperPlugin.java:89,201,276,284,375,588,603`
+- **Related:** `RF-010`, `ADR-008`, `Q-012`
+- **Limitations:** Static source inspection only; Quest Helper was not built or run.; Its predicates are coupled to RuneLite latest.release/gameval and live Client state; many use history/timing and are not an offline-testable specification.
+
+### RF-010 — RuneLite exposes direct read-only state only through client-thread plugin APIs; the cached runtime jar lacks gameval classes
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** The RuneLite 1.13.10 public API provides read-only access to player/NPC/world/scene/collision/widget/item-container/varp/varbit/menu/camera state and events, but getters must run on the client thread and the cached runtime jar contains no generated gameval constant classes.
+- **Observation:** javap listing of runelite-api-1.13.10-runtime.jar shows Client/WorldView/Scene/Tile/Widget/ItemContainer/Perspective methods; its net/runelite/api/gameval directory contains no classes; docs/RUNELITE_BRIDGE_POC.md records client-thread assertion failures, developer-mode sideload constraints, loopback-only read-only endpoints, and missing field coverage (minimap geometry, varps, scene/collision, widget tree, quest state).
+- **Interpretation:** The existing local read-only bridge is the correct seam for direct provider state, subject to capability descriptors, version pinning, freshness checks, and cross-provider verification; it must not become an input/injection channel.
+- **Source refs:** `docs/research/env-001-environment-architecture.md`, `runelite-api-1.13.10-runtime.jar`, `docs/RUNELITE_BRIDGE_POC.md`, `runelite-plugin/src/main/java/dev/visionstudio/bridge/VisionStudioBridgePlugin.java`, `backend/app/runelite_bridge.py`
+- **Related:** `ADR-008`, `LIM-009`, `Q-008`
+- **Limitations:** Only the cached RuneLite 1.13.10 runtime jar and existing bridge POC were inspected; other API versions or artifacts may differ.; The bridge relies on local developer-mode sideloading, not Plugin Hub distribution or Jagex approval.
+
+### RF-011 — Simba, SRL-T and WaspLib are CV/input-oriented libraries without a provider-independent semantic environment layer
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** The examined Simba/SRL-T/WaspLib codebases provide image kernels, UI geometry, map/entity catalogs, walkers and live-client interaction helpers, but no generic environment-state contract separating observations, semantic facts, knowledge, reasoning and verification across providers.
+- **Observation:** Simba provides TTarget/TImage/finders/OCR; SRL-T and WaspLib use global records and screen/cache-derived models with live interaction methods; WaspLib v2 has explicit WL_READ_ONLY/WL_TEST capability flags and probes but remains a Simba library; legacy WaspScripts inline state, fixed sleeps and coordinates per script.
+- **Interpretation:** ENV-001 should adopt the transferable decomposition patterns (slot/region abstraction, cache/knowledge catalogs, explicit transforms/graphs, declarative conditions, read-only flags) inside a new provider-independent contract rather than porting any upstream runtime/input layer.
+- **Source refs:** `docs/research/env-001-environment-architecture.md`, `docs/research/upstream-architecture-study.md`, `WaspLib v2 main.simba`, `WaspLib v2 main/interfaces/setup.simba`, `WaspLib v2 utils/webgraph.simba`, `SRL-T main/interfaces/gametabs/inventory.simba`, `legacy/waspscripts/auto/BankStanding.simba`
+- **Related:** `ADR-008`, `RF-007`, `RF-008`, `RF-009`
+- **Limitations:** Static source review only; upstream runtime behavior and private/internal game state were not executed or observed.; The supplied archives omit some submodules and docs; findings are limited to available source.
+
+### RF-012 — Quest Helper tests focus on bulk requirement setup, condition logic and puzzle solvers
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Quest Helper's test suite is JUnit 5/Mockito based and includes bulk instantiation/requirement validation across quest definitions plus targeted condition/puzzle tests, rather than live quest execution validation.
+- **Observation:** The repository contains 16 test Java files including QuestHelperTest (iterates QuestHelperQuest values, initializes requirements and checks non-null/instantiation), ConditionsTest (AND/OR/NOR logic), ItemRequirementTest, SkillRequirementTest, and several quest-specific puzzle solver tests; build.gradle declares JUnit Jupiter 5.5.2 and Mockito 5.17.0.
+- **Interpretation:** Bulk schema/instantiation checks over declarative knowledge packs are a reusable testing pattern for ENV-001 catalogs, quest guides and walkthrough packs, complemented by behavior benchmarks and human review.
+- **Source refs:** `docs/research/env-001-environment-architecture.md`, `Quest Helper 4.19.0 src/test/java/com/questhelper/questhelpers/QuestHelperTest.java`, `Quest Helper 4.19.0 src/test/java/com/questhelper/requirements/conditional/ConditionsTest.java`, `Quest Helper 4.19.0 build.gradle`
+- **Related:** `RF-009`, `ADR-008`
+- **Limitations:** Tests were read statically and not executed; they validate structure/logic with mocks, not gameplay correctness.
+
+### RF-013 — Cached RuneLite client exposes Jagex Auth panel but omits the separate jagexauth runtime artifact
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** The cached RuneLite 1.13.10 client jar contains JagexAuthPlugin/JagexAuthPanel/JagexAuthService, but the official-launcher repository2 distribution lacks the runtimeOnly net.runelite:jagexauth:0.3 artifact that provides /net/runelite/jagexauth/JagexAuth-Win-amd64.exe; without it Add Jagex Account fails with 'jagexauth not found'.
+- **Observation:** Official wiki pages describe launching via IDE developer mode and using the Jagex Accounts sidebar panel for manual login. Inspection of client-1.13.10.jar found the JagexAuth classes and icon but no JagexAuth-*.exe resources; repository2 had no jagexauth jar. JagexAuthService.getJagexAuthURL() returned null without the jar and returned jar:file:/.../jagexauth-0.3.jar!/net/runelite/jagexauth/JagexAuth-Win-amd64.exe with the official artifact. Upstream runelite-client/build.gradle.kts declares runtimeOnly(libs.rl.jagexauth), and libs.versions.toml pins net.runelite:jagexauth:0.3. Client logs previously showed 'jagexauth not found' when Add Jagex Account was clicked.
+- **Interpretation:** The official IDE build is not required merely to expose the panel; a direct developer-mode launch can be compatible if it supplies the same official jagexauth runtime artifact. The human operator must still complete the Jagex login manually.
+- **Source refs:** `https://github.com/runelite/runelite/wiki/Using-Jagex-Accounts`, `https://github.com/runelite/runelite/wiki/Using-the-client-developer-tools`, `https://raw.githubusercontent.com/runelite/runelite/master/runelite-client/src/main/java/net/runelite/client/rs/auth/JagexAuthService.java`, `https://raw.githubusercontent.com/runelite/runelite/master/runelite-client/build.gradle.kts`, `https://raw.githubusercontent.com/runelite/runelite/master/libs.versions.toml`, `runelite-plugin/run_dev_client.ps1`, `docs/RUNELITE_AUTH_DEV_MODE.md`
+- **Related:** `ADR-009`, `LIM-010`
+- **Limitations:** No credentialed Add Jagex Account/login flow was performed by the agent; that step is intentionally left to the human operator.; The artifact version/hash is tied to the RuneLite 1.13.10 / jagexauth 0.3 compatibility point and may change with RuneLite updates.; The observation is from a Windows amd64 client; other OS/architectures use different JagexAuth resource names.
+
+### RF-014 — RuneLite bridge live in-game snapshot and event stream validated after manual Jagex authentication
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** After the human operator completed Jagex Account authentication on the developer-mode client, the read-only bridge produced live LOGGED_IN snapshots with player, NPCs, ground items, skills, inventory/equipment and a live event ring buffer; actor canvas projections and most NPC health ratios were not populated in the observed frame.
+- **Observation:** Direct plugin /state returned game_state=LOGGED_IN, logged_in=true, game_tick=29, world=308, revision=243, top_level_interface_id=164, a player record, 39-60 NPCs including goblins with index/id/name/combat_level/world/local/animation/is_dead, 8 nearby players, ground items Hammer and Iron dagger with canvas coordinates, 11 inventory items, 5 equipment items, and skill XP/levels (attack 512/6, strength 1724/12, defence 332/4, hitpoints 1984/13, woodcutting 25/1). /events returned a 250-event ring buffer with interacting_changed (38), npc_despawned (53), npc_spawned (51), animation_changed (74), menu_option_clicked (2), PUBLICCHAT (3), hitsplat (19), stat_changed (10); snapshot sequence advanced by 5 over 1 second. Actor canvas fields were null for all player/NPC entries while ground-item canvas fields resolved; health_ratio was -1 for most NPCs and populated for 2 active health bars.
+- **Interpretation:** The bridge is now a live-verified read-only structured state source for player/NPC/ground-item/inventory/skill/event data. Actor projection and health-bar population need a focused follow-up before relying on those fields for click targeting or death confirmation.
+- **Source refs:** `docs/RUNELITE_BRIDGE_POC.md`, `docs/RUNELITE_AUTH_DEV_MODE.md`, `runelite-plugin/src/main/java/dev/visionstudio/bridge/VisionStudioBridgePlugin.java`, `backend/app/runelite_bridge.py`
+- **Related:** `RF-013`, `ADR-009`, `LIM-010`
+- **Limitations:** Single live observation window in one world/area; not a combat/loot or long-duration stability test.; Actor canvas projection returned null for player/NPC entries in this frame; ground-item projections worked.; health_ratio was populated for only 2 NPCs with active health bars; do not use it as universal HP truth yet.; No credentials/session files were inspected by the agent; authentication was performed manually by the operator.; Backend API on 127.0.0.1:8000 was not running at check time; plugin endpoint 127.0.0.1:8765 was verified directly.
+
+## Algorithm descriptions
+
+### ALG-001 — RGB normalized Euclidean color distance
+
+- **Evidence kind:** `observation` | **Status:** `recorded`
+- **Statement:** Compute sqrt(sum(((RGB1-RGB2)*channel_weight)^2)) divided by sqrt(sum((255*channel_weight)^2)) and multiply by 100.
+- **Observation:** Implemented in experiments/color_distance_v1/color_math.py using vectorized NumPy arrays.
+- **Interpretation:** Fast and channel-interpretable, but not perceptually uniform and sensitive to global brightness shifts.
+- **Source refs:** `experiments/color_distance_v1/color_math.py`, `docs/research/upstream-architecture-study.md`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `VAL-001`, `FAIL-002`
+- **Limitations:** Symmetric channel weighting by default ignores human luminance sensitivity.
+
+### ALG-002 — HSV weighted distance with saturation-gated hue
+
+- **Evidence kind:** `observation` | **Status:** `recorded`
+- **Statement:** Convert RGB to hue (degrees), saturation and value (0-100), gate hue by max saturation and near-gray saturation, and normalize weighted deltas by sqrt(180^2+100^2+100^2).
+- **Observation:** Implemented in color_math.py with explicit hue wraparound and saturation gating.
+- **Interpretation:** Separates chromaticity from brightness better than RGB in principle, but hue and value remain coupled to lighting.
+- **Source refs:** `experiments/color_distance_v1/color_math.py`, `Simba 2000 Source/simba.colormath_distance.pas:61-78`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `RF-002`, `VAL-002`
+- **Limitations:** Configured tolerance on a clean frame did not transfer across the synthetic brightness shift.
+
+### ALG-003 — HSL weighted distance with saturation-gated hue
+
+- **Evidence kind:** `observation` | **Status:** `recorded`
+- **Statement:** Convert RGB to hue, saturation and lightness (0-100), gate hue by near-gray saturation, and normalize weighted deltas by sqrt(180^2+100^2+100^2).
+- **Observation:** Implemented in color_math.py and calibrated identically to the other metrics on clean_patches.
+- **Interpretation:** Lightness normalization offered strong shading-gradient mask retention in this synthetic experiment.
+- **Source refs:** `experiments/color_distance_v1/color_math.py`, `Simba 2000 Source/simba.colormath_distance.pas:84-101`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `VAL-003`, `VAL-004`
+- **Limitations:** Hue/chroma geometry is not perceptually uniform.; Close-decoy precision still depends on the calibrated tolerance.
+
+### ALG-004 — D65-normalized XYZ Euclidean distance
+
+- **Evidence kind:** `observation` | **Status:** `recorded`
+- **Statement:** Linearize sRGB, convert to D65-normalized XYZ, and compute weighted Euclidean distance normalized by 100 times the multiplier norm.
+- **Observation:** Implemented in color_math.py using a clean-room sRGB linearization and D65 matrix.
+- **Interpretation:** The normalized percent scale is compressed for this color pair, and the method performed worst on aggregate IoU in this experiment.
+- **Source refs:** `experiments/color_distance_v1/color_math.py`, `Simba 2000 Source/simba.colormath_conversion.pas:112-138`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `VAL-001`, `VAL-002`, `VAL-003`
+- **Limitations:** The chosen normalization by 100 can make tolerance values much smaller than other spaces.; Synthetic results do not establish XYZ inferiority generally.
+
+### ALG-005 — D65 CIELAB Euclidean distance
+
+- **Evidence kind:** `observation` | **Status:** `recorded`
+- **Statement:** Convert sRGB through linearization and D65 XYZ to CIELAB, then compute weighted Euclidean distance normalized by sqrt(100^2+200^2+200^2).
+- **Observation:** Implemented in color_math.py; best aggregate mask metrics in color-distance-v1.
+- **Interpretation:** The Lab lightness/chroma geometry aligned better with the synthetic brightness and shading perturbations under a single clean-calibrated tolerance.
+- **Source refs:** `experiments/color_distance_v1/color_math.py`, `Simba 2000 Source/simba.colormath_conversion.pas:140-168`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `VAL-001`, `VAL-002`, `VAL-003`, `VAL-004`
+- **Limitations:** Not perceptually uniform equation-for-equation with CIEDE2000; D65 only.; Close-decoy precision was lower than DeltaE and HSL at the same calibration protocol.
+
+### ALG-006 — CIELAB-derived LCh distance with chroma-gated hue
+
+- **Evidence kind:** `observation` | **Status:** `recorded`
+- **Statement:** Convert CIELAB to L, C=hypot(a,b), H=atan2(b,a), gate hue when chroma is below 0.4, scale hue by max chroma / 142, and normalize by sqrt(100^2+142^2+180^2).
+- **Observation:** Implemented in color_math.py following the upstream architecture study's description of Simba's LCh formula.
+- **Interpretation:** LCh precision on close decoys was low because the single clean-calibrated threshold admitted decoys, even though its threshold-free ranking stayed near perfect.
+- **Source refs:** `experiments/color_distance_v1/color_math.py`, `Simba 2000 Source/simba.colormath_distance.pas:132-154`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `RF-002`, `VAL-004`
+- **Limitations:** Non-standard 142 hue scaling and chroma cutoff need broader validation against standard LCh definitions.; Near-gray decoys receive zero hue distance by design.
+
+### ALG-007 — Simba-style CIE94-like DeltaE approximation
+
+- **Evidence kind:** `observation` | **Status:** `recorded`
+- **Statement:** Compute CIELAB lightness/chroma differences, derive a hue-orthogonal residual under the upstream condition, weight chroma/hue by 0.045/0.015 chroma factors, and normalize by the upstream corner-color maximum.
+- **Observation:** Implemented in color_math.py as a clean-room approximation matching the documented upstream formula structure.
+- **Interpretation:** It gave the best close-decoy precision (.992 IoU) but weaker brightness/shading transfer and lower aggregate IoU (.743) than LAB (.941).
+- **Source refs:** `experiments/color_distance_v1/color_math.py`, `Simba 2000 Source/simba.colormath_distance.pas:158-212`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `HYP-002`, `HYP-003`, `VAL-004`
+- **Limitations:** The upstream formula uses non-standard approximations (including a sqrt(xDE) condition) and was not runtime-validated against Simba.; Results are specific to this synthetic fixture and calibration protocol.
+
+### ALG-008 — Pixel mask and threshold-free ranking metrics
+
+- **Evidence kind:** `observation` | **Status:** `recorded`
+- **Statement:** Mask metrics count TP/FP/FN/TN; report accuracy, precision, recall, F1, IoU and Dice. Pixel average precision integrates the precision-recall envelope over per-pixel scores. Box metrics use greedy score-sorted IoU matching.
+- **Observation:** Implemented in experiments/harness/metrics.py and covered by unit tests for masks, boxes, AP and timing statistics.
+- **Interpretation:** Separating fixed-threshold mask metrics from threshold-free ranking metrics revealed calibration drift that mask IoU alone would hide.
+- **Source refs:** `experiments/harness/metrics.py`, `backend/tests/test_experiment_harness.py`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `VAL-002`, `HYP-005`
+- **Limitations:** Pixel AP is not object-level AP and does not encode semantic grouping.; Box metric support is tested synthetically but unused by the initial color experiment.
+
+## Experimental hypotheses
+
+### HYP-001 — CIELAB transfers a clean-calibrated tolerance better than RGB/HSV/HSL/XYZ/LCh
+
+- **Evidence kind:** `interpretation` | **Status:** `supported`
+- **Statement:** Held-out synthetic fixtures with global brightness, contrast, shading and noise perturbations will favor CIELAB Euclidean distance over RGB, HSV, HSL, XYZ and LCh at a fixed clean-frame tolerance.
+- **Observation:** LAB achieved IoU 0.9414 aggregate, 1.0 on bright_shift, 1.0 on shading_gradient and 0.863 on noisy_blurred; next best aggregate was HSL 0.7844.
+- **Interpretation:** The hypothesis is supported on this fixture set, but the single fixture/target color limits external validity.
+- **Source refs:** `experiments/color_distance_v1/results/latest.json`, `experiments/color_distance_v1/config.json`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `VAL-001`, `VAL-002`
+- **Limitations:** Only one target color, one geometry and six synthetic fixtures were tested.; Tolerances were calibrated on one frame.
+
+### HYP-002 — DeltaE improves close-decoy discrimination relative to Lab
+
+- **Evidence kind:** `interpretation` | **Status:** `supported`
+- **Statement:** The Simba-style DeltaE approximation will have higher precision than CIELAB Euclidean on the close-decoys fixture.
+- **Observation:** On close_decoys, DeltaE achieved precision/IoU 0.992 while LAB achieved precision/IoU 0.785; both recalled all target pixels.
+- **Interpretation:** DeltaE's chroma/hue weighting helped reject nearby decoy colors at its calibrated threshold in this fixture.
+- **Source refs:** `experiments/color_distance_v1/results/latest.json`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `ALG-007`, `VAL-004`
+- **Limitations:** Result is one decoy fixture with one calibration threshold.
+
+### HYP-003 — DeltaE outperforms Lab across all perturbations
+
+- **Evidence kind:** `interpretation` | **Status:** `refuted`
+- **Statement:** The Simba-style DeltaE approximation will match or exceed CIELAB Euclidean aggregate IoU across the full fixture set.
+- **Observation:** DeltaE aggregate IoU was 0.743 vs LAB 0.941; DeltaE had IoU 0.0 on bright_shift, 0.718 on shading_gradient and 0.751 on noisy_blurred.
+- **Interpretation:** Better close-decoy precision did not imply broad perturbation robustness under this tolerance protocol.
+- **Source refs:** `experiments/color_distance_v1/results/latest.json`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `HYP-002`, `VAL-001`, `VAL-004`
+- **Limitations:** Refutation is limited to this synthetic fixture set and clean-frame calibration.
+
+### HYP-004 — Clean-frame calibration margin predicts cross-fixture robustness
+
+- **Evidence kind:** `interpretation` | **Status:** `refuted`
+- **Statement:** The percentage margin between maximum target distance and nearest background distance on clean_patches predicts which metric will keep the best fixed-threshold IoU on perturbed fixtures.
+- **Observation:** RGB had the largest clean calibration margin (9.936 percentage points) but IoU 0.0 on bright_shift; LAB had margin 7.477 and IoU 1.0 on bright_shift and best aggregate IoU. XYZ had the smallest margin (2.590) and worst aggregate IoU.
+- **Interpretation:** Clean-frame separation is not sufficient evidence of illumination robustness; the experiment needs held-out transformations and should not select metrics from calibration margin alone.
+- **Source refs:** `experiments/color_distance_v1/results/latest.json`, `experiments/color_distance_v1/results/latest_report.md`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `FAIL-002`, `VAL-005`
+- **Limitations:** Only one counterexample pair (RGB vs LAB) was tested; more metrics/fixtures are needed to characterize the failure.
+
+### HYP-005 — Pixel average precision predicts fixed-threshold usability
+
+- **Evidence kind:** `interpretation` | **Status:** `refuted`
+- **Statement:** A near-1.0 pixel AP on a perturbed fixture implies the clean-calibrated fixed threshold will produce a usable mask on that fixture.
+- **Observation:** On bright_shift, HSL, HSV and LCh had pixel AP about 1.0 but fixed-threshold mask IoU about 0.0; LAB had AP 1.0 and IoU 1.0.
+- **Interpretation:** Threshold-free ranking quality is not calibration transfer. Reports must show both AP and fixed-threshold IoU with the threshold that produced it.
+- **Source refs:** `experiments/color_distance_v1/results/latest.json`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `VAL-002`, `FAIL-003`, `ALG-008`
+- **Limitations:** Observation is limited to one brightness-shift fixture and one calibration frame.
+
+## Validated findings
+
+### VAL-001 — LAB gives the strongest aggregate mask accuracy; RGB is fastest
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** On synthetic_color_v1, CIELAB Euclidean distance achieved the best aggregate mask IoU, F1 and pixel AP, while RGB was the fastest metric.
+- **Observation:** LAB aggregate IoU 0.941397, F1 0.967708, pixel AP 0.999421, median runtime 3.037 ms. RGB aggregate IoU 0.759357, F1 0.792784, pixel AP 0.962419, median runtime 0.632 ms. XYZ was lowest aggregate IoU 0.62404.
+- **Interpretation:** There is a measurable accuracy/latency trade-off in this synthetic setting; LAB is a strong candidate for accuracy-sensitive experiments, RGB for speed baselines. Production switching is not justified from this single experiment.
+- **Source refs:** `experiments/color_distance_v1/results/latest.json`, `experiments/color_distance_v1/results/latest_report.md`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `ALG-001`, `ALG-005`, `HYP-001`
+- **Limitations:** Timing is local Python/OpenCV/NumPy measurement and environment-dependent.; Synthetic 160x96 images and one target color do not represent all captures.; Frozen v0.5 recognizer was not involved.
+
+### VAL-002 — Fixed-threshold mask IoU and pixel AP diverge under brightness shift
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Global brightness perturbation decoupled threshold-free ranking quality from fixed clean-threshold mask accuracy for several color metrics.
+- **Observation:** On bright_shift, LAB mask IoU was 1.000; RGB/HSV/HSL/XYZ/LCh/DeltaE mask IoU was at or near 0.0. Pixel AP remained 1.0 for HSV, HSL and LCh, 0.785505 for RGB and DeltaE, and 0.208594 for XYZ.
+- **Interpretation:** Threshold calibration drift is a distinct failure mode from ranking separability. Workbench experiments should report calibrated-threshold masks and threshold-free ranking metrics separately.
+- **Source refs:** `experiments/color_distance_v1/results/latest.json`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `HYP-005`, `FAIL-003`, `ALG-008`
+- **Limitations:** The brightness shift is a synthetic uniform +38 RGB addition; real lighting changes include spatially varying color temperature.; Only one shift magnitude was tested.
+
+### VAL-003 — Shading and noise produce metric-specific mask loss
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Shading gradients and blur/noise retained strong LAB performance but degraded RGB, HSV and XYZ to different degrees.
+- **Observation:** On shading_gradient IoU was LAB 1.000, HSL 0.997, LCh 0.992, HSV 0.909, RGB 0.779, DeltaE 0.718, XYZ 0.221. On noisy_blurred IoU was LAB 0.863, RGB 0.846, LCh 0.841, DeltaE 0.751, HSL 0.736, HSV 0.705, XYZ 0.651. Low-contrast fixture gave IoU 1.000 for all seven metrics.
+- **Interpretation:** Global uniform contrast is not a strong stress test for these normalized distances; spatial shading and noise are more discriminative synthetic stressors.
+- **Source refs:** `experiments/color_distance_v1/results/latest.json`, `experiments/color_distance_v1/diagnostics/shading_gradient.png`, `experiments/color_distance_v1/diagnostics/noisy_blurred.png`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `ALG-003`, `ALG-005`, `HYP-001`
+- **Limitations:** The shading transform rescales both foreground and background by the same smooth field.; Blur and noise are combined in one fixture, so their separate effects are not isolated.
+
+### VAL-004 — Close-decoys favor DeltaE and HSL but expose Lab/LCh false positives
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** At clean-calibrated tolerances on the close-decoys fixture, DeltaE achieved the best precision/IoU, while LAB and LCh included the most decoy pixels.
+- **Observation:** Close-decoys IoU: DeltaE 0.992, HSL 0.973, RGB 0.931, XYZ 0.873, HSV 0.842, LAB 0.785, LCh 0.712. All seven had recall 1.000; errors were false positives from decoys.
+- **Interpretation:** The metric that is best under illumination/shading perturbations is not automatically best when rejecting nearby colors; task-specific weighting or multiple metrics may be needed.
+- **Source refs:** `experiments/color_distance_v1/results/latest.json`, `experiments/color_distance_v1/diagnostics/close_decoys.png`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `ALG-006`, `ALG-007`, `HYP-002`, `Q-003`
+- **Limitations:** Only three decoy colors were tested.; All tolerances came from a clean fixture without decoys, so the comparison measures calibration transfer as well as metric geometry.
+
+### VAL-005 — Clean calibration margin did not predict perturbation robustness
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** The metric with the largest calibration separation margin on clean_patches (RGB) failed the brightness-shift fixture, while LAB with a smaller margin retained perfect mask IoU.
+- **Observation:** Calibration margins (nearest background minus max target distance, percentage points): RGB 9.936, LAB 7.477, LCh 6.507, HSV 6.284, HSL 5.380, DeltaE 4.716, XYZ 2.590. Bright-shift IoU was RGB 0.000, LAB 1.000.
+- **Interpretation:** Selecting a metric or threshold solely by clean-frame margin is unsafe; evaluate on held-out perturbations from the start.
+- **Source refs:** `experiments/color_distance_v1/results/latest_report.md`, `experiments/color_distance_v1/results/latest.json`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `HYP-004`, `FAIL-002`
+- **Limitations:** Only seven metrics and one calibration fixture were tested.; Margin in normalized percentage units depends on the chosen denominator per metric.
+
+### VAL-006 — Versioned fixtures, tolerance calibration and baseline regression are reproducible
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** The harness reproduced color-distance-v1 against its stored baseline with all configured mask metrics unchanged and all regression checks passing.
+- **Observation:** The first run created results/baseline.json with regression status baseline_created; the second run recorded regression status passed with all comparisons for seven algorithms and five metrics true. Fixture SHA-256 validation passed for six fixtures.
+- **Interpretation:** The deterministic metric path and baseline comparison are operational offline; timing checks remain disabled by default because wall-clock latency is hardware/load dependent.
+- **Source refs:** `experiments/color_distance_v1/results/baseline.json`, `experiments/color_distance_v1/results/latest.json`, `backend/tests/test_experiment_harness.py`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `ADR-003`, `ADR-005`
+- **Limitations:** Reproduction covers deterministic metrics, not exact latency values.; Baseline file currently stores one run's environment/timings alongside deterministic metrics.
+
+## Failed approaches and negative results
+
+### FAIL-001 — Reusing one clean-calibrated tolerance across global brightness shifts
+
+- **Evidence kind:** `observation` | **Status:** `recorded`
+- **Statement:** A single tolerance calibrated on clean_patches did not transfer to the uniform +38 RGB brightness_shift fixture for six of seven metrics.
+- **Observation:** Bright-shift mask IoU was 0.000 for RGB, HSV, HSL, XYZ and DeltaE, 0.001 for LCh, and 1.000 for LAB.
+- **Interpretation:** This negative result rules out blind fixed-tolerance reuse as a general cross-lighting policy on this fixture set. Adaptive thresholding or illumination normalization is a candidate next experiment.
+- **Source refs:** `experiments/color_distance_v1/results/latest.json`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `LIM-001`, `Q-002`, `FAIL-003`
+- **Limitations:** Six metrics are not proven universally unable to transfer; this is one shift magnitude and one target color.; LAB succeeded on this specific fixture, so the failure is protocol- and metric-specific.
+
+### FAIL-002 — Choosing a color metric by clean-frame calibration margin
+
+- **Evidence kind:** `observation` | **Status:** `recorded`
+- **Statement:** Using the largest target/background margin on clean_patches as a metric-selection heuristic selected RGB, which failed the brightness-shift fixture.
+- **Observation:** RGB margin 9.936 pp vs LAB 7.477 pp; bright-shift IoU RGB 0.000, LAB 1.000; aggregate IoU RGB 0.759, LAB 0.941.
+- **Interpretation:** Do not use clean calibration separation as a surrogate for perturbation robustness; require held-out transforms.
+- **Source refs:** `experiments/color_distance_v1/results/latest_report.md`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `HYP-004`, `VAL-005`
+- **Limitations:** Only one counterexample; margin might still be useful within a single fixed-lighting domain.
+
+### FAIL-003 — Treating high pixel AP as proof that a fixed threshold is usable
+
+- **Evidence kind:** `observation` | **Status:** `recorded`
+- **Statement:** Using near-perfect pixel AP as evidence that a clean-calibrated threshold generalizes failed on brightness_shift.
+- **Observation:** HSV, HSL and LCh had pixel AP approximately 1.0 on brightness_shift while fixed-threshold mask IoU was 0.000-0.001.
+- **Interpretation:** Average precision and fixed-threshold IoU answer different questions. Both must be reported, and threshold calibration must be tracked separately.
+- **Source refs:** `experiments/color_distance_v1/results/latest.json`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `HYP-005`, `VAL-002`
+- **Limitations:** Pixel AP can still be useful for ranking/retrieval experiments where a threshold is not fixed.
+
+## Known limitations
+
+### LIM-001 — Initial color fixtures are synthetic and narrow
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** synthetic_color_v1 contains six 160x96 synthetic images with one geometry and one warm target color.
+- **Observation:** Fixture manifest records six fixtures generated deterministically from seed 20261223; no real screenshots or multiple target colors were used.
+- **Interpretation:** Results demonstrate the harness and raise hypotheses; they are not general claims about game or camera imagery.
+- **Source refs:** `experiments/fixtures/v1/manifest.json`, `experiments/fixtures/generate_synthetic_color_v1.py`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `Q-001`
+- **Limitations:** Limited color diversity; Limited illumination models; No JPEG/compression artifacts or real sensor noise calibration
+
+### LIM-002 — Clean-room color formulas are not runtime-validated against upstream binaries
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** The color metric implementations follow documented formulas from the architecture study but upstream Simba code was not executed for binary parity.
+- **Observation:** Setup metadata in latest.json states clean-room mathematical parity; no upstream runtime comparison exists.
+- **Interpretation:** Small differences in LUT precision, operation order, gray thresholds or upstream quirks could shift exact distances.
+- **Source refs:** `experiments/color_distance_v1/results/latest_report.md`, `experiments/color_distance_v1/algorithms.py`, `docs/research/upstream-architecture-study.md`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `Q-005`, `LIM-006`
+- **Limitations:** Simba float32 vs NumPy float64 arithmetic; No upstream golden numeric vectors under the no-execution constraint
+
+### LIM-003 — Calibration uses one frame and a midpoint rule
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Each metric gets one tolerance from clean_patches using the midpoint between max target distance and min background distance; no cross-validation or uncertainty estimate is computed.
+- **Observation:** All seven metrics used the midpoint method with calibration IoU 1.0; the overlap fallback in select_tolerance was unit-tested but did not occur in the experiment.
+- **Interpretation:** Threshold uncertainty and calibration-set sensitivity remain unknown.
+- **Source refs:** `experiments/color_distance_v1/algorithms.py`, `experiments/color_distance_v1/results/latest_report.md`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `Q-002`
+- **Limitations:** Single calibration image; Midpoint assumes one tolerance works uniformly across the image
+
+### LIM-004 — Runtime measurements are local and include Python/NumPy overhead
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Reported median/p95 timings measure full Python calls on 160x96 images including color conversion and metric computation.
+- **Observation:** Latest run median range: RGB 0.632 ms to LCh 3.190 ms across 30 samples per algorithm; timing checks are disabled in regression.
+- **Interpretation:** Timings are useful only for relative ordering within the same machine/runtime, not as portable SLAs.
+- **Source refs:** `experiments/color_distance_v1/results/latest.json`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `ADR-005`, `VAL-001`
+- **Limitations:** No memory peak measurement; No compiled/vectorized alternative benchmark; Image size is small
+
+### LIM-005 — Pixel mask metrics do not measure semantic object detection
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Color-distance experiment evaluates pixel masks and pixel AP only; it does not evaluate boxes, object identity, or temporal stability.
+- **Observation:** The harness supports box_metrics and unit tests it, but the initial fixture has only target_mask annotations and no object boxes.
+- **Interpretation:** Good color mask IoU does not guarantee good recognition or OCR performance.
+- **Source refs:** `experiments/harness/metrics.py`, `experiments/fixtures/v1/manifest.json`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `Q-004`, `Q-006`
+- **Limitations:** No box/object ground truth; No temporal sequences
+
+### LIM-006 — Some upstream documentation and submodules were unavailable
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** docs.waspscripts.com was unreachable and WaspLib v2 wasplib-docs/cache-reader submodules were absent from the supplied archive.
+- **Observation:** The architecture study documents the HTTPS retrieval failure and empty/missing submodules.
+- **Interpretation:** Cache/CRC internals and rendered upstream documentation were not inspected; our research findings rely on in-repo source/comments.
+- **Source refs:** `docs/research/upstream-architecture-study.md`, `WaspLib v2 .gitmodules`
+- **Related:** `LIM-002`
+- **Limitations:** Online docs could not be independently checked; Submodule-dependent behavior remains unknown
+
+### LIM-007 — Experiments are intentionally isolated from live and frozen recognition paths
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** The harness and color-distance experiment do not import capture/input/recognition production modules and do not modify the frozen v0.5 baseline.
+- **Observation:** Experiment imports are limited to standard library, NumPy/OpenCV and experiments.harness/color modules; tests exercise only offline fixtures.
+- **Interpretation:** Results cannot be directly interpreted as live capture or production-recognizer performance.
+- **Source refs:** `AGENTS.md`, `experiments/harness/runner.py`, `experiments/color_distance_v1/algorithms.py`
+- **Related:** `ADR-001`, `ADR-007`
+- **Limitations:** No live-client validation; No production-contract integration in this phase
+
+### LIM-008 — Offline harness fixtures are single-image and do not model episodes, text, relations or state transitions
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** The current fixture manifest supports one image per fixture with mask/boxes/points/polygon annotations, and AlgorithmResult supports mask/score/boxes; there is no generic sequence, transcript, relation or state-transition benchmark schema.
+- **Observation:** experiments/harness/fixtures.py validates per-image annotations; runner.py iterates fixtures and AlgorithmResult; config.py defines per-experiment algorithm/timing/regression fields; experiments/harness/README.md documents this image-oriented contract.
+- **Interpretation:** ENV-001 needs a separate versioned ObservationEpisodeSet/episode runner extension rather than mutating fixture schema v1; existing color/image experiments must remain reproducible.
+- **Source refs:** `docs/research/env-001-environment-architecture.md`, `experiments/harness/fixtures.py`, `experiments/harness/runner.py`, `experiments/harness/config.py`, `experiments/harness/README.md`
+- **Related:** `ADR-008`, `LIM-001`, `Q-012`
+- **Limitations:** Proposed episode schema is not yet implemented or validated on recorded episodes.
+
+### LIM-009 — Current RuneLite bridge snapshot omits minimap/quest/world-graph/widget details
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** The existing read-only bridge publishes player/NPC/player/ground-item/inventory/skills/menu/canvas/camera/events fields but not minimap geometry/zoom/compass/player-minimap point, varps/varbits/quest state, collision/scene graph data, or a generic widget text/tree snapshot.
+- **Observation:** VisionStudioBridgePlugin.buildSnapshot() writes the listed fields only; docs/RUNELITE_BRIDGE_POC.md explicitly lists these coverage gaps; backend/app/runelite_bridge.py summary reflects the same subset.
+- **Interpretation:** Minimap/quest/spatial verification requires either CV-derived observations, future optional read-only bridge fields behind contract tests, or recorded fixtures; no field should be added as an input channel.
+- **Source refs:** `docs/research/env-001-environment-architecture.md`, `docs/RUNELITE_BRIDGE_POC.md`, `runelite-plugin/src/main/java/dev/visionstudio/bridge/VisionStudioBridgePlugin.java`, `backend/app/runelite_bridge.py`
+- **Related:** `RF-010`, `Q-008`, `Q-010`
+- **Limitations:** Describes only plugin version 0.1.0 against the cached RuneLite 1.13.10 environment.
+
+### LIM-010 — Jagex Account authentication remains a manual operator step outside automated validation
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Automated validation covers artifact resolution, launcher classpath, plugin startup and bridge health, but not an actual credentialed Jagex login or character selection.
+- **Observation:** Reflection probe resolved the official JagexAuth-Win-amd64.exe resource with the jar; updated launcher started the dev client and bridge /health returned ok with fresh LOGIN_SCREEN snapshot. No Add Jagex Account or login action was sent by the agent.
+- **Interpretation:** Future automation must treat authentication as an explicit human intervention boundary unless a separately approved, policy-compliant flow is designed.
+- **Source refs:** `docs/RUNELITE_AUTH_DEV_MODE.md`, `runelite-plugin/run_dev_client.ps1`
+- **Related:** `RF-013`, `ADR-009`
+- **Limitations:** The end-to-end Jagex login, character list and Play Now flow were not verified by the agent.; Account/session state is managed by RuneLite/Jagex and intentionally not inspected.
+
+## Architectural decisions
+
+### ADR-001 — Keep offline research under experiments/ and import-isolated from production/input code
+
+- **Evidence kind:** `interpretation` | **Status:** `recorded`
+- **Statement:** All Phase 2 harness, fixtures, experiment code and knowledge data live under experiments/; experiment modules must not import backend live capture/input/recognition modules.
+- **Observation:** Implemented by package layout and tested offline runner; no production files were modified for the experiment.
+- **Interpretation:** This preserves isolation and makes accidental live integration harder.
+- **Source refs:** `experiments/harness/runner.py`, `backend/tests/test_experiment_harness.py`, `AGENTS.md`
+- **Related:** `RF-003`, `LIM-007`
+- **Limitations:** Import isolation is enforced by review/tests, not a runtime sandbox.
+
+### ADR-002 — Represent experiments with JSON config/results and generated Markdown reports
+
+- **Evidence kind:** `interpretation` | **Status:** `recorded`
+- **Statement:** Experiment definitions use schema-versioned JSON configs; runs emit machine-readable JSON results and derived Markdown reports.
+- **Observation:** Implemented in experiments/harness/config.py, runner.py and report.py; color-distance-v1 produced config.json, latest.json, baseline.json and latest_report.md.
+- **Interpretation:** JSON is diffable, dependency-free with the standard library, and easy to consume from future tooling; Markdown provides human review.
+- **Source refs:** `experiments/harness/config.py`, `experiments/harness/report.py`, `experiments/color_distance_v1/config.json`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `ADR-003`, `ADR-005`
+- **Limitations:** No database/query layer yet; interpretation must be maintained separately in knowledge registry.
+
+### ADR-003 — Version fixtures with SHA-256 manifests and deterministic generators
+
+- **Evidence kind:** `interpretation` | **Status:** `recorded`
+- **Statement:** Each fixture has an id, version, dimensions, image SHA-256, annotation SHA-256 and optional metadata; fixture sets have set_id and version and are verified whenever loaded.
+- **Observation:** experiments/fixtures/v1/manifest.json and generate_synthetic_color_v1.py implement this; load_fixture_set rejects tampered files in tests.
+- **Interpretation:** Hashes make silent fixture drift detectable and support reproducibility/regression claims.
+- **Source refs:** `experiments/harness/fixtures.py`, `experiments/fixtures/v1/manifest.json`, `experiments/fixtures/generate_synthetic_color_v1.py`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `VAL-006`
+- **Limitations:** Manifest does not store Git commit of generator code; result records current repo commit.
+
+### ADR-004 — Use a typed knowledge registry with observation/interpretation separation and experiment links
+
+- **Evidence kind:** `interpretation` | **Status:** `recorded`
+- **Statement:** The knowledge registry stores fixed entry types, explicit evidence_kind, status, separate observation/interpretation fields, source and experiment references, and limitations. Validated findings must link to persisted experiments.
+- **Observation:** experiments/knowledge/knowledge.json and experiments/harness/knowledge.py implement and test these constraints; the validator rejects missing/unknown experiment refs.
+- **Interpretation:** Negative results and hypotheses can be retained without being confused with validated observations.
+- **Source refs:** `experiments/knowledge/knowledge.json`, `experiments/harness/knowledge.py`, `backend/tests/test_experiment_harness.py`
+- **Related:** `RF-006`
+- **Limitations:** Free-text entries still require human review for scientific quality.
+
+### ADR-005 — Compare deterministic metrics strictly; keep latency checks optional
+
+- **Evidence kind:** `interpretation` | **Status:** `recorded`
+- **Statement:** Baseline regression fails when configured mask/AP metrics drop beyond min_delta; latency comparison is opt-in because wall-clock results depend on environment/load.
+- **Observation:** compare_to_baseline returns passed for color-distance-v1 rerun; latency check is disabled in config while median/p95 are still stored.
+- **Interpretation:** This avoids CI flakiness from runtime noise while preserving timing measurements for human comparison.
+- **Source refs:** `experiments/harness/runner.py`, `experiments/color_distance_v1/config.json`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `VAL-006`, `LIM-004`
+- **Limitations:** No statistical tolerance for floating-point rounding beyond 1e-9; no cross-machine timing normalization.
+
+### ADR-006 — Use only existing pinned dependencies for Phase 2
+
+- **Evidence kind:** `interpretation` | **Status:** `recorded`
+- **Statement:** The harness uses Python standard library plus already pinned OpenCV and NumPy; no dependency or lockfile changes were introduced.
+- **Observation:** No pyproject/uv.lock edits were made; JSON, argparse, SHA-256, dataclasses and NumPy/CV2 cover the harness needs.
+- **Interpretation:** This minimizes supply-chain/license/maintenance risk for research infrastructure.
+- **Source refs:** `pyproject.toml`, `experiments/harness/runner.py`
+- **Related:** `LIM-004`
+- **Limitations:** No schema library; validation is hand-written.
+
+### ADR-007 — Use clean-room math and attribute upstream ideas without copying code
+
+- **Evidence kind:** `interpretation` | **Status:** `recorded`
+- **Statement:** Color-distance formulas were independently implemented in NumPy from the documented mathematical definitions; no upstream scripts were executed and no upstream code/assets were copied.
+- **Observation:** experiments/color_distance_v1/color_math.py and knowledge source references point back to docs/research/upstream-architecture-study.md and Simba paths.
+- **Interpretation:** This respects GPLv3 upstream licensing and supports an offline-only research posture.
+- **Source refs:** `experiments/color_distance_v1/color_math.py`, `docs/research/upstream-architecture-study.md`, `AGENTS.md`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `LIM-002`, `LIM-007`
+- **Limitations:** Clean-room implementations can diverge from upstream details; formal license review is still needed before reusing any upstream code.
+
+### ADR-008 — Use a layered provider-independent environment abstraction with actuation outside ENV-001
+
+- **Evidence kind:** `interpretation` | **Status:** `recorded`
+- **Statement:** Propose a provider-independent Environment Understanding architecture separating Observation, Semantic State, Knowledge, Reasoning/Planning and Verification, reusing the existing StateProvider seam and offline harness while keeping all input/actuation outside ENV-001.
+- **Observation:** Repository modules expose raw frames/detections/snapshots, an image-centric fixture runner and a flat bridge summary; upstream projects confirm the value of layout/region abstractions, cache-derived catalogs/graphs, declarative conditions and read-only capability flags but none provides the full contract.
+- **Interpretation:** Five-layer contracts with evidence/provenance/freshness per fact, fail-closed verification and versioned knowledge packs allow offline benchmarks and eventual read-only diagnostics without coupling reasoning to a client/provider or enabling live control.
+- **Source refs:** `docs/research/env-001-environment-architecture.md`, `docs/RUNELITE_BRIDGE_POC.md`, `experiments/harness/README.md`, `experiments/knowledge/README.md`, `backend/app/runelite_bridge.py`
+- **Related:** `RF-007`, `RF-008`, `RF-009`, `RF-010`, `ADR-001`, `ADR-004`, `ADR-007`
+- **Limitations:** Architecture report only; contracts/harness extension/benchmarks are proposals and not yet implemented or validated.; Provider capability coverage and licensing choices remain open decisions before implementation.
+
+### ADR-009 — Supply official jagexauth runtime artifact in the direct developer-mode launcher; keep authentication manual and read-only
+
+- **Evidence kind:** `interpretation` | **Status:** `recorded`
+- **Statement:** run_dev_client.ps1 downloads/caches the official net.runelite:jagexauth:0.3 jar from repo.runelite.net, verifies its SHA-256, and adds it to the direct developer-mode client classpath so the Jagex Accounts sidebar panel works without requiring the full IDE workflow; the human operator completes authentication manually and the bridge remains read-only.
+- **Observation:** The script caches outputs/runelite-dev-deps/jagexauth-0.3.jar with SHA-256 36048b7c23726906bd2cba4318ab56a4d9d330a7392ce5fd63910379d941ad18, supports -JagexAuthJar and -NoJagexAuth, and keeps -ea --developer-mode while omitting -Drunelite.launcher.version.
+- **Interpretation:** Reusing RuneLite's own runtime artifact preserves the official auth flow and security controls while removing an avoidable packaging mismatch in the cached launcher distribution.
+- **Source refs:** `runelite-plugin/run_dev_client.ps1`, `runelite-plugin/README.md`, `docs/RUNELITE_AUTH_DEV_MODE.md`
+- **Related:** `RF-013`, `LIM-010`
+- **Limitations:** First launch requires network access if the Git-ignored jar cache is absent; -JagexAuthJar can supply a local copy.; The harness does not automate credential entry, read session files, or alter account security controls.
+
+## Outstanding research questions
+
+### Q-001 — Does the LAB advantage hold on real offline captures and multiple colors?
+
+- **Evidence kind:** `interpretation` | **Status:** `proposed`
+- **Statement:** Do LAB's aggregate IoU and brightness-shift advantages persist across existing non-private offline screenshots, multiple target colors, scales and real client rendering?
+- **Interpretation:** The synthetic fixture set should be followed by a curated offline real-image fixture set with masks and provenance.
+- **Source refs:** `experiments/color_distance_v1/README.md`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `VAL-001`, `LIM-001`
+- **Limitations:** Requires careful provenance/redaction and leaving held-out captures untouched.
+
+### Q-002 — Can adaptive calibration recover brightness-shift failures?
+
+- **Evidence kind:** `interpretation` | **Status:** `proposed`
+- **Statement:** Do illumination normalization, per-image robust statistics, local adaptive thresholds, or chromaticity-only metrics restore fixed-threshold mask quality under global and spatial lighting shifts?
+- **Interpretation:** This is the highest-value immediate follow-up suggested by FAIL-001/FAIL-003 and the AP vs mask IoU divergence.
+- **Source refs:** `experiments/color_distance_v1/README.md`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `FAIL-001`, `FAIL-003`, `VAL-002`
+- **Limitations:** Must stay offline and not tune on held-out captures.
+
+### Q-003 — Should the workbench expose weighted distance metrics beside HSV bounds?
+
+- **Evidence kind:** `interpretation` | **Status:** `proposed`
+- **Statement:** Which normalized distance metric and channel multipliers should be offered as offline workbench diagnostics without changing the frozen recognizer?
+- **Interpretation:** LAB is promising for accuracy, RGB for speed and DeltaE for close hue decoys; human-facing tooling needs clearer defaults and unit conversion.
+- **Source refs:** `experiments/color_distance_v1/README.md`, `docs/WORKBENCH.md`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `VAL-001`, `VAL-004`, `Q-001`
+- **Limitations:** Adding production UI/API would require backend/frontend tests and contract docs.
+
+### Q-004 — How do morphology, clustering and shape filters interact with color metrics?
+
+- **Evidence kind:** `interpretation` | **Status:** `proposed`
+- **Statement:** Can the Phase 2 harness measure incremental IoU/precision/recall gains from grow/erode, color-cluster co-occurrence, radius clustering, minimum-area-rect side filters and zoom normalization?
+- **Interpretation:** This maps directly to the ColorFinder architecture finding and our existing HSV contour workbench.
+- **Source refs:** `docs/research/upstream-architecture-study.md`
+- **Related:** `RF-005`, `Q-003`
+- **Limitations:** Needs additional fixture annotations/geometry and stage-by-stage ablation configuration.
+
+### Q-005 — How can upstream mathematical parity be checked without executing upstream scripts?
+
+- **Evidence kind:** `interpretation` | **Status:** `proposed`
+- **Statement:** Can a table of static documented examples and hand-computed expected distances validate formula transcription sufficiently while respecting the no-execution constraint?
+- **Interpretation:** Future tests could add golden values derived from upstream documentation/math and explicitly record their provenance; they must not claim binary runtime parity.
+- **Source refs:** `experiments/color_distance_v1/color_math.py`, `docs/research/upstream-architecture-study.md`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `LIM-002`
+- **Limitations:** Without executing upstream, only mathematical/independent-reference parity is possible.
+
+### Q-006 — Which next offline CV experiment gives the highest information gain?
+
+- **Evidence kind:** `interpretation` | **Status:** `proposed`
+- **Statement:** Should the next experiment stress adaptive/lighting-robust color masks, or move to masked template matching/cache parity using the same harness?
+- **Interpretation:** Priority recommendation: adaptive illumination/threshold test first because the brightness failure is the clearest measured gap; then template-matching cache parity to exercise the box/score and timing paths.
+- **Source refs:** `experiments/color_distance_v1/README.md`, `docs/research/upstream-architecture-study.md`
+- **Experiment refs:** `color-distance-v1`
+- **Related:** `Q-002`, `FAIL-001`, `VAL-002`
+- **Limitations:** Priority is an interpretation based on one experiment.
+
+### Q-007 — How robust is CV inventory classification across layouts, stack/fade states and lighting?
+
+- **Evidence kind:** `interpretation` | **Status:** `proposed`
+- **Statement:** Can a provider-independent inventory observer classify occupancy, item identity and quantities reliably across fixed/resizable/modern layouts, stack digits, hover/fade/DnD states and lighting/compression changes, and where is hybrid/provider-backed state required?
+- **Interpretation:** Design ENV-B1 with deterministic synthetic slot grids and layout profiles first, then curated redacted captures; compare color/template matching, hash+masked ZNCC and provider dropdown separately.
+- **Source refs:** `docs/research/env-001-environment-architecture.md`, `WaspLib v2 main/interfaces/slotinterface.simba`, `SRL-T main/interfaces/gametabs/inventory.simba`, `Quest Helper 4.19.0 requirements/item/ItemRequirement.java`
+- **Related:** `RF-007`, `LIM-008`, `ADR-008`
+- **Limitations:** Benchmark not yet implemented; no inventory-specific local dataset exists yet.
+
+### Q-008 — How much does provider/CV cross-validation improve NPC and world-state reliability?
+
+- **Evidence kind:** `interpretation` | **Status:** `proposed`
+- **Statement:** What agreement, failure-detection and confidence gains come from cross-checking RuneLite bridge state (player/NPC/canvas/camera/events) against frame-based CV observations, including minimap/compass/position checks?
+- **Interpretation:** Use recorded redacted episodes with both frames and bridge snapshots/events; measure conflict detection, stale-state detection and agreement stratified by CV baseline limitations.
+- **Source refs:** `docs/research/env-001-environment-architecture.md`, `docs/RUNELITE_BRIDGE_POC.md`, `backend/app/runelite_bridge.py`, `docs/recognition_v0.5.md`
+- **Related:** `RF-010`, `LIM-009`, `Q-010`
+- **Limitations:** Requires recorded paired observations and careful clock/sequence alignment; bridge fields are incomplete.
+
+### Q-009 — What OCR/parser architecture is needed for dialogue comprehension beyond the limited UpText atlas?
+
+- **Evidence kind:** `interpretation` | **Status:** `proposed`
+- **Statement:** How accurately can clean-room OCR and parsing extract dialogue speakers, lines, options, intents and state transitions across fonts/backgrounds/wrapping/compression, and what confidence/abstention thresholds are required?
+- **Interpretation:** Design ENV-B3 with synthetic text/option panels and redacted dialogue episodes; evaluate transcription and semantic extraction separately; do not select/click options.
+- **Source refs:** `docs/research/env-001-environment-architecture.md`, `docs/recognition_v0.5.md`, `WaspLib v2 main/interfaces/chat/chatoptions.simba`, `Quest Helper 4.19.0 requirements/npc/DialogRequirement.java`
+- **Related:** `RF-009`, `ADR-008`
+- **Limitations:** Redacted recorded dialogue data and a general OCR baseline are not yet available.
+
+### Q-010 — How accurately can landmarks be recognized and localized against map/minimap context?
+
+- **Evidence kind:** `interpretation` | **Status:** `proposed`
+- **Statement:** What top-k landmark identification, tile/region localization error and false-localization rate are achievable using template/feature matching and coarse-to-fine map search under yaw/zoom/occlusion/noise, and how well does it agree with bridge world/camera state?
+- **Interpretation:** Design ENV-B4 with synthetic transformed map/minimap fixtures and region-held-out recorded episodes; evaluate against clean-room baseline and provider cross-check only offline.
+- **Source refs:** `docs/research/env-001-environment-architecture.md`, `WaspLib v2 main/position/map/map.simba`, `SRL-T main/map/map.simba`, `Quest Helper 4.19.0 steps/tools/QuestPerspective.java`
+- **Related:** `RF-008`, `RF-010`, `LIM-009`
+- **Limitations:** Map asset licensing/provenance and held-out region curation are unresolved.
+
+### Q-011 — Which graph/coordinate contract gives the most reliable offline spatial reasoning?
+
+- **Evidence kind:** `interpretation` | **Status:** `proposed`
+- **Statement:** What graph representation, cluster/blocking rules, coordinate transform contract and verification checks best reject invalid/blocked/unmodeled-door paths and maintain round-trip/localization consistency across synthetic and recorded episodes?
+- **Interpretation:** Prioritize an offline synthetic graph/coordinate benchmark (ENV-1) comparing BFS/Dijkstra/A*, KD-tree snapping and transform invariants before any navigation feature.
+- **Source refs:** `docs/research/env-001-environment-architecture.md`, `WaspLib v2 utils/webgraph.simba`, `WaspLib v2 main/position/map/maploader.simba`, `SRL-T main/mm2ms.simba`, `Quest Helper 4.19.0 steps/tools/QuestPerspective.java`
+- **Related:** `RF-008`, `LIM-008`, `ADR-008`
+- **Limitations:** Graph/cache data provenance and licensing require separate approval.
+
+### Q-012 — How can walkthrough transcripts/keyframes be extracted into validated non-executable knowledge?
+
+- **Evidence kind:** `interpretation` | **Status:** `proposed`
+- **Statement:** Can an offline pipeline deterministically align transcripts to keyframes and extract WalkthroughStepRecords with evidence references, preconditions/expected observations and review status while preventing leakage and accidental action execution?
+- **Interpretation:** Prototype ENV-4 using synthetic/authorized transcript and keyframe fixtures first; validate schema/hash/evidence coverage and human review before any real walkthrough corpus.
+- **Source refs:** `docs/research/env-001-environment-architecture.md`, `experiments/knowledge/knowledge.json`, `experiments/harness/fixtures.py`, `Quest Helper 4.19.0 questhelpers/QuestHelper.java`
+- **Related:** `RF-009`, `RF-012`, `ADR-008`
+- **Limitations:** No ingestion pipeline/fixtures exist yet; transcript/keyframe rights and redaction must be handled first.

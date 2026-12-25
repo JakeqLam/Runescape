@@ -1,0 +1,313 @@
+[
+ {
+  "name": "baseline",
+  "params": {},
+  "threshold": 0.0,
+  "validation": {
+   "P": 0.474,
+   "R": 0.738,
+   "F": 0.577,
+   "tp": 45,
+   "fp": 50,
+   "fn": 16,
+   "iou": 0.74,
+   "lat": 218.3
+  },
+  "heldout": {
+   "P": 0.419,
+   "R": 0.65,
+   "F": 0.51,
+   "tp": 13,
+   "fp": 18,
+   "fn": 7,
+   "iou": 0.81,
+   "lat": 203.3
+  }
+ },
+ {
+  "name": "iou55",
+  "params": {
+   "DEDUPE_IOU_THRESHOLD": 0.55
+  },
+  "threshold": 0.0,
+  "validation": {
+   "P": 0.474,
+   "R": 0.738,
+   "F": 0.577,
+   "tp": 45,
+   "fp": 50,
+   "fn": 16,
+   "iou": 0.74,
+   "lat": 193.4
+  },
+  "heldout": {
+   "P": 0.419,
+   "R": 0.65,
+   "F": 0.51,
+   "tp": 13,
+   "fp": 18,
+   "fn": 7,
+   "iou": 0.81,
+   "lat": 209.5
+  }
+ },
+ {
+  "name": "iou45",
+  "params": {
+   "DEDUPE_IOU_THRESHOLD": 0.45
+  },
+  "threshold": 0.0,
+  "validation": {
+   "P": 0.474,
+   "R": 0.738,
+   "F": 0.577,
+   "tp": 45,
+   "fp": 50,
+   "fn": 16,
+   "iou": 0.74,
+   "lat": 194.3
+  },
+  "heldout": {
+   "P": 0.419,
+   "R": 0.65,
+   "F": 0.51,
+   "tp": 13,
+   "fp": 18,
+   "fn": 7,
+   "iou": 0.81,
+   "lat": 209.6
+  }
+ },
+ {
+  "name": "md24_r24_iou55",
+  "params": {
+   "PEAK_MIN_DISTANCE": 24,
+   "DEDUPE_RADIUS": 24.0,
+   "DEDUPE_IOU_THRESHOLD": 0.55
+  },
+  "threshold": 0.0,
+  "validation": {
+   "P": 0.459,
+   "R": 0.738,
+   "F": 0.566,
+   "tp": 45,
+   "fp": 53,
+   "fn": 16,
+   "iou": 0.74,
+   "lat": 203.6
+  },
+  "heldout": {
+   "P": 0.419,
+   "R": 0.65,
+   "F": 0.51,
+   "tp": 13,
+   "fp": 18,
+   "fn": 7,
+   "iou": 0.81,
+   "lat": 210.9
+  }
+ },
+ {
+  "name": "md20_r22_iou55",
+  "params": {
+   "PEAK_MIN_DISTANCE": 20,
+   "DEDUPE_RADIUS": 22.0,
+   "DEDUPE_IOU_THRESHOLD": 0.55
+  },
+  "threshold": 0.0,
+  "validation": {
+   "P": 0.455,
+   "R": 0.738,
+   "F": 0.562,
+   "tp": 45,
+   "fp": 54,
+   "fn": 16,
+   "iou": 0.74,
+   "lat": 208.7
+  },
+  "heldout": {
+   "P": 0.406,
+   "R": 0.65,
+   "F": 0.5,
+   "tp": 13,
+   "fp": 19,
+   "fn": 7,
+   "iou": 0.81,
+   "lat": 217.8
+  }
+ },
+ {
+  "name": "md28_r26_iou55",
+  "params": {
+   "PEAK_MIN_DISTANCE": 28,
+   "DEDUPE_RADIUS": 26.0,
+   "DEDUPE_IOU_THRESHOLD": 0.55
+  },
+  "threshold": 0.0,
+  "validation": {
+   "P": 0.469,
+   "R": 0.738,
+   "F": 0.573,
+   "tp": 45,
+   "fp": 51,
+   "fn": 16,
+   "iou": 0.74,
+   "lat": 202.6
+  },
+  "heldout": {
+   "P": 0.419,
+   "R": 0.65,
+   "F": 0.51,
+   "tp": 13,
+   "fp": 18,
+   "fn": 7,
+   "iou": 0.81,
+   "lat": 212.6
+  }
+ },
+ {
+  "name": "md24_r30_iou55",
+  "params": {
+   "PEAK_MIN_DISTANCE": 24,
+   "DEDUPE_RADIUS": 30.0,
+   "DEDUPE_IOU_THRESHOLD": 0.55
+  },
+  "threshold": 0.0,
+  "validation": {
+   "P": 0.459,
+   "R": 0.738,
+   "F": 0.566,
+   "tp": 45,
+   "fp": 53,
+   "fn": 16,
+   "iou": 0.74,
+   "lat": 199.6
+  },
+  "heldout": {
+   "P": 0.419,
+   "R": 0.65,
+   "F": 0.51,
+   "tp": 13,
+   "fp": 18,
+   "fn": 7,
+   "iou": 0.81,
+   "lat": 209.0
+  }
+ },
+ {
+  "name": "md24_r24_iou45",
+  "params": {
+   "PEAK_MIN_DISTANCE": 24,
+   "DEDUPE_RADIUS": 24.0,
+   "DEDUPE_IOU_THRESHOLD": 0.45
+  },
+  "threshold": 0.0,
+  "validation": {
+   "P": 0.459,
+   "R": 0.738,
+   "F": 0.566,
+   "tp": 45,
+   "fp": 53,
+   "fn": 16,
+   "iou": 0.74,
+   "lat": 205.5
+  },
+  "heldout": {
+   "P": 0.419,
+   "R": 0.65,
+   "F": 0.51,
+   "tp": 13,
+   "fp": 18,
+   "fn": 7,
+   "iou": 0.81,
+   "lat": 203.8
+  }
+ },
+ {
+  "name": "md24_r24_iou70",
+  "params": {
+   "PEAK_MIN_DISTANCE": 24,
+   "DEDUPE_RADIUS": 24.0,
+   "DEDUPE_IOU_THRESHOLD": 0.7
+  },
+  "threshold": 0.0,
+  "validation": {
+   "P": 0.459,
+   "R": 0.738,
+   "F": 0.566,
+   "tp": 45,
+   "fp": 53,
+   "fn": 16,
+   "iou": 0.74,
+   "lat": 197.7
+  },
+  "heldout": {
+   "P": 0.419,
+   "R": 0.65,
+   "F": 0.51,
+   "tp": 13,
+   "fp": 18,
+   "fn": 7,
+   "iou": 0.81,
+   "lat": 211.6
+  }
+ },
+ {
+  "name": "md24_r24_iou55_thr6",
+  "params": {
+   "PEAK_MIN_DISTANCE": 24,
+   "DEDUPE_RADIUS": 24.0,
+   "DEDUPE_IOU_THRESHOLD": 0.55
+  },
+  "threshold": 6.0,
+  "validation": {
+   "P": 0.533,
+   "R": 0.656,
+   "F": 0.588,
+   "tp": 40,
+   "fp": 35,
+   "fn": 21,
+   "iou": 0.764,
+   "lat": 201.8
+  },
+  "heldout": {
+   "P": 0.4,
+   "R": 0.5,
+   "F": 0.444,
+   "tp": 10,
+   "fp": 15,
+   "fn": 10,
+   "iou": 0.83,
+   "lat": 205.1
+  }
+ },
+ {
+  "name": "md24_r24_iou55_thr8",
+  "params": {
+   "PEAK_MIN_DISTANCE": 24,
+   "DEDUPE_RADIUS": 24.0,
+   "DEDUPE_IOU_THRESHOLD": 0.55
+  },
+  "threshold": 8.0,
+  "validation": {
+   "P": 0.623,
+   "R": 0.623,
+   "F": 0.623,
+   "tp": 38,
+   "fp": 23,
+   "fn": 23,
+   "iou": 0.764,
+   "lat": 191.7
+  },
+  "heldout": {
+   "P": 0.455,
+   "R": 0.5,
+   "F": 0.476,
+   "tp": 10,
+   "fp": 12,
+   "fn": 10,
+   "iou": 0.83,
+   "lat": 203.0
+  }
+ }
+]

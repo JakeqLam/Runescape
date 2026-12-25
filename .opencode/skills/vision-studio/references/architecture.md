@@ -29,7 +29,12 @@ MSS capture (visible client-area pixels)
 | `backend/app/capture.py` | `grab_client_area` using MSS + screen-bounds check |
 | `backend/app/recognition.py` | Frozen recognizer pipeline (see `recognition.md`) |
 | `backend/app/ocr.py` | UpText glyph-atlas OCR prototype (limited glyphs W a l k h e r) |
-| `backend/app/xp_watch.py` | Template-matches `xp_template.png` and checks digit region for XP numbers |
+| `backend/app/xp_watch.py` | Icon-agnostic panel/bar/digit watcher (synthetic-tested; live sidebar caveat) |
+| `backend/app/experiment_log.py` | Append-only JSONL engineering experiment ledger (`logs/experiments.jsonl`) |
+| `backend/app/runelite_auth.py` | Visual RuneLite auth screen detector + reusable `login()`/`logout()` handlers |
+| `backend/app/runelite_bridge.py` | Read-only loopback client/provider for RuneLite plugin snapshots (`StateProvider`, freshness, fallback, summary, canvas→client mapping) |
+| `backend/app/api/bridge_routes.py` | `/api/bridge/health`, `/api/bridge/state`, `/api/bridge/events` |
+| `runelite-plugin/` | Local developer-mode RuneLite 1.13.10 read-only bridge plugin + build/launch scripts (see `docs/RUNELITE_BRIDGE_POC.md`) |
 | `backend/app/assets.py` | Asset library capture/crop/mask/manifest endpoints |
 | `backend/app/workbench.py` | Offline `/api/analyze` HSV/contour endpoint (UI screen removed; endpoint kept for tests) |
 | `backend/app/vision.py` | Fixture image, edges, frame encoding |
@@ -68,6 +73,10 @@ lazily because Windows-only initialization fails in non-Windows contexts/tests. 
 ## Verified rules vs proposals
 
 Verified: tests cover coordinate transforms, input primitives (mocked), runner inactivity, XP
-watcher, API contracts, recognition/asset behavior. Proposals/limits: UpText general OCR, box
-regression, hard-negative recognition retraining, multi-monitor/DPI edge cases, RuneLite
-window-message compatibility (not assumed).
+watcher, API contracts, recognition/asset behavior, and the read-only bridge client/provider/
+routes. The bridge plugin itself was live-verified loading in developer mode, serving
+`/health`/`/state`/`/events` at the login screen, and mapping canvas origin to client pixels;
+in-game NPC/target/ground-item/XP fields are implemented but still need a live logged-in
+developer-mode run. Proposals/limits: UpText general OCR, box regression, hard-negative
+recognition retraining, multi-monitor/DPI edge cases, RuneLite window-message compatibility
+(not assumed), migrating the goblin loop to the plugin provider, and multi-client scheduling.

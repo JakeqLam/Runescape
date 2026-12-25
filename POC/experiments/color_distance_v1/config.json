@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "experiment_id": "color-distance-v1",
+  "version": "1.0.0",
+  "title": "Color-distance parity across seven color spaces",
+  "description": "Offline comparison of normalized color-distance formulas on a versioned synthetic fixture set. Each metric calibrates one tolerance on clean_patches only, then reuses it unchanged on brightness, low-contrast, shading, blur/noise, and close-decoy fixtures. Reports mask IoU/precision/recall/F1, pixel average precision and runtime.",
+  "note": "Phase 2C initial experiment for the offline learning framework. Does not modify or feed the frozen v0.5 recognizer.",
+  "fixture_manifest": "../fixtures/v1/manifest.json",
+  "fixture_set_id": "synthetic_color_v1",
+  "fixture_set_version": "1.0.0",
+  "algorithms_module": "experiments.color_distance_v1.algorithms",
+  "calibration": {
+    "fixture_id": "clean_patches",
+    "mask_annotation": "target_mask"
+  },
+  "timing": {
+    "warmup": 1,
+    "repetitions": 5
+  },
+  "algorithms": [
+    {"id": "rgb_pct", "params": {"metric": "rgb", "multipliers": [1.0, 1.0, 1.0]}},
+    {"id": "hsv_pct", "params": {"metric": "hsv", "multipliers": [1.0, 1.0, 1.0]}},
+    {"id": "hsl_pct", "params": {"metric": "hsl", "multipliers": [1.0, 1.0, 1.0]}},
+    {"id": "xyz_pct", "params": {"metric": "xyz", "multipliers": [1.0, 1.0, 1.0]}},
+    {"id": "lab_pct", "params": {"metric": "lab", "multipliers": [1.0, 1.0, 1.0]}},
+    {"id": "lch_pct", "params": {"metric": "lch", "multipliers": [1.0, 1.0, 1.0]}},
+    {"id": "deltae_pct", "params": {"metric": "deltae", "multipliers": [1.0, 1.0, 1.0]}}
+  ],
+  "output": {
+    "result": "results/latest.json",
+    "report": "results/latest_report.md",
+    "diagnostics": "diagnostics"
+  },
+  "regression": {
+    "baseline_path": "results/baseline.json",
+    "metrics": ["iou", "f1", "precision", "recall", "average_precision"],
+    "min_delta": 0.0,
+    "check_latency": false,
+    "latency_factor": 2.5,
+    "latency_abs_ms": 5.0
+  }
+}

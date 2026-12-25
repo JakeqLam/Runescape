@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "retrieved_at": "2026-12-25",
+  "notes": [
+    "All files are 500px Wikimedia Commons thumbnails downloaded locally for offline, read-only research.",
+    "Every source is CC0 or public domain; attribution/provenance is retained even where not legally required.",
+    "Fixture composites may resize, crop, color-grade, add synthetic target shapes/decoys/occlusion, and compress these sources.",
+    "No real stop-motion footage or VFX frame is represented as containing the synthetic target overlays used for ground truth."
+  ],
+  "sources": [
+    {
+      "id": "brick_wall",
+      "path": "sources/brick_wall.jpg",
+      "sha256": "169e7f5f15e750000fd65651846fc0e2e990502142688818c3958701d5a14d51",
+      "title": "File:Brick Wall Building.jpg",
+      "author": "Bango Textures",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Brick_Wall_Building.jpg",
+      "description": "Close-up brick wall texture."
+    },
+    {
+      "id": "ferns_brick",
+      "path": "sources/ferns_brick.jpg",
+      "sha256": "aa45a76eb919dd8bf488853e8e80cb4cc4427220a93029d1ceec9f9d15aa0e9b",
+      "title": "File:Moscow, ferns on a brick wall 05.jpg",
+      "author": "Retired electrician",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Moscow,_ferns_on_a_brick_wall_05.jpg",
+      "description": "Ferns growing on a brick wall."
+    },
+    {
+      "id": "brick_closeup",
+      "path": "sources/brick_closeup.jpg",
+      "sha256": "b0a56ac5781827f9c81fc82f759961d1151d70a1b9e73c40daf16af14f184976",
+      "title": "File:Surfaces vertical brick wall closeup view.JPG",
+      "author": "Tomwsulcer",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Surfaces_vertical_brick_wall_closeup_view.JPG",
+      "description": "Vertical close-up view of a brick wall surface."
+    },
+    {
+      "id": "green_grass",
+      "path": "sources/green_grass.jpg",
+      "sha256": "0b2cee358bdb2ab10d36593827ea3b9f12c8ae59253569fabc55c043f27e4b52",
+      "title": "File:Green Grass 11.jpg",
+      "author": "Jothika Ratish",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Green_Grass_11.jpg",
+      "description": "Green grass texture."
+    },
+    {
+      "id": "green_field",
+      "path": "sources/green_field.jpg",
+      "sha256": "4831c003a3b7c8cdb40c1cc0f11a1faed14bacdc5f48aa43a2737cb5a3dfaf9a",
+      "title": "File:Green Grass Field.jpg",
+      "author": "Frantzou Fleurine",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Green_Grass_Field.jpg",
+      "description": "Green grass field."
+    },
+    {
+      "id": "gravel",
+      "path": "sources/gravel.jpg",
+      "sha256": "50c58753123521e05c1b5dcbab6efb4ba03277f5e07a61a5486a7f4279e6f3cd",
+      "title": "File:Gravel Stones.jpg",
+      "author": "Saral Shots",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Gravel_Stones.jpg",
+      "description": "Gravel stones texture."
+    },
+    {
+      "id": "stopmotion_claymation",
+      "path": "sources/stopmotion_claymation.jpg",
+      "sha256": "6ec18f7519f1e062f3007eaa5828f3bc8726b3767ccf328d473c0fa844320adf",
+      "title": "File:Animacion-con-plastilina-y-clay-animation-pelicula-Kuzmich-153.jpg",
+      "author": "Sviridov, Max (Max Sviridov Studios)",
+      "license": "Public domain",
+      "license_url": "",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Animacion-con-plastilina-y-clay-animation-pelicula-Kuzmich-153.jpg",
+      "description": "Clay animation still from the Kuzmich animation series; marked public domain on Wikimedia Commons."
+    },
+    {
+      "id": "stopmotion_iguanodon",
+      "path": "sources/stopmotion_iguanodon.webp",
+      "sha256": "a6f7568ab293fa536d5086763a53d8f7e7e8fce2a3ce8ef5d1ec70524eb8c95b",
+      "title": "File:Iguanodon from Fifty Million Years Ago.webp",
+      "author": "Service Film Corporation",
+      "license": "Public domain",
+      "license_url": "",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Iguanodon_from_Fifty_Million_Years_Ago.webp",
+      "description": "Stop-motion frame from Fifty Million Years Ago (1925); marked public domain on Wikimedia Commons (preserved by Film Preservation Associates)."
+    },
+    {
+      "id": "stopmotion_production",
+      "path": "sources/stopmotion_production.jpg",
+      "sha256": "0e47114ee0f5271629973f2871642a7945bf7b1c4f3693829da21b03cd00ec9d",
+      "title": "File:Michael Joseph McDonald creating stop-motion animation for 6,000 Waiting, 2019.jpg",
+      "author": "CopperHerons35",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Michael_Joseph_McDonald_creating_stop-motion_animation_for_6,000_Waiting,_2019.jpg",
+      "description": "Behind-the-scenes photograph of stop-motion animation production."
+    }
+  ]
+}
