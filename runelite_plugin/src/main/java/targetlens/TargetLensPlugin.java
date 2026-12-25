@@ -1,0 +1,1724 @@
+package targetlens;
+
+import com.google.inject.Provides;
+import java.awt.Canvas;
+import java.awt.Polygon;
+import java.awt.Rectangle;
+import java.awt.Shape;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import javax.inject.Inject;
+import net.runelite.api.Actor;
+import net.runelite.api.Client;
+import net.runelite.api.DecorativeObject;
+import net.runelite.api.EntityOps;
+import net.runelite.api.GameObject;
+import net.runelite.api.GameState;
+import net.runelite.api.GroundObject;
+import net.runelite.api.IndexedObjectSet;
+import net.runelite.api.ItemComposition;
+import net.runelite.api.NPC;
+import net.runelite.api.NPCComposition;
+import net.runelite.api.ObjectComposition;
+import net.runelite.api.Perspective;
+import net.runelite.api.Player;
+import net.runelite.api.Scene;
+import net.runelite.api.Tile;
+import net.runelite.api.TileItem;
+import net.runelite.api.TileObject;
+import net.runelite.api.WallObject;
+import net.runelite.api.WorldView;
+import net.runelite.api.coords.LocalPoint;
+import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.events.ClientTick;
+import net.runelite.client.config.ConfigManager;
+import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.plugins.Plugin;
+import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.ui.overlay.OverlayManager;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Read-only helper plugin that highlights nearby targets and exports their screen positions.
+ *
+ * <p>Every client tick/render it snapshots the local player, nearby NPCs (monsters,
+ * fishing spots, bankers, ...), interactable objects (trees, bank booths, ...) and
+ * ground items/drops from the RuneLite API with their screen-space click boxes and
+ * writes a small JSON file (~20 Hz). External tools and the optional overlay use it;
+ * it never clicks, moves the mouse, sends keys or otherwise interacts with the game.
+ */
+@PluginDescriptor(
+	name = "Target Lens",
+	description = "Highlights nearby NPCs, objects and ground items and writes their screen boxes and click points to a JSON file",
+	tags = {"npc", "target", "object", "item", "overlay", "highlight", "data"},
+	enabledByDefault = true,
+	developerPlugin = true
+)
+public class TargetLensPlugin extends Plugin
+{
+	private static final Logger log = LoggerFactory.getLogger(TargetLensPlugin.class);
+	private static final int MAX_TARGETS = 64;
+	private static final int MAX_OBJECTS = 160;
+	private static final int MAX_ITEMS = 128;
+	private static final int MAX_SCAN_RADIUS = 22;
+	private static final long LOG_THROTTLE_NS = 30_000_000_000L;
+	// Capture NPCs at 20 Hz.  Objects/items and reachability change much less
+	// often and are cached so the client thread is not scanning the whole scene
+	// 50 times per second.
+	private static final long SAMPLE_INTERVAL_NS = 50_000_000L;
+	private static final long OBJECT_REFRESH_NS = 250_000_000L;
+	private static final long ITEM_REFRESH_NS = 250_000_000L;
+	private static final long REACH_REFRESH_NS = 1_000_000_000L;
+
+	@Inject
+	private Client client;
+
+	@Inject
+	private TargetLensConfig config;
+
+	@Inject
+	private OverlayManager overlayManager;
+
+	private TargetLensOverlay overlay;
+	private ScheduledExecutorService writer;
+	private volatile Snapshot snapshot;
+	private final Object fileLock = new Object();
+	private byte[] pendingJson;
+	private boolean dirty;
+	private long lastSampleNs;
+	private long lastJsonNs;
+	private ReachabilityMap cachedReach;
+	private int cachedReachSceneX = Integer.MIN_VALUE;
+	private int cachedReachSceneY = Integer.MIN_VALUE;
+	private int cachedReachPlane = Integer.MIN_VALUE;
+	private long lastReachNs;
+	private List<LensObject> cachedObjects = new ArrayList<>();
+	private long lastObjectsNs;
+	private List<LensItem> cachedItems = new ArrayList<>();
+	private long lastItemsNs;
+	private long lastErrorLogNs;
+	private String lastError = "";
+
+	static final class Target
+	{
+		int index;
+		int id;
+		String name = "?";
+		String category = "enemy";
+		int combatLevel;
+		int worldX;
+		int worldY;
+		int plane;
+		int distance;
+		int healthRatio = -1;
+		int healthScale = -1;
+		boolean dead;
+		boolean targetingMe;
+		boolean attackable;
+		boolean reachable = true;
+		List<String> actions = new ArrayList<>();
+		int animation;
+		boolean hasHull;
+		int hullX;
+		int hullY;
+		int hullW;
+		int hullH;
+		boolean hasTile;
+		int tileX;
+		int tileY;
+		boolean hasHit;
+		int hitX;
+		int hitY;
+		boolean hasScreen;
+		int screenX;
+		int screenY;
+		boolean hasMinimap;
+		int minimapX;
+		int minimapY;
+	}
+
+	static final class PlayerInfo
+	{
+		String name = "?";
+		int worldX;
+		int worldY;
+		int plane;
+		int healthRatio = -1;
+		int healthScale = -1;
+		int animation = -1;
+		int targeting = -1;
+		boolean hasHull;
+		int hullX;
+		int hullY;
+		int hullW;
+		int hullH;
+		boolean hasTile;
+		int tileX;
+		int tileY;
+		boolean hasHit;
+		int hitX;
+		int hitY;
+		boolean hasScreen;
+		int screenX;
+		int screenY;
+	}
+
+	static final class LensObject
+	{
+		int id;
+		String name = "?";
+		String category = "object";
+		String kind = "game";
+		List<String> actions = new ArrayList<>();
+		int worldX;
+		int worldY;
+		int plane;
+		int distance;
+		boolean reachable = true;
+		boolean hasHull;
+		int hullX;
+		int hullY;
+		int hullW;
+		int hullH;
+		boolean hasTile;
+		int tileX;
+		int tileY;
+		boolean hasHit;
+		int hitX;
+		int hitY;
+		boolean hasScreen;
+		int screenX;
+		int screenY;
+	}
+
+	static final class LensItem
+	{
+		int id;
+		String name = "?";
+		int quantity;
+		int ownership;
+		int worldX;
+		int worldY;
+		int plane;
+		int distance;
+		boolean reachable = true;
+		boolean hasTile;
+		int tileX;
+		int tileY;
+		boolean hasHit;
+		int hitX;
+		int hitY;
+		boolean hasScreen;
+		int screenX;
+		int screenY;
+	}
+
+	static final class Snapshot
+	{
+		long ts;
+		String gameState = "UNKNOWN";
+		int canvasW;
+		int canvasH;
+		boolean hasCanvasScreen;
+		int canvasScreenX;
+		int canvasScreenY;
+		int viewportX;
+		int viewportY;
+		int cameraYaw;
+		int cameraPitch;
+		int tick;
+		PlayerInfo player;
+		List<Target> targets = new ArrayList<>();
+		List<LensObject> objects = new ArrayList<>();
+		List<LensItem> items = new ArrayList<>();
+	}
+
+	@Provides
+	TargetLensConfig provideConfig(ConfigManager configManager)
+	{
+		return configManager.getConfig(TargetLensConfig.class);
+	}
+
+	@Override
+	protected void startUp() throws Exception
+	{
+		log.info("Target Lens starting");
+		overlay = new TargetLensOverlay(this, config);
+		overlayManager.add(overlay);
+		lastSampleNs = 0L;
+		lastJsonNs = 0L;
+		cachedReach = null;
+		cachedObjects = new ArrayList<>();
+		lastObjectsNs = 0L;
+		cachedItems = new ArrayList<>();
+		lastItemsNs = 0L;
+		writer = Executors.newSingleThreadScheduledExecutor(r ->
+		{
+			Thread thread = new Thread(r, "target-lens-writer");
+			thread.setDaemon(true);
+			return thread;
+		});
+		writer.scheduleWithFixedDelay(this::flushFile, 40L, 40L, TimeUnit.MILLISECONDS);
+	}
+
+	@Override
+	protected void shutDown() throws Exception
+	{
+		if (overlay != null)
+		{
+			overlayManager.remove(overlay);
+			overlay = null;
+		}
+		if (writer != null)
+		{
+			writer.shutdownNow();
+			writer = null;
+		}
+		snapshot = null;
+		log.info("Target Lens stopped");
+	}
+
+	Snapshot getSnapshot()
+	{
+		return snapshot;
+	}
+
+	@Subscribe
+	public void onClientTick(ClientTick event)
+	{
+		// ClientTick fires every client tick (20 ms); keeping sampling here
+		// rather than in BeforeRender avoids running heavy scene capture in
+		// the render callback and keeps the JSON fresh even when the window
+		// is covered or on the login screen.
+		sample();
+	}
+
+	private void sample()
+	{
+		if (client == null || config == null)
+		{
+			return;
+		}
+		try
+		{
+			long now = System.nanoTime();
+			if (now - lastSampleNs < SAMPLE_INTERVAL_NS)
+			{
+				return;
+			}
+			lastSampleNs = now;
+			Snapshot snap = capture();
+			snapshot = snap;
+			int intervalMs = config.writeIntervalMs();
+			if (intervalMs < 20)
+			{
+				intervalMs = 20;
+			}
+			else if (intervalMs > 1000)
+			{
+				intervalMs = 1000;
+			}
+			if (lastJsonNs == 0L || now - lastJsonNs >= intervalMs * 1_000_000L)
+			{
+				lastJsonNs = now;
+				byte[] bytes = buildJson(snap).getBytes(StandardCharsets.UTF_8);
+				synchronized (fileLock)
+				{
+					pendingJson = bytes;
+					dirty = true;
+				}
+			}
+		}
+		catch (Throwable t)
+		{
+			logError(t);
+		}
+	}
+
+	private Snapshot capture()
+	{
+		Snapshot snap = new Snapshot();
+		snap.ts = System.currentTimeMillis();
+		GameState state = client.getGameState();
+		snap.gameState = state == null ? "UNKNOWN" : state.name();
+		snap.canvasW = client.getCanvasWidth();
+		snap.canvasH = client.getCanvasHeight();
+		snap.viewportX = client.getViewportXOffset();
+		snap.viewportY = client.getViewportYOffset();
+		snap.cameraYaw = client.getCameraYaw();
+		snap.cameraPitch = client.getCameraPitch();
+		snap.tick = client.getTickCount();
+		Canvas canvas = client.getCanvas();
+		if (canvas != null)
+		{
+			try
+			{
+				java.awt.Point loc = canvas.getLocationOnScreen();
+				snap.canvasScreenX = loc.x;
+				snap.canvasScreenY = loc.y;
+				snap.hasCanvasScreen = true;
+			}
+			catch (Throwable ignored)
+			{
+				// window minimised or not showing yet
+			}
+		}
+		if (state != GameState.LOGGED_IN)
+		{
+			return snap;
+		}
+		Player local = client.getLocalPlayer();
+		if (local == null)
+		{
+			return snap;
+		}
+		WorldPoint playerWp = local.getWorldLocation();
+		snap.player = capturePlayer(local, snap);
+		if (playerWp == null)
+		{
+			return snap;
+		}
+		Set<String> names = parseNames(config.names());
+		int maxDistance = config.maxDistance();
+		WorldView worldView = client.getTopLevelWorldView();
+		if (worldView == null)
+		{
+			return snap;
+		}
+		long nowNs = System.nanoTime();
+		ReachabilityMap reach = cachedReachability(worldView, local, playerWp, nowNs);
+		// Any other player currently interacting with a monster (or a monster
+		// retaliating against another player) marks it as someone else's
+		// monster: those are never exported/highlighted, so the bot cannot
+		// attack them.
+		List<Actor> otherPlayerTargets = new ArrayList<>();
+		IndexedObjectSet<? extends Player> players = worldView.players();
+		if (players != null)
+		{
+			for (Player player : players)
+			{
+				if (player == null || player == local)
+				{
+					continue;
+				}
+				Actor target = player.getInteracting();
+				if (target instanceof NPC)
+				{
+					otherPlayerTargets.add(target);
+				}
+			}
+		}
+		IndexedObjectSet<? extends NPC> npcs = worldView.npcs();
+		if (npcs != null)
+		{
+			List<Target> targets = new ArrayList<>();
+			for (NPC npc : npcs)
+			{
+				if (npc == null)
+				{
+					continue;
+				}
+				try
+				{
+					Target target = captureNpc(npc, local, playerWp, snap, names, maxDistance, otherPlayerTargets, reach);
+					if (target != null)
+					{
+						targets.add(target);
+					}
+				}
+				catch (Throwable t)
+				{
+					logError(t);
+				}
+			}
+			targets.sort(Comparator.comparingInt((Target t) -> t.distance).thenComparingInt(t -> t.index));
+			if (targets.size() > MAX_TARGETS)
+			{
+				targets = new ArrayList<>(targets.subList(0, MAX_TARGETS));
+			}
+			snap.targets = targets;
+		}
+		if (config.showTrees() || config.showBanks())
+		{
+			if (lastObjectsNs == 0L || nowNs - lastObjectsNs >= OBJECT_REFRESH_NS)
+			{
+				try
+				{
+					cachedObjects = captureObjects(
+						snap, playerWp, maxDistance, parseNames(config.objectNames()), reach);
+				}
+				catch (Throwable t)
+				{
+					logError(t);
+				}
+				lastObjectsNs = nowNs;
+			}
+			snap.objects = cachedObjects;
+		}
+		else
+		{
+			snap.objects = new ArrayList<>();
+			lastObjectsNs = 0L;
+		}
+		if (config.showGroundItems())
+		{
+			if (lastItemsNs == 0L || nowNs - lastItemsNs >= ITEM_REFRESH_NS)
+			{
+				try
+				{
+					cachedItems = captureItems(snap, playerWp, maxDistance, reach);
+				}
+				catch (Throwable t)
+				{
+					logError(t);
+				}
+				lastItemsNs = nowNs;
+			}
+			snap.items = cachedItems;
+		}
+		else
+		{
+			snap.items = new ArrayList<>();
+			lastItemsNs = 0L;
+		}
+		return snap;
+	}
+
+	private ReachabilityMap cachedReachability(
+		WorldView worldView, Player local, WorldPoint playerWp, long nowNs)
+	{
+		LocalPoint localScene = local == null ? null : local.getLocalLocation();
+		if (localScene == null)
+		{
+			return ReachabilityMap.unavailable(worldView);
+		}
+		int sceneX = localScene.getSceneX();
+		int sceneY = localScene.getSceneY();
+		int plane = playerWp.getPlane();
+		if (cachedReach == null || sceneX != cachedReachSceneX || sceneY != cachedReachSceneY
+			|| plane != cachedReachPlane || nowNs - lastReachNs >= REACH_REFRESH_NS)
+		{
+			try
+			{
+				cachedReach = ReachabilityMap.build(worldView, sceneX, sceneY, plane);
+			}
+			catch (Throwable t)
+			{
+				logError(t);
+				cachedReach = ReachabilityMap.unavailable(worldView);
+			}
+			cachedReachSceneX = sceneX;
+			cachedReachSceneY = sceneY;
+			cachedReachPlane = plane;
+			lastReachNs = nowNs;
+		}
+		return cachedReach;
+	}
+
+	private PlayerInfo capturePlayer(Player local, Snapshot snap)
+	{
+		PlayerInfo info = new PlayerInfo();
+		String name = local.getName();
+		info.name = name == null ? "?" : cleanName(name);
+		WorldPoint wp = local.getWorldLocation();
+		if (wp != null)
+		{
+			info.worldX = wp.getX();
+			info.worldY = wp.getY();
+			info.plane = wp.getPlane();
+		}
+		info.healthRatio = local.getHealthRatio();
+		info.healthScale = local.getHealthScale();
+		try
+		{
+			info.animation = local.getAnimation();
+			Actor interacting = local.getInteracting();
+			if (interacting instanceof NPC)
+			{
+				info.targeting = ((NPC) interacting).getIndex();
+			}
+		}
+		catch (Throwable ignored)
+		{
+			// leave animation/target defaults
+		}
+		Rectangle bounds = hullBounds(local);
+		int[] tile = tileCentre(local);
+		int[] hit = clickPoint(bounds, tile);
+		if (bounds != null)
+		{
+			info.hasHull = true;
+			info.hullX = bounds.x;
+			info.hullY = bounds.y;
+			info.hullW = bounds.width;
+			info.hullH = bounds.height;
+		}
+		if (tile != null)
+		{
+			info.hasTile = true;
+			info.tileX = tile[0];
+			info.tileY = tile[1];
+		}
+		if (hit != null)
+		{
+			info.hasHit = true;
+			info.hitX = hit[0];
+			info.hitY = hit[1];
+			if (snap.hasCanvasScreen)
+			{
+				info.hasScreen = true;
+				info.screenX = hit[0] + snap.canvasScreenX;
+				info.screenY = hit[1] + snap.canvasScreenY;
+			}
+		}
+		return info;
+	}
+
+	private Target captureNpc(
+		NPC npc,
+		Player local,
+		WorldPoint playerWp,
+		Snapshot snap,
+		Set<String> names,
+		int maxDistance,
+		List<Actor> otherPlayerTargets,
+		ReachabilityMap reach
+	)
+	{
+		NPCComposition comp = npc.getTransformedComposition();
+		if (comp == null)
+		{
+			comp = npc.getComposition();
+		}
+		List<String> actions = new ArrayList<>();
+		boolean attackable = false;
+		if (comp != null)
+		{
+			EntityOps ops = comp.getOps();
+			for (String op : collectOps(ops))
+			{
+				actions.add(op);
+				if (op.toLowerCase(Locale.ROOT).startsWith("attack"))
+				{
+					attackable = true;
+				}
+			}
+		}
+		String name = npc.getName();
+		if (name == null && comp != null)
+		{
+			name = comp.getName();
+		}
+		name = name == null ? "?" : cleanName(name);
+		if (!names.isEmpty() && !names.contains(name.toLowerCase(Locale.ROOT)))
+		{
+			return null;
+		}
+		String category = npcCategory(name, actions, attackable);
+		if (!showNpcCategory(category))
+		{
+			return null;
+		}
+		if ("enemy".equals(category)
+			&& isEngagedByOther(npc, local, otherPlayerTargets))
+		{
+			return null; // someone else's monster: never highlight or attack it
+		}
+		WorldPoint wp = npc.getWorldLocation();
+		if (wp == null || wp.getPlane() != playerWp.getPlane())
+		{
+			return null;
+		}
+		// Keep the NPC the player is actively interacting with in the feed even
+		// if it is momentarily off-canvas or outside the normal export radius:
+		// the bot uses it to verify the kill and to avoid switching targets
+		// while still in combat.
+		boolean playerTarget = false;
+		try
+		{
+			playerTarget = local != null && local.getInteracting() == npc;
+		}
+		catch (Throwable ignored)
+		{
+			// keep false
+		}
+		int distance = wp.distanceTo(playerWp);
+		if (distance > maxDistance && !playerTarget)
+		{
+			return null;
+		}
+		Rectangle bounds = hullBounds(npc);
+		int[] tile = tileCentre(npc);
+		int[] hit = clickPoint(bounds, tile);
+		if (hit == null && !playerTarget)
+		{
+			return null;
+		}
+		int cw = snap.canvasW;
+		int ch = snap.canvasH;
+		boolean offCanvas = bounds != null
+			&& (bounds.x + bounds.width < 0 || bounds.y + bounds.height < 0
+				|| bounds.x > cw || bounds.y > ch);
+		if (hit != null && (hit[0] < 2 || hit[1] < 2
+			|| hit[0] >= cw - 2 || hit[1] >= ch - 2))
+		{
+			offCanvas = true;
+		}
+		if (offCanvas && !playerTarget)
+		{
+			return null;
+		}
+		Target target = new Target();
+		target.index = npc.getIndex();
+		target.id = npc.getId();
+		target.name = name;
+		target.category = category;
+		target.combatLevel = npc.getCombatLevel();
+		target.worldX = wp.getX();
+		target.worldY = wp.getY();
+		target.plane = wp.getPlane();
+		target.distance = distance;
+		target.healthRatio = npc.getHealthRatio();
+		target.healthScale = npc.getHealthScale();
+		target.dead = npc.isDead();
+		target.targetingMe = npc.getInteracting() == local;
+		target.attackable = attackable;
+		target.actions = actions;
+		target.animation = npc.getAnimation();
+		int npcSize = comp == null ? 1 : Math.max(1, comp.getSize());
+		target.reachable = reach.footprintReachable(
+			target.worldX, target.worldY, npcSize, npcSize);
+		if (bounds != null)
+		{
+			target.hasHull = true;
+			target.hullX = bounds.x;
+			target.hullY = bounds.y;
+			target.hullW = bounds.width;
+			target.hullH = bounds.height;
+		}
+		if (tile != null)
+		{
+			target.hasTile = true;
+			target.tileX = tile[0];
+			target.tileY = tile[1];
+		}
+		if (hit != null)
+		{
+			target.hasHit = true;
+			target.hitX = hit[0];
+			target.hitY = hit[1];
+			if (snap.hasCanvasScreen && !offCanvas)
+			{
+				target.hasScreen = true;
+				target.screenX = hit[0] + snap.canvasScreenX;
+				target.screenY = hit[1] + snap.canvasScreenY;
+			}
+		}
+		try
+		{
+			net.runelite.api.Point mini = npc.getMinimapLocation();
+			if (mini != null)
+			{
+				target.hasMinimap = true;
+				target.minimapX = mini.getX();
+				target.minimapY = mini.getY();
+			}
+		}
+		catch (Throwable ignored)
+		{
+			// no minimap location available
+		}
+		return target;
+	}
+
+	private List<LensObject> captureObjects(
+		Snapshot snap,
+		WorldPoint playerWp,
+		int maxDistance,
+		Set<String> nameFilter,
+		ReachabilityMap reach
+	)
+	{
+		List<LensObject> out = new ArrayList<>();
+		WorldView worldView = client.getTopLevelWorldView();
+		if (worldView == null)
+		{
+			return out;
+		}
+		Scene scene = worldView.getScene();
+		if (scene == null)
+		{
+			return out;
+		}
+		Tile[][][] tiles = scene.getTiles();
+		if (tiles == null)
+		{
+			return out;
+		}
+		int plane = playerWp.getPlane();
+		if (plane < 0 || plane >= tiles.length || tiles[plane] == null)
+		{
+			return out;
+		}
+		Player local = client.getLocalPlayer();
+		LocalPoint localPoint = local == null ? null : local.getLocalLocation();
+		if (localPoint == null)
+		{
+			return out;
+		}
+		Tile[][] planeTiles = tiles[plane];
+		int radius = Math.min(MAX_SCAN_RADIUS, Math.max(1, maxDistance) + 1);
+		int px = localPoint.getSceneX();
+		int py = localPoint.getSceneY();
+		int minX = Math.max(0, px - radius);
+		int maxX = Math.min(planeTiles.length - 1, px + radius);
+		Set<String> seen = new HashSet<>();
+		for (int x = minX; x <= maxX; x++)
+		{
+			Tile[] column = planeTiles[x];
+			if (column == null)
+			{
+				continue;
+			}
+			int minY = Math.max(0, py - radius);
+			int maxY = Math.min(column.length - 1, py + radius);
+			for (int y = minY; y <= maxY; y++)
+			{
+				Tile tile = column[y];
+				if (tile == null)
+				{
+					continue;
+				}
+				WorldPoint tileWp = tile.getWorldLocation();
+				if (tileWp == null || tileWp.distanceTo(playerWp) > maxDistance)
+				{
+					continue;
+				}
+				GameObject[] gameObjects = tile.getGameObjects();
+				if (gameObjects != null)
+				{
+					for (GameObject object : gameObjects)
+					{
+						addObject(out, seen, object, "game", snap, playerWp, maxDistance, nameFilter, reach);
+					}
+				}
+				addObject(out, seen, tile.getWallObject(), "wall", snap, playerWp, maxDistance, nameFilter, reach);
+				addObject(out, seen, tile.getDecorativeObject(), "decor", snap, playerWp, maxDistance, nameFilter, reach);
+				addObject(out, seen, tile.getGroundObject(), "ground", snap, playerWp, maxDistance, nameFilter, reach);
+			}
+		}
+		out.sort(Comparator.comparingInt((LensObject o) -> o.distance).thenComparingInt(o -> o.id));
+		if (out.size() > MAX_OBJECTS)
+		{
+			out = new ArrayList<>(out.subList(0, MAX_OBJECTS));
+		}
+		return out;
+	}
+
+	private void addObject(
+		List<LensObject> out,
+		Set<String> seen,
+		TileObject object,
+		String kind,
+		Snapshot snap,
+		WorldPoint playerWp,
+		int maxDistance,
+		Set<String> nameFilter,
+		ReachabilityMap reach
+	)
+	{
+		if (object == null || object.getId() <= 0)
+		{
+			return;
+		}
+		try
+		{
+			int id = object.getId();
+			ObjectComposition comp = client.getObjectDefinition(id);
+			if (comp == null)
+			{
+				return;
+			}
+			String name = comp.getName();
+			if (name == null)
+			{
+				return;
+			}
+			name = cleanName(name);
+			if (name.isEmpty() || "null".equalsIgnoreCase(name))
+			{
+				return;
+			}
+			if (!nameFilter.isEmpty() && !nameFilter.contains(name.toLowerCase(Locale.ROOT)))
+			{
+				return;
+			}
+			List<String> actions = collectOps(comp.getOps());
+			if (actions.isEmpty())
+			{
+				return;
+			}
+			String category = objectCategory(name, actions);
+			if (category == null || !showObjectCategory(category))
+			{
+				return;
+			}
+			WorldPoint wp = object.getWorldLocation();
+			if (wp == null || wp.getPlane() != playerWp.getPlane())
+			{
+				return;
+			}
+			int distance = wp.distanceTo(playerWp);
+			if (distance > maxDistance)
+			{
+				return;
+			}
+			String key = kind + ":" + id + ":" + wp.getX() + ":" + wp.getY();
+			if (!seen.add(key))
+			{
+				return;
+			}
+			Rectangle bounds = objectBounds(object);
+			Polygon tilePoly = null;
+			try
+			{
+				tilePoly = object.getCanvasTilePoly();
+			}
+			catch (Throwable ignored)
+			{
+				// tile poly unavailable
+			}
+			int[] tile = polygonCentre(tilePoly);
+			int[] hit = clickPoint(bounds, tile);
+			if (hit == null)
+			{
+				return;
+			}
+			int cw = snap.canvasW;
+			int ch = snap.canvasH;
+			if (bounds != null && (bounds.x + bounds.width < 0 || bounds.y + bounds.height < 0
+				|| bounds.x > cw || bounds.y > ch))
+			{
+				return;
+			}
+			if (hit[0] < 2 || hit[1] < 2 || hit[0] >= cw - 2 || hit[1] >= ch - 2)
+			{
+				return;
+			}
+			LensObject entry = new LensObject();
+			entry.id = id;
+			entry.name = name;
+			entry.category = category;
+			entry.kind = kind;
+			entry.actions = actions;
+			entry.worldX = wp.getX();
+			entry.worldY = wp.getY();
+			entry.plane = wp.getPlane();
+			entry.distance = distance;
+			int sizeX = Math.max(1, comp.getSizeX());
+			int sizeY = Math.max(1, comp.getSizeY());
+			entry.reachable = reach.objectReachable(wp.getX(), wp.getY(), sizeX, sizeY);
+			if (bounds != null)
+			{
+				entry.hasHull = true;
+				entry.hullX = bounds.x;
+				entry.hullY = bounds.y;
+				entry.hullW = bounds.width;
+				entry.hullH = bounds.height;
+			}
+			if (tile != null)
+			{
+				entry.hasTile = true;
+				entry.tileX = tile[0];
+				entry.tileY = tile[1];
+			}
+			entry.hasHit = true;
+			entry.hitX = hit[0];
+			entry.hitY = hit[1];
+			if (snap.hasCanvasScreen)
+			{
+				entry.hasScreen = true;
+				entry.screenX = hit[0] + snap.canvasScreenX;
+				entry.screenY = hit[1] + snap.canvasScreenY;
+			}
+			out.add(entry);
+		}
+		catch (Throwable ignored)
+		{
+			// skip malformed object entries
+		}
+	}
+
+	private List<LensItem> captureItems(
+		Snapshot snap, WorldPoint playerWp, int maxDistance, ReachabilityMap reach)
+	{
+		List<LensItem> out = new ArrayList<>();
+		WorldView worldView = client.getTopLevelWorldView();
+		if (worldView == null)
+		{
+			return out;
+		}
+		Scene scene = worldView.getScene();
+		if (scene == null)
+		{
+			return out;
+		}
+		Tile[][][] tiles = scene.getTiles();
+		if (tiles == null)
+		{
+			return out;
+		}
+		int plane = playerWp.getPlane();
+		if (plane < 0 || plane >= tiles.length || tiles[plane] == null)
+		{
+			return out;
+		}
+		Player local = client.getLocalPlayer();
+		LocalPoint localPoint = local == null ? null : local.getLocalLocation();
+		if (localPoint == null)
+		{
+			return out;
+		}
+		Tile[][] planeTiles = tiles[plane];
+		int radius = Math.min(MAX_SCAN_RADIUS, Math.max(1, maxDistance) + 1);
+		int px = localPoint.getSceneX();
+		int py = localPoint.getSceneY();
+		int minX = Math.max(0, px - radius);
+		int maxX = Math.min(planeTiles.length - 1, px + radius);
+		for (int x = minX; x <= maxX; x++)
+		{
+			Tile[] column = planeTiles[x];
+			if (column == null)
+			{
+				continue;
+			}
+			int minY = Math.max(0, py - radius);
+			int maxY = Math.min(column.length - 1, py + radius);
+			for (int y = minY; y <= maxY; y++)
+			{
+				Tile tile = column[y];
+				if (tile == null)
+				{
+					continue;
+				}
+				List<TileItem> groundItems;
+				try
+				{
+					groundItems = tile.getGroundItems();
+				}
+				catch (Throwable t)
+				{
+					continue;
+				}
+				if (groundItems == null || groundItems.isEmpty())
+				{
+					continue;
+				}
+				WorldPoint tileWp = tile.getWorldLocation();
+				if (tileWp == null || tileWp.getPlane() != playerWp.getPlane())
+				{
+					continue;
+				}
+				int distance = tileWp.distanceTo(playerWp);
+				if (distance > maxDistance)
+				{
+					continue;
+				}
+				Polygon poly = null;
+				try
+				{
+					LocalPoint tileLocal = tile.getLocalLocation();
+					if (tileLocal != null)
+					{
+						poly = Perspective.getCanvasTilePoly(client, tileLocal);
+					}
+				}
+				catch (Throwable ignored)
+				{
+					// tile poly unavailable
+				}
+				int[] tileCentre = polygonCentre(poly);
+				if (tileCentre == null)
+				{
+					continue;
+				}
+				int cw = snap.canvasW;
+				int ch = snap.canvasH;
+				if (tileCentre[0] < 2 || tileCentre[1] < 2
+					|| tileCentre[0] >= cw - 2 || tileCentre[1] >= ch - 2)
+				{
+					continue;
+				}
+				for (TileItem item : groundItems)
+				{
+					if (item == null)
+					{
+						continue;
+					}
+					try
+					{
+						int id = item.getId();
+						String name = "item " + id;
+						try
+						{
+							ItemComposition def = client.getItemDefinition(id);
+							if (def != null && def.getName() != null)
+							{
+								String cleaned = cleanName(def.getName());
+								if (!cleaned.isEmpty())
+								{
+									name = cleaned;
+								}
+							}
+						}
+						catch (Throwable ignored)
+						{
+							// keep fallback name
+						}
+						LensItem entry = new LensItem();
+						entry.id = id;
+						entry.name = name;
+						entry.quantity = item.getQuantity();
+						try
+						{
+							entry.ownership = item.getOwnership();
+						}
+						catch (Throwable ignored)
+						{
+							entry.ownership = 0;
+						}
+						entry.worldX = tileWp.getX();
+						entry.worldY = tileWp.getY();
+						entry.plane = tileWp.getPlane();
+						entry.distance = distance;
+						entry.reachable = reach.sceneTileReachable(x, y);
+						entry.hasTile = true;
+						entry.tileX = tileCentre[0];
+						entry.tileY = tileCentre[1];
+						entry.hasHit = true;
+						entry.hitX = tileCentre[0];
+						entry.hitY = tileCentre[1];
+						if (snap.hasCanvasScreen)
+						{
+							entry.hasScreen = true;
+							entry.screenX = tileCentre[0] + snap.canvasScreenX;
+							entry.screenY = tileCentre[1] + snap.canvasScreenY;
+						}
+						out.add(entry);
+					}
+					catch (Throwable ignored)
+					{
+						// skip malformed ground item
+					}
+				}
+			}
+		}
+		out.sort(Comparator.comparingInt((LensItem i) -> i.distance).thenComparingInt(i -> i.id));
+		if (out.size() > MAX_ITEMS)
+		{
+			out = new ArrayList<>(out.subList(0, MAX_ITEMS));
+		}
+		return out;
+	}
+
+	private static boolean isEngagedByOther(
+		NPC npc, Player local, List<Actor> otherPlayerTargets)
+	{
+		try
+		{
+			Actor npcTarget = npc.getInteracting();
+			if (npcTarget instanceof Player && npcTarget != local)
+			{
+				return true;
+			}
+		}
+		catch (Throwable ignored)
+		{
+			// fall through to checking other players' targets
+		}
+		for (Actor target : otherPlayerTargets)
+		{
+			if (target == npc)
+			{
+				return true;
+			}
+			if (target instanceof NPC && ((NPC) target).getIndex() == npc.getIndex())
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static String npcCategory(String name, List<String> actions, boolean attackable)
+	{
+		String lower = name.toLowerCase(Locale.ROOT);
+		if (lower.contains("fishing"))
+		{
+			return "fishing";
+		}
+		for (String op : actions)
+		{
+			String normalized = op.toLowerCase(Locale.ROOT);
+			if (normalized.equals("bank") || normalized.startsWith("bank "))
+			{
+				return "bank";
+			}
+			if (normalized.equals("net") || normalized.equals("big net")
+				|| normalized.equals("lure") || normalized.equals("bait")
+				|| normalized.equals("cage") || normalized.equals("harpoon"))
+			{
+				return "fishing";
+			}
+		}
+		if (attackable)
+		{
+			return "enemy";
+		}
+		if (lower.contains("banker"))
+		{
+			return "bank";
+		}
+		return "npc";
+	}
+
+	private boolean showNpcCategory(String category)
+	{
+		switch (category)
+		{
+			case "enemy":
+				return config.showEnemies();
+			case "fishing":
+				return config.showFishingSpots();
+			case "bank":
+				return config.showBanks();
+			default:
+				return false;
+		}
+	}
+
+	/**
+	 * Returns "tree" for choppable trees, "bank" for bank booths/chests,
+	 * "object" for other interactable objects, or null for trees that must
+	 * never be highlighted (dead trees / stumps).
+	 */
+	private static String objectCategory(String name, List<String> actions)
+	{
+		String lower = name.toLowerCase(Locale.ROOT);
+		boolean chop = false;
+		boolean bank = false;
+		for (String op : actions)
+		{
+			String normalized = op.toLowerCase(Locale.ROOT);
+			if (normalized.contains("chop down"))
+			{
+				chop = true;
+			}
+			if (normalized.equals("bank") || normalized.startsWith("bank "))
+			{
+				bank = true;
+			}
+		}
+		if (chop && (lower.contains("dead") || lower.contains("stump")))
+		{
+			return null;
+		}
+		if (chop)
+		{
+			return "tree";
+		}
+		if (bank || (lower.contains("bank") && !actions.isEmpty()))
+		{
+			return "bank";
+		}
+		return "object";
+	}
+
+	private boolean showObjectCategory(String category)
+	{
+		switch (category)
+		{
+			case "tree":
+				return config.showTrees();
+			case "bank":
+				return config.showBanks();
+			default:
+				return false;
+		}
+	}
+
+	private static List<String> collectOps(EntityOps ops)
+	{
+		List<String> result = new ArrayList<>();
+		if (ops == null)
+		{
+			return result;
+		}
+		// EntityOps.getNumOps() is not reliable for NPC compositions (it can
+		// report 0/1 even when Attack/Talk-to exist), which previously made
+		// goblins/spiders have no actions and fall into the "other NPCs"
+		// category.  Probe indices directly; getOp throws/returns null past
+		// the end.
+		for (int i = 0; i < 12; i++)
+		{
+			String op;
+			try
+			{
+				op = ops.getOp(i);
+			}
+			catch (Throwable t)
+			{
+				break;
+			}
+			if (op == null || op.isEmpty() || "null".equalsIgnoreCase(op))
+			{
+				continue;
+			}
+			result.add(op);
+		}
+		return result;
+	}
+
+	private static Rectangle objectBounds(TileObject object)
+	{
+		try
+		{
+			Shape shape = object.getClickbox();
+			if (shape == null)
+			{
+				if (object instanceof GameObject)
+				{
+					shape = ((GameObject) object).getConvexHull();
+				}
+				else if (object instanceof WallObject)
+				{
+					shape = ((WallObject) object).getConvexHull();
+				}
+				else if (object instanceof DecorativeObject)
+				{
+					shape = ((DecorativeObject) object).getConvexHull();
+				}
+				else if (object instanceof GroundObject)
+				{
+					shape = ((GroundObject) object).getConvexHull();
+				}
+			}
+			return shapeBounds(shape);
+		}
+		catch (Throwable ignored)
+		{
+			return null;
+		}
+	}
+
+	private static Rectangle hullBounds(Actor actor)
+	{
+		try
+		{
+			return shapeBounds(actor.getConvexHull());
+		}
+		catch (Throwable ignored)
+		{
+			return null;
+		}
+	}
+
+	private static Rectangle shapeBounds(Shape shape)
+	{
+		if (shape == null)
+		{
+			return null;
+		}
+		Rectangle bounds = shape.getBounds();
+		if (bounds == null || bounds.width <= 0 || bounds.height <= 0)
+		{
+			return null;
+		}
+		if (bounds.width > 1500 || bounds.height > 1500
+			|| bounds.x < -1500 || bounds.y < -1500)
+		{
+			return null;
+		}
+		return bounds;
+	}
+
+	private static int[] tileCentre(Actor actor)
+	{
+		try
+		{
+			return polygonCentre(actor.getCanvasTilePoly());
+		}
+		catch (Throwable ignored)
+		{
+			return null;
+		}
+	}
+
+	private static int[] polygonCentre(Polygon poly)
+	{
+		if (poly == null || poly.npoints == 0)
+		{
+			return null;
+		}
+		double sx = 0.0;
+		double sy = 0.0;
+		for (int i = 0; i < poly.npoints; i++)
+		{
+			sx += poly.xpoints[i];
+			sy += poly.ypoints[i];
+		}
+		return new int[]{
+			(int) Math.round(sx / poly.npoints),
+			(int) Math.round(sy / poly.npoints)
+		};
+	}
+
+	private static int[] clickPoint(Rectangle bounds, int[] tile)
+	{
+		if (bounds != null)
+		{
+			return new int[]{
+				bounds.x + bounds.width / 2,
+				bounds.y + bounds.height / 2
+			};
+		}
+		return tile;
+	}
+
+	private Set<String> parseNames(String raw)
+	{
+		Set<String> names = new HashSet<>();
+		if (raw == null)
+		{
+			return names;
+		}
+		for (String part : raw.split(","))
+		{
+			String value = part.trim().toLowerCase(Locale.ROOT);
+			if (!value.isEmpty())
+			{
+				names.add(value);
+			}
+		}
+		return names;
+	}
+
+	private static String cleanName(String name)
+	{
+		return name.replaceAll("<[^>]*>", "").trim();
+	}
+
+	private String buildJson(Snapshot snap)
+	{
+		StringBuilder b = new StringBuilder(4096);
+		b.append('{');
+		b.append("\"plugin\":\"target-lens\"");
+		b.append(",\"version\":1,\"ts\":").append(snap.ts);
+		b.append(",\"game_state\":");
+		appendString(b, snap.gameState);
+		b.append(",\"canvas\":{\"w\":").append(snap.canvasW)
+			.append(",\"h\":").append(snap.canvasH)
+			.append(",\"screen_x\":").append(snap.hasCanvasScreen ? snap.canvasScreenX : -1)
+			.append(",\"screen_y\":").append(snap.hasCanvasScreen ? snap.canvasScreenY : -1)
+			.append(",\"viewport_x\":").append(snap.viewportX)
+			.append(",\"viewport_y\":").append(snap.viewportY)
+			.append(",\"camera_yaw\":").append(snap.cameraYaw)
+			.append(",\"camera_pitch\":").append(snap.cameraPitch)
+			.append(",\"tick\":").append(snap.tick)
+			.append('}');
+		b.append(",\"player\":");
+		if (snap.player == null)
+		{
+			b.append("null");
+		}
+		else
+		{
+			appendPlayer(b, snap.player);
+		}
+		b.append(",\"npcs\":[");
+		boolean first = true;
+		for (Target target : snap.targets)
+		{
+			if (!first)
+			{
+				b.append(',');
+			}
+			first = false;
+			appendTarget(b, target);
+		}
+		b.append("],\"objects\":[");
+		first = true;
+		for (LensObject object : snap.objects)
+		{
+			if (!first)
+			{
+				b.append(',');
+			}
+			first = false;
+			appendObject(b, object);
+		}
+		b.append("],\"items\":[");
+		first = true;
+		for (LensItem item : snap.items)
+		{
+			if (!first)
+			{
+				b.append(',');
+			}
+			first = false;
+			appendItem(b, item);
+		}
+		b.append("]}");
+		return b.toString();
+	}
+
+	private static void appendPlayer(StringBuilder b, PlayerInfo p)
+	{
+		b.append("{\"name\":");
+		appendString(b, p.name);
+		b.append(",\"world\":[").append(p.worldX).append(',').append(p.worldY).append(']');
+		b.append(",\"plane\":").append(p.plane);
+		b.append(",\"hp\":").append(p.healthRatio);
+		b.append(",\"hps\":").append(p.healthScale);
+		b.append(",\"targeting\":").append(p.targeting);
+		b.append(",\"anim\":").append(p.animation);
+		appendBoxField(b, "hull", p.hasHull, p.hullX, p.hullY, p.hullW, p.hullH);
+		appendPointField(b, "tile", p.hasTile, p.tileX, p.tileY);
+		appendPointField(b, "hit", p.hasHit, p.hitX, p.hitY);
+		appendPointField(b, "screen_hit", p.hasScreen, p.screenX, p.screenY);
+		b.append('}');
+	}
+
+	private static void appendTarget(StringBuilder b, Target t)
+	{
+		b.append("{\"index\":").append(t.index);
+		b.append(",\"id\":").append(t.id);
+		b.append(",\"name\":");
+		appendString(b, t.name);
+		b.append(",\"category\":");
+		appendString(b, t.category);
+		b.append(",\"level\":").append(t.combatLevel);
+		b.append(",\"world\":[").append(t.worldX).append(',').append(t.worldY).append(']');
+		b.append(",\"plane\":").append(t.plane);
+		b.append(",\"dist\":").append(t.distance);
+		b.append(",\"hp\":").append(t.healthRatio);
+		b.append(",\"hps\":").append(t.healthScale);
+		b.append(",\"dead\":").append(t.dead);
+		b.append(",\"targeting_me\":").append(t.targetingMe);
+		b.append(",\"attackable\":").append(t.attackable);
+		b.append(",\"reachable\":").append(t.reachable);
+		b.append(",\"anim\":").append(t.animation);
+		appendActions(b, t.actions);
+		appendBoxField(b, "hull", t.hasHull, t.hullX, t.hullY, t.hullW, t.hullH);
+		appendPointField(b, "tile", t.hasTile, t.tileX, t.tileY);
+		appendPointField(b, "hit", t.hasHit, t.hitX, t.hitY);
+		appendPointField(b, "screen_hit", t.hasScreen, t.screenX, t.screenY);
+		appendPointField(b, "minimap", t.hasMinimap, t.minimapX, t.minimapY);
+		b.append('}');
+	}
+
+	private static void appendObject(StringBuilder b, LensObject o)
+	{
+		b.append("{\"id\":").append(o.id);
+		b.append(",\"kind\":");
+		appendString(b, o.kind);
+		b.append(",\"name\":");
+		appendString(b, o.name);
+		b.append(",\"category\":");
+		appendString(b, o.category);
+		b.append(",\"world\":[").append(o.worldX).append(',').append(o.worldY).append(']');
+		b.append(",\"plane\":").append(o.plane);
+		b.append(",\"dist\":").append(o.distance);
+		b.append(",\"reachable\":").append(o.reachable);
+		appendActions(b, o.actions);
+		appendBoxField(b, "hull", o.hasHull, o.hullX, o.hullY, o.hullW, o.hullH);
+		appendPointField(b, "tile", o.hasTile, o.tileX, o.tileY);
+		appendPointField(b, "hit", o.hasHit, o.hitX, o.hitY);
+		appendPointField(b, "screen_hit", o.hasScreen, o.screenX, o.screenY);
+		b.append('}');
+	}
+
+	private static void appendItem(StringBuilder b, LensItem item)
+	{
+		b.append("{\"id\":").append(item.id);
+		b.append(",\"name\":");
+		appendString(b, item.name);
+		b.append(",\"qty\":").append(item.quantity);
+		b.append(",\"owner\":").append(item.ownership);
+		b.append(",\"world\":[").append(item.worldX).append(',').append(item.worldY).append(']');
+		b.append(",\"plane\":").append(item.plane);
+		b.append(",\"dist\":").append(item.distance);
+		b.append(",\"reachable\":").append(item.reachable);
+		appendPointField(b, "tile", item.hasTile, item.tileX, item.tileY);
+		appendPointField(b, "hit", item.hasHit, item.hitX, item.hitY);
+		appendPointField(b, "screen_hit", item.hasScreen, item.screenX, item.screenY);
+		b.append('}');
+	}
+
+	private static void appendActions(StringBuilder b, List<String> actions)
+	{
+		b.append(",\"actions\":[");
+		for (int i = 0; i < actions.size(); i++)
+		{
+			if (i > 0)
+			{
+				b.append(',');
+			}
+			appendString(b, actions.get(i));
+		}
+		b.append(']');
+	}
+
+	private static void appendBoxField(
+		StringBuilder b, String name, boolean present, int a, int c, int d, int e)
+	{
+		b.append(",\"").append(name).append("\":");
+		if (present)
+		{
+			b.append('[').append(a).append(',').append(c).append(',')
+				.append(d).append(',').append(e).append(']');
+		}
+		else
+		{
+			b.append("null");
+		}
+	}
+
+	private static void appendPointField(StringBuilder b, String name, boolean present, int x, int y)
+	{
+		b.append(",\"").append(name).append("\":");
+		if (present)
+		{
+			b.append('[').append(x).append(',').append(y).append(']');
+		}
+		else
+		{
+			b.append("null");
+		}
+	}
+
+	private static void appendString(StringBuilder b, String value)
+	{
+		b.append('"');
+		for (int i = 0; i < value.length(); i++)
+		{
+			char c = value.charAt(i);
+			switch (c)
+			{
+				case '"':
+					b.append("\\\"");
+					break;
+				case '\\':
+					b.append("\\\\");
+					break;
+				case '\b':
+					b.append("\\b");
+					break;
+				case '\f':
+					b.append("\\f");
+					break;
+				case '\n':
+					b.append("\\n");
+					break;
+				case '\r':
+					b.append("\\r");
+					break;
+				case '\t':
+					b.append("\\t");
+					break;
+				default:
+					if (c < 0x20)
+					{
+						b.append(String.format("\\u%04x", (int) c));
+					}
+					else
+					{
+						b.append(c);
+					}
+			}
+		}
+		b.append('"');
+	}
+
+	private void flushFile()
+	{
+		byte[] data;
+		synchronized (fileLock)
+		{
+			if (!dirty || pendingJson == null)
+			{
+				return;
+			}
+			data = pendingJson;
+			dirty = false;
+		}
+		Path out = outputPath();
+		try
+		{
+			Path parent = out.toAbsolutePath().getParent();
+			if (parent != null)
+			{
+				Files.createDirectories(parent);
+			}
+			Path tmp = out.resolveSibling(out.getFileName().toString() + ".tmp");
+			Files.write(tmp, data);
+			try
+			{
+				Files.move(tmp, out, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			}
+			catch (AtomicMoveNotSupportedException ex)
+			{
+				Files.move(tmp, out, StandardCopyOption.REPLACE_EXISTING);
+			}
+		}
+		catch (Throwable t)
+		{
+			try
+			{
+				Files.write(out, data);
+			}
+			catch (Throwable ignored)
+			{
+				logError(t);
+			}
+		}
+	}
+
+	private Path outputPath()
+	{
+		String raw = config.outputPath();
+		if (raw == null || raw.trim().isEmpty())
+		{
+			raw = System.getProperty("user.home") + File.separator + ".runelite"
+				+ File.separator + "target-lens.json";
+		}
+		return Paths.get(raw.trim());
+	}
+
+	private void logError(Throwable t)
+	{
+		long now = System.nanoTime();
+		String message = String.valueOf(t);
+		if (now - lastErrorLogNs > LOG_THROTTLE_NS || !message.equals(lastError))
+		{
+			lastErrorLogNs = now;
+			lastError = message;
+			log.warn("Target Lens: {}", message, t);
+		}
+	}
+}

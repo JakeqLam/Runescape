@@ -1,8 +1,0 @@
-var
-  me:TPoint;
-
-  item1   : String:= "Ranarr weed";
-  item2   : String:= "Vial of water";
-  makeItem: String:= "Ranarr potion (unf)";
-
-

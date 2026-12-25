@@ -1,0 +1,329 @@
+{
+  "source": "OSRS Wiki drop tables (action=parse prop=wikitext, DropsLine/DropsLineClue)",
+  "generated_by": "opencvbot.tools.update_loot_db",
+  "monsters": {
+    "goblin": {
+      "name": "Goblin",
+      "drops": [
+        {
+          "item": "Bones",
+          "quantity": "1",
+          "rarity": "Always",
+          "category": "bones",
+          "hover_word": "bones"
+        },
+        {
+          "item": "Coins",
+          "quantity": "1, 5, 8, 15, 16, 20, 24",
+          "rarity": "34/128",
+          "category": "coins",
+          "hover_word": "coins"
+        },
+        {
+          "item": "Hammer",
+          "quantity": "1",
+          "rarity": "15/128",
+          "category": "other",
+          "hover_word": "hammer"
+        },
+        {
+          "item": "Energy potion(2)",
+          "quantity": "1",
+          "rarity": "13/128",
+          "category": "other",
+          "hover_word": "energy_potion_2"
+        },
+        {
+          "item": "Goblin mail",
+          "quantity": "1",
+          "rarity": "10/128",
+          "category": "other",
+          "hover_word": "goblin_mail"
+        },
+        {
+          "item": "Water rune",
+          "quantity": "6",
+          "rarity": "6/128",
+          "category": "other",
+          "hover_word": "water_rune"
+        },
+        {
+          "item": "Body rune",
+          "quantity": "2, 7",
+          "rarity": "5/128",
+          "category": "other",
+          "hover_word": "body_rune"
+        },
+        {
+          "item": "Bronze arrow",
+          "quantity": "7",
+          "rarity": "3/128",
+          "category": "other",
+          "hover_word": "bronze_arrow"
+        },
+        {
+          "item": "Bronze axe",
+          "quantity": "1",
+          "rarity": "3/128",
+          "category": "other",
+          "hover_word": "bronze_axe"
+        },
+        {
+          "item": "Bronze bolts",
+          "quantity": "8",
+          "rarity": "3/128",
+          "category": "other",
+          "hover_word": "bronze_bolts"
+        },
+        {
+          "item": "Bronze sq shield",
+          "quantity": "1",
+          "rarity": "3/128",
+          "category": "other",
+          "hover_word": "bronze_sq_shield"
+        },
+        {
+          "item": "Chef's hat",
+          "quantity": "1",
+          "rarity": "3/128",
+          "category": "other",
+          "hover_word": "chef_s_hat"
+        },
+        {
+          "item": "Earth rune",
+          "quantity": "4",
+          "rarity": "3/128",
+          "category": "other",
+          "hover_word": "earth_rune"
+        },
+        {
+          "item": "Energy potion(3)",
+          "quantity": "1",
+          "rarity": "3/128",
+          "category": "other",
+          "hover_word": "energy_potion_3"
+        },
+        {
+          "item": "Energy potion(4)",
+          "quantity": "1",
+          "rarity": "3/128",
+          "category": "other",
+          "hover_word": "energy_potion_4"
+        },
+        {
+          "item": "Mind rune",
+          "quantity": "2",
+          "rarity": "3/128",
+          "category": "other",
+          "hover_word": "mind_rune"
+        },
+        {
+          "item": "Beer",
+          "quantity": "1",
+          "rarity": "2/128",
+          "category": "other",
+          "hover_word": "beer"
+        },
+        {
+          "item": "Clue scroll (beginner)",
+          "quantity": "1",
+          "rarity": "1/64",
+          "category": "clue",
+          "hover_word": "clue_scroll_beginner"
+        },
+        {
+          "item": "Air talisman",
+          "quantity": "1",
+          "rarity": "1/128",
+          "category": "other",
+          "hover_word": "air_talisman"
+        },
+        {
+          "item": "Brass necklace",
+          "quantity": "1",
+          "rarity": "1/128",
+          "category": "other",
+          "hover_word": "brass_necklace"
+        },
+        {
+          "item": "Bronze scimitar",
+          "quantity": "1",
+          "rarity": "1/128",
+          "category": "other",
+          "hover_word": "bronze_scimitar"
+        },
+        {
+          "item": "Chaos rune",
+          "quantity": "1",
+          "rarity": "1/128",
+          "category": "other",
+          "hover_word": "chaos_rune"
+        },
+        {
+          "item": "Clue scroll (easy)",
+          "quantity": "1",
+          "rarity": "1/128",
+          "category": "clue",
+          "hover_word": "clue_scroll_easy"
+        },
+        {
+          "item": "Grapes",
+          "quantity": "1",
+          "rarity": "1/128",
+          "category": "other",
+          "hover_word": "grapes"
+        },
+        {
+          "item": "Nature rune",
+          "quantity": "1",
+          "rarity": "1/128",
+          "category": "other",
+          "hover_word": "nature_rune"
+        },
+        {
+          "item": "Red cape",
+          "quantity": "1",
+          "rarity": "1/128",
+          "category": "other",
+          "hover_word": "red_cape"
+        },
+        {
+          "item": "Tin ore",
+          "quantity": "1",
+          "rarity": "1/128",
+          "category": "other",
+          "hover_word": "tin_ore"
+        }
+      ]
+    },
+    "chicken": {
+      "name": "Chicken",
+      "drops": [
+        {
+          "item": "Bones",
+          "quantity": "1",
+          "rarity": "Always",
+          "category": "bones",
+          "hover_word": "bones"
+        },
+        {
+          "item": "Chicken wing",
+          "quantity": "1",
+          "rarity": "Always",
+          "category": "other",
+          "hover_word": "chicken_wing"
+        },
+        {
+          "item": "Raw chicken",
+          "quantity": "1",
+          "rarity": "Always",
+          "category": "other",
+          "hover_word": "raw_chicken"
+        },
+        {
+          "item": "Feather",
+          "quantity": "5, 15",
+          "rarity": "64/128",
+          "category": "other",
+          "hover_word": "feather"
+        },
+        {
+          "item": "Clue scroll (beginner)",
+          "quantity": "1",
+          "rarity": "1/300",
+          "category": "clue",
+          "hover_word": "clue_scroll_beginner"
+        }
+      ]
+    },
+    "cow": {
+      "name": "Cow",
+      "drops": [
+        {
+          "item": "Bones",
+          "quantity": "1",
+          "rarity": "Always",
+          "category": "bones",
+          "hover_word": "bones"
+        },
+        {
+          "item": "Cow bone",
+          "quantity": "1",
+          "rarity": "Always",
+          "category": "other",
+          "hover_word": "cow_bone"
+        },
+        {
+          "item": "Cowhide",
+          "quantity": "1",
+          "rarity": "Always",
+          "category": "other",
+          "hover_word": "cowhide"
+        },
+        {
+          "item": "Raw beef",
+          "quantity": "1",
+          "rarity": "Always",
+          "category": "other",
+          "hover_word": "raw_beef"
+        },
+        {
+          "item": "Clue scroll (beginner)",
+          "quantity": "1",
+          "rarity": "1/128",
+          "category": "clue",
+          "hover_word": "clue_scroll_beginner"
+        }
+      ]
+    },
+    "giant_rat": {
+      "name": "Giant rat",
+      "drops": [
+        {
+          "item": "Bones",
+          "quantity": "1",
+          "rarity": "Always",
+          "category": "bones",
+          "hover_word": "bones"
+        },
+        {
+          "item": "Rat's tail",
+          "quantity": "1",
+          "rarity": "Always",
+          "category": "other",
+          "hover_word": "rat_s_tail"
+        },
+        {
+          "item": "Raw rat meat",
+          "quantity": "1",
+          "rarity": "Always",
+          "category": "other",
+          "hover_word": "raw_rat_meat"
+        },
+        {
+          "item": "Clue scroll (beginner)",
+          "quantity": "1",
+          "rarity": "1/128",
+          "category": "clue",
+          "hover_word": "clue_scroll_beginner"
+        }
+      ]
+    },
+    "giant_spider": {
+      "name": "Giant spider",
+      "drops": [
+        {
+          "item": "Clue scroll (beginner)",
+          "quantity": "1",
+          "rarity": "1/128",
+          "category": "clue",
+          "hover_word": "clue_scroll_beginner"
+        }
+      ]
+    },
+    "duck": {
+      "name": "Duck",
+      "drops": []
+    }
+  }
+}

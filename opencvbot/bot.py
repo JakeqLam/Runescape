@@ -1,0 +1,2332 @@
+"""Combat fighter loop with hover-verified targets, loot picking and reachability checks.
+
+Loop per iteration:
+
+0. Preferred target source: the optional RuneLite "Target Lens" plugin
+   (runelite_plugin/, sideloaded through the Jagex Launcher-compatible
+   launcher settings) writes a JSON snapshot of every visible NPC, interactable
+   object and ground item ~20x/second with exact screen-space click boxes.
+   When that feed is fresh the bot re-reads it before every hover, picks a
+   RANDOM visible attackable target inside the reachable radius (no screen
+   sweeping or random mouse/camera movement while waiting), confirms it with
+   the hover tooltip, and tracks the fight/kill by NPC index.  If the feed is
+   missing or stale the screen-only pipeline below is used.
+1. Grab a frame pair (motion) and propose candidate points.  Candidates are
+   filtered to the **reachable** area around the player (viewport centre,
+   the starting-position kill radius) and to spots not recently marked unreachable or
+   rejected, keeping plausibility order (motion/template hits first).
+   The monster can be a named hover word or ``"any"`` (generic white
+   ``Attack`` tooltip word, works for every attackable NPC).
+   In the realistic style the **minimap** gates the search: yellow NPC dots
+   must be near the player, and if the nearest dot is not in the camera's
+   front cone the camera is turned toward it with arrow keys (no mouse move).
+2. Up to four most plausible candidates are hover-checked per look (failed
+   spots are cached 20-40 s); in the realistic style they are the *moving*
+   motion blobs first, because a creature that moved is far more likely to be
+   a monster than a colour window, and static scenery is skipped.  Scans
+   without a nearby NPC dot do not move the mouse at all.  The tooltip word is
+   verified with horizontal-scale-tolerant masked NCC, so it works across
+   RuneLite window sizes/text rendering.
+3. Left-click the confirmed monster (the cursor is already resting on it) with
+   human-like dwell and hold timing.  If OSRS prints ``I can't reach that!``
+   in the chatbox, the spot is blacklisted for 60 s and the bot searches on.
+4. Wait out the fight; hover the same spot again to confirm the monster is
+   gone (tooltip no longer says the monster word).
+5. Loot: when pickup is enabled, a named monster is selected, hover word
+   templates exist for drops of the monster from the loot database
+   (``assets/loot_tables.json``) and the minimap shows a red ground-item dot
+   near the player, probe a small grid around the kill point, verify the
+   ground item's tooltip word, and click to pick it up (multiple drops on
+   one tile are handled).
+6. If nothing is found: brief human pause, occasional camera nudge with an
+   arrow key, and periodic idle breaks on longer sessions.
+
+F12 stops the bot at the next check; Ctrl+C also works.
+"""
+
+from __future__ import annotations
+
+import math
+import os
+import random
+import threading
+import time
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+from opencvbot import input as wininput
+from opencvbot import win32
+from opencvbot.antiban import (
+    AntibanPolicy,
+    BreakScheduler,
+    HumanMouse,
+    LongBreakScheduler,
+)
+from opencvbot.background import BackgroundMouse
+from opencvbot.candidates import Candidate, in_zones
+from opencvbot.chat import ChatWatcher
+from opencvbot.hover import ANY_MONSTER, ATTACK_LABEL, HoverVerifier
+from opencvbot.layout import resolve_layout
+from opencvbot.lens import detect_enemy_boxes
+from opencvbot.loot import (
+    DEFAULT_LOOT_DB,
+    LOOT_MODES,
+    LootItem,
+    loot_for_monster,
+    select_loot,
+)
+from opencvbot.minimap import (
+    CAMERA_DEG_PER_SECOND,
+    DEFAULT_FRONT_DEG,
+    DEFAULT_NEAR_RADIUS,
+    DEFAULT_PROJECTION_SCALE,
+    MinimapDot,
+    choose_npc_dot,
+    detect_item_dots,
+    detect_npc_dots,
+    estimate_projection_scales,
+    player_anchor,
+    project_npc_candidates,
+    steering_hold,
+)
+from opencvbot.pathing import SearchPath
+from opencvbot.plugin_feed import FeedNpc, FeedSnapshot, TargetFeed
+from opencvbot.probe import HoverScanner, VerifiedTarget
+from opencvbot.vision import Detection, GoblinVision, find_gold_blobs
+
+Logger = Callable[[str], None]
+
+#: Realistic search style: maximum hover checks per look.  The checks go to
+#: the most plausible *moving* candidates first (motion blobs), so one look
+#: can try up to four likely creatures without turning into a mouse sweep.
+REALISTIC_MAX_PROBES = 4
+
+#: When several looks in a row found nothing, realistic mode escalates its
+#: per-look hover budget (4 -> 6 -> 8) so a rare monster in a crowded scene
+#: still gets found; it drops back to 4 as soon as one is.
+REALISTIC_MAX_ESCALATED_PROBES = 8
+
+#: After this many consecutive empty looks in realistic mode, start rotating
+#: the camera to look for monsters instead of staring at the same empty spot.
+PATROL_AFTER_LOOKS = 3
+
+#: Patrol turns the same way for this many gentle steps (a full circle at
+#: ~29 deg/step) before reversing, so no direction is never looked at.
+PATROL_SWEEP_STEPS = 12
+
+#: The bot never walks the player around (no minimap roam clicks): it only
+#: attacks monsters within the starting-position kill radius and waits /
+#: turns the camera when the area is empty.
+
+#: OSRS camera pitch uses a 14-bit angle table (16384 units = 360 degrees).
+#: The client's normal third-person pitch is 1024 (~22.5 deg) and its
+#: top-down limit is 4160 (~91.4 deg); startup uses halfway between them.
+THIRD_PERSON_CAMERA_PITCH = 1024
+TOP_DOWN_CAMERA_PITCH = 4160
+STARTUP_CAMERA_PITCH = (THIRD_PERSON_CAMERA_PITCH + TOP_DOWN_CAMERA_PITCH) // 2
+CAMERA_PITCH_UNITS_PER_DEGREE = 16384.0 / 360.0
+STARTUP_PITCH_OFFSET_DEG = 5.0
+#: Approximate pitch change per pixel of middle-button drag (used for the
+#: first closed-loop step and the no-feed fallback; feed feedback corrects it).
+CAMERA_PITCH_UNITS_PER_DRAG_PX = 12.0
+#: Optional occasional camera pitch drift around the startup mid-angle
+#: rotation.  Only up/down (pitch), never side-to-side (yaw), and paced like
+#: a human adjusting the camera rather than a periodic mechanical sweep.
+OCCASIONAL_CAMERA_OFFSET_DEG = 10.0
+OCCASIONAL_CAMERA_INTERVAL = (55.0, 160.0)
+
+
+def filter_reachable_candidates(
+    candidates: list[Candidate],
+    width: int,
+    height: int,
+    max_distance: float,
+    blacklist: Iterable[tuple[float, float]] = (),
+) -> list[Candidate]:
+    """Keep only nearby candidates, drop blacklisted spots, keep plausibility order.
+
+    The player stands at the viewport centre in OSRS; targets farther than
+    ``max_distance`` px (0 disables) are ignored as out of reach.  The incoming
+    order is preserved: motion/template hits and the strongest colour windows
+    already come first, so the first hover goes to the most plausible monster
+    instead of the nearest piece of scenery.
+    """
+    cx, cy = width * 0.5, height * 0.5
+    blocked = list(blacklist)
+    kept: list[Candidate] = []
+    for cand in candidates:
+        if max_distance > 0 and math.hypot(cand.x - cx, cand.y - cy) > max_distance:
+            continue
+        # Each rejected spot only blacklists a ~1-tile patch (22 px); crowded
+        # spots have monsters spawning within 20-30 px of townsfolk, so a
+        # wider 34 px radius hid fresh spawns for the whole cache lifetime.
+        if any((cand.x - bx) ** 2 + (cand.y - by) ** 2 < 22.0**2 for bx, by in blocked):
+            continue
+        kept.append(cand)
+    return kept
+
+
+@dataclass
+class BotStats:
+    attacks: int = 0
+    kills: int = 0
+    loots: int = 0
+    scans: int = 0
+    probes: int = 0
+    breaks: int = 0
+    steers: int = 0
+    started_at: float = 0.0
+
+    def summary(self, now: float | None = None) -> str:
+        elapsed = (
+            (now if now is not None else time.monotonic()) - self.started_at
+            if self.started_at
+            else 0.0
+        )
+        return (
+            f"elapsed={elapsed:.1f}s attacks={self.attacks} kills={self.kills} "
+            f"loots={self.loots} scans={self.scans} probes={self.probes} "
+            f"steers={self.steers} breaks={self.breaks}"
+        )
+
+
+class GoblinBot:
+    """Attack goblins found via hover-verified detection and loot gold piles."""
+
+    def __init__(
+        self,
+        *,
+        hwnd: int,
+        capture: win32.WindowCapture,
+        mouse: HumanMouse | BackgroundMouse,
+        vision: GoblinVision,
+        verifier: HoverVerifier,
+        scanner: HoverScanner,
+        rng: random.Random | None = None,
+        logger: Logger | None = None,
+        layout: str = "auto",
+        stop_key: int = win32.VK_F12,
+        monster: str = "goblin",
+        require_foreground: bool = True,
+        stop_event: threading.Event | None = None,
+        policy: AntibanPolicy | None = None,
+        path: SearchPath | None = None,
+        pickup_loot: bool = True,
+        loot_mode: str = "valuable",
+        kill_radius: float = 8.0,
+        loot_db_path: Path | str | None = None,
+        chat_watcher: ChatWatcher | None = None,
+        search_style: str = "realistic",
+        use_minimap: bool = True,
+        minimap_near_radius: float = DEFAULT_NEAR_RADIUS,
+        minimap_front_deg: float = DEFAULT_FRONT_DEG,
+        minimap_item_radius: float = DEFAULT_NEAR_RADIUS,
+        minimap_scale: float = DEFAULT_PROJECTION_SCALE,
+        target_feed: TargetFeed | None = None,
+        use_plugin_feed: bool = True,
+        rotate_camera_start: bool = True,
+        occasional_camera_rotation: bool = True,
+        break_after_minutes: float = 0.0,
+        break_for_minutes: float = 0.0,
+    ) -> None:
+        self.hwnd = int(hwnd)
+        self.capture = capture
+        self.mouse = mouse
+        self.vision = vision
+        self.verifier = verifier
+        self.scanner = scanner
+        self.rng = rng or random.Random()
+        self.policy = policy or AntibanPolicy()
+        self.realistic_search = not str(search_style).lower().startswith("thorough")
+        self.search_style = "realistic" if self.realistic_search else "thorough"
+        self.path = path or SearchPath(
+            self.rng,
+            policy=self.policy,
+            drift_radius=(5, 12) if self.realistic_search else (12, 22),
+            pause_range=(0.25, 0.62) if self.realistic_search else (0.35, 0.9),
+        )
+        self.breaks = BreakScheduler(self.rng, self.policy)
+        self.long_breaks = LongBreakScheduler(
+            self.rng,
+            break_after_minutes=break_after_minutes,
+            break_for_minutes=break_for_minutes,
+        )
+        self.log: Logger = logger or (lambda message: None)
+        self.layout = layout
+        self.stop_key = stop_key
+        raw_monster = str(monster).strip().lower()
+        if raw_monster in {"any", ANY_MONSTER, "any monster", "any npc"}:
+            self.monster = "any"
+            self.monster_display = ANY_MONSTER
+            self.target_label = ATTACK_LABEL
+        else:
+            self.monster = raw_monster
+            self.monster_display = raw_monster
+            self.target_label = raw_monster
+        self.require_foreground = bool(require_foreground)
+        self.use_minimap = bool(use_minimap)
+        self.feed = target_feed if target_feed is not None else TargetFeed()
+        self.use_plugin_feed = bool(use_plugin_feed)
+        self.rotate_camera_start = bool(rotate_camera_start)
+        self.occasional_camera_rotation = bool(occasional_camera_rotation)
+        self._startup_camera_done = not self.rotate_camera_start
+        self._startup_pitch_target: int | None = None
+        self._camera_rotation_next_at = 0.0
+        self._feed_active = False
+        self._feed_motion: dict[int, tuple[tuple[int, int], float]] = {}
+        self.minimap_near_radius = float(minimap_near_radius)
+        self.minimap_front_deg = float(minimap_front_deg)
+        self.minimap_item_radius = float(minimap_item_radius)
+        self._minimap_scale = float(minimap_scale)
+        self._minimap_scale_y = float(minimap_scale)
+        self._last_scale_log = 0.0
+        self._empty_looks = 0
+        self._patrol_step = 0
+        self._last_steer_log = 0.0
+        self._loot_gate_logged = 0
+        self.stop_event = stop_event
+        self.pickup_loot = bool(pickup_loot)
+        self.loot_mode = str(loot_mode)
+        self.kill_radius = max(0.0, float(kill_radius))
+        self._start_world: tuple[int, int, int] | None = None
+        self.chat_watcher = chat_watcher or ChatWatcher()
+        self.stats = BotStats()
+        self.template_min_score = 0.80
+        self.use_templates = False
+        self._stop_at = 0.0
+        self._last_focus_log = 0.0
+        self._unreachable: list[tuple[float, float, float]] = []
+        self._rejected: list[tuple[float, float, float]] = []
+        self._loot_logged_missing = False
+        db_path = loot_db_path or DEFAULT_LOOT_DB
+        self._loot_db_path = Path(db_path)
+        if self.pickup_loot:
+            pickable, missing = select_loot(
+                self.monster, self.loot_mode, self.verifier.labels(), db_path
+            )
+        else:
+            pickable, missing = [], []
+        self._loot_pickable: list[LootItem] = pickable
+        self._loot_missing: list[LootItem] = missing
+        self._loot_words: dict[str, LootItem] = {
+            item.hover_word: item for item in pickable
+        }
+
+    # ------------------------------------------------------------------ helpers
+    def _stopping(self) -> bool:
+        if self.stop_event is not None and self.stop_event.is_set():
+            return True
+        if self._stop_at and time.monotonic() >= self._stop_at:
+            return True
+        return bool(win32.is_key_down(self.stop_key))
+
+    def _sleep(self, seconds: float) -> bool:
+        """Sleep unless stopping; returns False when interrupted by stop."""
+        deadline = time.monotonic() + max(0.0, float(seconds))
+        while time.monotonic() < deadline:
+            if self._stopping():
+                return False
+            time.sleep(min(0.04, max(0.0, deadline - time.monotonic())))
+        return not self._stopping()
+
+    def _focus_ok(self) -> bool:
+        if not self.require_foreground:
+            # Background input posts mouse messages to the canvas; if the real
+            # cursor is over the game window the client mixes real mouse moves
+            # with the posted ones (middle-drag camera control goes wild), so
+            # pause until the cursor leaves the window.
+            if win32.is_cursor_in_window(self.hwnd):
+                now = time.monotonic()
+                if now - self._last_focus_log > 4.0:
+                    self.log(
+                        "real cursor is over the RuneLite window - background bot "
+                        "paused; move the cursor off the game window to resume"
+                    )
+                    self._last_focus_log = now
+                return False
+            return True
+        if win32.is_foreground(self.hwnd):
+            return True
+        # If our own UI (same process) is in front, stay paused instead of
+        # stealing focus back, so the Stop button stays reachable.
+        foreground = win32.foreground_window()
+        if foreground and win32.get_window_pid(foreground) == os.getpid():
+            now = time.monotonic()
+            if now - self._last_focus_log > 5.0:
+                self.log(
+                    "waiting for RuneLite focus (own panel is in front) - "
+                    "click RuneLite, minimise the panel, or press F12 to stop"
+                )
+                self._last_focus_log = now
+            return False
+        now = time.monotonic()
+        if now - self._last_focus_log > 3.0:
+            self.log("game window is not in the foreground - trying to refocus")
+            self._last_focus_log = now
+        return bool(win32.focus_window(self.hwnd) and win32.is_foreground(self.hwnd))
+
+    def _refresh_offset(self) -> tuple[int, int, int, int] | None:
+        rect = win32.get_client_rect(self.hwnd)
+        if rect is None:
+            return None
+        self.scanner.set_offset((rect[0], rect[1]))
+        return rect
+
+    # ------------------------------------------------------------------- actions
+    def _send_camera_turn(self, direction: int, hold: float) -> bool:
+        """Turn the camera: arrow key in cursor mode, middle-drag in background.
+
+        Cursor mode uses the real LEFT/RIGHT arrow keys (requires foreground);
+        background mode posts a middle-button drag to the game canvas, which
+        rotates the camera without stealing focus (posted key messages are
+        ignored by the unfocused client).  Never drags while the real cursor
+        is over the game window (the two input streams would fight).
+        """
+        if direction == 0 or hold <= 0.0:
+            return False
+        if not self._focus_ok():
+            return False
+        if self.require_foreground:
+            key = wininput.VK_RIGHT if direction > 0 else wininput.VK_LEFT
+            # Eased arrow-key turn: short start, longer middle, short end,
+            # instead of one flat-speed hold.
+            for index, share in enumerate((0.15, 0.35, 0.35, 0.15)):
+                if index:
+                    time.sleep(self.rng.uniform(0.015, 0.035))
+                    if not self._focus_ok():
+                        return True  # partial turn already sent
+                wininput.press_key(key, hold=max(0.03, hold * share))
+            return True
+        rotate = getattr(self.mouse, "rotate_camera", None)
+        if rotate is None:
+            return False
+        degrees = max(6.0, min(75.0, hold * CAMERA_DEG_PER_SECOND))
+        return bool(rotate(direction, degrees))
+
+    def _send_camera_tilt(self, pixels: float) -> bool:
+        """Tilt the camera: real middle-drag or posted drag.
+
+        Positive ``pixels`` drags downward and raises the camera pitch
+        (toward top-down); negative drags upward and lowers the pitch (toward
+        the horizon/third-person view).  Cursor mode uses a real middle-button
+        drag inside the viewport, background mode posts the same drag to the
+        canvas.  Never runs while paused.
+        """
+        if pixels == 0.0 or not self._focus_ok():
+            return False
+        if self.require_foreground:
+            drag = getattr(self.mouse, "middle_drag", None)
+            if drag is None:
+                return False
+            rect = self._refresh_offset()
+            if rect is None:
+                return False
+            left, top, width, height = rect
+            start_x = left + int(width * self.rng.uniform(0.50, 0.56))
+            if pixels > 0:
+                start_y = top + int(height * self.rng.uniform(0.20, 0.25))
+            else:
+                start_y = top + int(height * self.rng.uniform(0.75, 0.80))
+            return bool(drag(start_x, start_y, 0, round(pixels)))
+        tilt = getattr(self.mouse, "tilt_camera", None)
+        if tilt is None:
+            return False
+        direction = 1 if pixels > 0 else -1
+        return bool(tilt(direction, abs(pixels)))
+
+    def _current_camera_pitch(self) -> int | None:
+        """Raw camera pitch from the live Target Lens feed, or None."""
+        feed = getattr(self, "feed", None)
+        if feed is None:
+            return None
+        try:
+            snapshot = feed.read()
+        except Exception:  # noqa: BLE001 - optional telemetry
+            return None
+        if snapshot is None or not snapshot.logged_in:
+            return None
+        return snapshot.camera_pitch
+
+    def _rotate_camera_at_start(self) -> bool:
+        """Set a mid-angle (between third-person and top-down) camera pitch.
+
+        The OSRS default third-person pitch is 1024 (~22.5 deg) and top-down
+        is 4160 (~91.4 deg); each run targets halfway between them (2592,
+        ~57 deg) with a random +/-5 deg offset (14-bit angle units).  With
+        Target Lens camera telemetry it drags the middle button in closed loop
+        until the pitch is within tolerance; without feed telemetry it drags
+        gently to the minimum pitch clamp and raises to approximately the
+        target angle.  No horizontal turn is made.
+        """
+        if self._startup_camera_done or not self.rotate_camera_start:
+            return False
+        offset_deg = self.rng.uniform(
+            -STARTUP_PITCH_OFFSET_DEG, STARTUP_PITCH_OFFSET_DEG
+        )
+        target_pitch = round(
+            STARTUP_CAMERA_PITCH + offset_deg * CAMERA_PITCH_UNITS_PER_DEGREE
+        )
+        current = self._current_camera_pitch()
+        drags = 0
+        final_pitch: int | None = None
+        if current is not None:
+            for _attempt in range(4):
+                error = target_pitch - current
+                if abs(error) <= 60:
+                    break
+                pixels = max(
+                    8.0,
+                    min(300.0, abs(error) / CAMERA_PITCH_UNITS_PER_DRAG_PX),
+                )
+                signed = pixels if error > 0 else -pixels
+                if not self._send_camera_tilt(signed):
+                    if drags == 0:
+                        return False
+                    break
+                drags += 1
+                if not self._sleep(self.rng.uniform(0.18, 0.28)):
+                    return False
+                updated = self._current_camera_pitch()
+                if updated is None:
+                    break
+                current = updated
+            final_pitch = current
+        else:
+            # No feed camera telemetry: clamp to the minimum pitch, then raise
+            # to approximately the requested mid-angle pitch.
+            if not self._send_camera_tilt(-380.0):
+                return False
+            drags += 1
+            if not self._sleep(self.rng.uniform(0.20, 0.30)):
+                return False
+            up_units = max(1.0, target_pitch - 160.0)
+            pixels = max(
+                8.0,
+                min(300.0, up_units / CAMERA_PITCH_UNITS_PER_DRAG_PX),
+            )
+            if not self._send_camera_tilt(pixels):
+                return False
+            drags += 1
+            if not self._sleep(self.rng.uniform(0.18, 0.28)):
+                return False
+        self._startup_camera_done = True
+        self._startup_pitch_target = target_pitch
+        self._camera_rotation_next_at = time.monotonic() + self.rng.uniform(
+            *OCCASIONAL_CAMERA_INTERVAL
+        )
+        self.stats.steers += 1
+        how = "real middle-drag" if self.require_foreground else "posted middle-drag"
+        offset_text = f"{offset_deg:+.1f} deg"
+        if final_pitch is not None:
+            self.log(
+                f"startup: setting mid-angle camera pitch {final_pitch} "
+                f"(target {target_pitch}, {offset_text} offset, {how})"
+            )
+        else:
+            self.log(
+                f"startup: setting mid-angle camera pitch ~{target_pitch} "
+                f"({offset_text} offset, {how})"
+            )
+        return True
+
+    def _maybe_occasional_camera_pitch(self) -> bool:
+        """Occasionally tilt the camera pitch around the startup rotation.
+
+        Only the up/down (pitch) axis is adjusted - never yaw/side-to-side.
+        Each adjustment picks a random offset within +/-10 degrees of the
+        startup mid-angle target, then waits a human-like random interval
+        (roughly 1-2.5 minutes) before the next one.  Disabled unless the
+        Antiban option is checked and the startup camera pass is done.
+        """
+        if not getattr(self, "occasional_camera_rotation", False):
+            return False
+        if not getattr(self, "_startup_camera_done", False):
+            return False
+        now = time.monotonic()
+        next_at = getattr(self, "_camera_rotation_next_at", 0.0)
+        if now < next_at:
+            return False
+        if not self._focus_ok():
+            return False
+        current = self._current_camera_pitch()
+        base = getattr(self, "_startup_pitch_target", None)
+        if base is None:
+            base = current if current is not None else STARTUP_CAMERA_PITCH
+            self._startup_pitch_target = base
+        offset_deg = self.rng.uniform(
+            -OCCASIONAL_CAMERA_OFFSET_DEG, OCCASIONAL_CAMERA_OFFSET_DEG
+        )
+        target_pitch = max(
+            160,
+            min(
+                4160,
+                round(base + offset_deg * CAMERA_PITCH_UNITS_PER_DEGREE),
+            ),
+        )
+        drags = 0
+        final_pitch: int | None = current
+        if current is not None:
+            for _attempt in range(3):
+                error = target_pitch - current
+                if abs(error) <= 50:
+                    break
+                pixels = max(
+                    8.0,
+                    min(140.0, abs(error) / CAMERA_PITCH_UNITS_PER_DRAG_PX),
+                )
+                signed = pixels if error > 0 else -pixels
+                if not self._send_camera_tilt(signed):
+                    if drags == 0:
+                        self._camera_rotation_next_at = time.monotonic() + 12.0
+                        return False
+                    break
+                drags += 1
+                if not self._sleep(self.rng.uniform(0.16, 0.28)):
+                    return False
+                updated = self._current_camera_pitch()
+                if updated is None:
+                    break
+                current = updated
+            final_pitch = current
+        else:
+            pixels = (
+                offset_deg
+                * CAMERA_PITCH_UNITS_PER_DEGREE
+                / CAMERA_PITCH_UNITS_PER_DRAG_PX
+            )
+            if abs(pixels) < 8.0:
+                pixels = 8.0 if pixels >= 0 else -8.0
+            pixels = max(-140.0, min(140.0, pixels))
+            if not self._send_camera_tilt(pixels):
+                self._camera_rotation_next_at = time.monotonic() + 12.0
+                return False
+            drags += 1
+        self.stats.steers += 1
+        self._camera_rotation_next_at = time.monotonic() + self.rng.uniform(
+            *OCCASIONAL_CAMERA_INTERVAL
+        )
+        how = "real middle-drag" if self.require_foreground else "posted middle-drag"
+        where = (
+            f"pitch {final_pitch}" if final_pitch is not None else f"~{target_pitch}"
+        )
+        self.log(
+            f"camera: occasional pitch drift {offset_deg:+.1f} deg from startup "
+            f"{base} -> {where} (up/down only, {how})"
+        )
+        return True
+
+    def _steer_camera(self, dot: MinimapDot) -> bool:
+        """Turn toward a minimap NPC dot; True when a turn was sent."""
+        direction, hold = steering_hold(dot.bearing_deg)
+        if direction == 0 or hold <= 0.0:
+            return False
+        hold *= self.rng.uniform(0.85, 1.15)
+        if not self._send_camera_turn(direction, hold):
+            return False
+        self.stats.steers += 1
+        now = time.monotonic()
+        if now - self._last_steer_log > 6.0:
+            side = "right" if direction > 0 else "left"
+            how = "arrow keys" if self.require_foreground else "middle-drag"
+            self.log(
+                f"minimap: NPC dot {dot.distance:.0f}px at bearing "
+                f"{dot.bearing_deg:+.0f} deg - turning camera {side} "
+                f"({hold:.2f}s {how})"
+            )
+            self._last_steer_log = now
+        return True
+
+    def _patrol_camera(self) -> bool:
+        """Rotate the camera gently to look around when nothing is in view."""
+        self._patrol_step += 1
+        base = self.path.direction or 1
+        direction = (
+            base if ((self._patrol_step - 1) // PATROL_SWEEP_STEPS) % 2 == 0 else -base
+        )
+        hold = self.rng.uniform(0.22, 0.36)
+        if not self._send_camera_turn(direction, hold):
+            return False
+        self.stats.steers += 1
+        now = time.monotonic()
+        if now - self._last_steer_log > 4.0:
+            side = "right" if direction > 0 else "left"
+            how = "arrow keys" if self.require_foreground else "middle-drag"
+            self.log(
+                f"no verified target after {self._empty_looks} looks - turning "
+                f"camera {side} gently ({hold:.2f}s {how}) to look for monsters"
+            )
+            self._last_steer_log = now
+        return True
+
+    def _learn_minimap_scale(
+        self,
+        dots: list[MinimapDot],
+        target: VerifiedTarget,
+        width: int,
+        height: int,
+        anchor: tuple[float, float] | None = None,
+    ) -> None:
+        """Refine minimap -> viewport projection from a verified target hit."""
+        if not dots:
+            return
+        ax, ay = anchor if anchor is not None else player_anchor(None, width, height)
+        estimate = estimate_projection_scales(
+            dots,
+            target.x,
+            target.y,
+            ax,
+            ay,
+            scale_x=self._minimap_scale,
+            scale_y=self._minimap_scale_y,
+        )
+        if estimate is None:
+            return
+        # Smooth updates, but jump quickly when the measured scale differs a
+        # lot from the current one (e.g. camera zoom changed or first hit).
+        new_x, new_y = estimate
+        for current, new, axis in (
+            (self._minimap_scale, new_x, "x"),
+            (self._minimap_scale_y, new_y, "y"),
+        ):
+            alpha = 0.45 if abs(new / current - 1.0) > 0.12 else 0.15
+            updated = min(48.0, max(5.0, (1.0 - alpha) * current + alpha * new))
+            if axis == "x":
+                self._minimap_scale = updated
+            else:
+                self._minimap_scale_y = updated
+        now = time.monotonic()
+        if now - self._last_scale_log > 8.0 and (
+            abs(new_x / self._minimap_scale - 1.0) > 0.25
+            or abs(new_y / self._minimap_scale_y - 1.0) > 0.25
+        ):
+            self._last_scale_log = now
+            self.log(
+                f"minimap projection scale now {self._minimap_scale:.1f} x "
+                f"{self._minimap_scale_y:.1f} px/minimap px"
+            )
+
+    def _search_behavior(
+        self,
+        idle_scans: int,
+        failed_probes: int = 0,
+        nearest_npc: MinimapDot | None = None,
+        minimap_active: bool = False,
+    ) -> None:
+        now = time.monotonic()
+        if self.breaks.due(now):
+            length = self.breaks.take(now)
+            self.stats.breaks += 1
+            self.log(f"taking a short idle break ({length:.0f}s)")
+            rect = self._refresh_offset()
+            if rect is not None and self._focus_ok():
+                left, top, width, height = rect
+                self.mouse.hover(
+                    left + int(width * self.rng.uniform(0.45, 0.6)),
+                    top + int(height * self.rng.uniform(0.25, 0.35)),
+                    speed=0.8,
+                )
+            self._sleep(length)
+            return
+        step = self.path.plan(idle_scans)
+        pause = step.pause
+        if self.realistic_search and failed_probes > 0:
+            # After missed hover checks, watch the field briefly instead of
+            # immediately darting to the next candidate.
+            pause += self.rng.uniform(0.15, 0.35)
+        if not self._sleep(pause):
+            return
+        if minimap_active:
+            if (
+                self.realistic_search
+                and nearest_npc is not None
+                and not nearest_npc.is_front(self.minimap_front_deg)
+                and self._steer_camera(nearest_npc)
+            ):
+                # Rotate toward the nearest NPC dot (arrow keys or middle-drag).
+                return
+            if (
+                self.realistic_search
+                and self._empty_looks >= PATROL_AFTER_LOOKS
+                and self._patrol_camera()
+            ):
+                # Same empty view for several looks (e.g. only hidden or
+                # non-attackable NPC dots nearby): look around instead of
+                # hovering the same dead ground again.  The player itself is
+                # never walked elsewhere.
+                return
+            # The dot is in front (watch the field; nothing to rotate) or no
+            # NPC dot is nearby (just occasional tiny fidget / break).
+            if nearest_npc is None and step.drift:
+                self.mouse.drift(radius=step.drift_radius)
+            if self._empty_looks >= 6 and self._empty_looks % 6 == 0:
+                self.log(
+                    f"still searching: {self._empty_looks} looks without an "
+                    f"attackable monster in view (probes={self.stats.probes}); "
+                    "rotating the camera and waiting for respawns"
+                )
+            return
+        if step.rotate and self.require_foreground and self._focus_ok():
+            key = wininput.VK_LEFT if step.rotate < 0 else wininput.VK_RIGHT
+            wininput.press_key(key, hold=step.rotate_hold)
+            self.log("no verified target - nudged camera to look for targets")
+        elif step.drift:
+            # Background mode cannot safely press camera keys: fidget instead.
+            self.mouse.drift(radius=step.drift_radius)
+
+    def _loot_missing_examples(self, limit: int = 6) -> list[str]:
+        """Suggested hover words to capture, most common drops first."""
+        examples: list[str] = []
+        for item in self._loot_missing:
+            word = item.hover_word
+            if word and word not in examples:
+                examples.append(word)
+            if len(examples) >= limit:
+                break
+        return examples or ["coins", "bones"]
+
+    def _note_rejected(self, candidate: Candidate) -> None:
+        """Cache a spot whose hover tooltip did not match the monster."""
+        expiry = time.monotonic() + self.rng.uniform(20.0, 40.0)
+        self._rejected.append((float(candidate.x), float(candidate.y), expiry))
+
+    def _remember_start(self, snapshot: FeedSnapshot | None = None) -> None:
+        """Anchor the kill radius at the player's position when the bot starts."""
+        if getattr(self, "_start_world", None) is not None:
+            return
+        player = snapshot.player if snapshot is not None else None
+        if player is None:
+            feed = getattr(self, "feed", None)
+            if feed is not None:
+                try:
+                    fresh = feed.read()
+                except Exception:  # noqa: BLE001 - optional feed
+                    fresh = None
+                if fresh is not None and fresh.logged_in:
+                    player = fresh.player
+        if player is not None and (player.world_x != 0 or player.world_y != 0):
+            self._start_world = (player.world_x, player.world_y, player.plane)
+
+    def _feed_combat_target(self, snapshot: FeedSnapshot) -> int | None:
+        """NPC index the player is already interacting with, or None.
+
+        Used as a guard so the bot never starts a new attack while still in
+        combat with (or approaching) another monster.
+        """
+        player = snapshot.player
+        if player is None or player.targeting_index is None:
+            return None
+        index = player.targeting_index
+        if index < 0:
+            return None
+        npc = next((item for item in snapshot.npcs if item.index == index), None)
+        if npc is not None and npc.dead:
+            return None
+        return index
+
+    def _within_kill_radius(
+        self,
+        snapshot: FeedSnapshot,
+        world_x: int,
+        world_y: int,
+        plane: int,
+        slack: float = 0.0,
+    ) -> bool:
+        """True when a tile is within the configured radius of the start tile."""
+        radius = float(getattr(self, "kill_radius", 0.0))
+        if radius <= 0.0:
+            return True
+        self._remember_start(snapshot)
+        if self._start_world is None:
+            return True
+        start_x, start_y, start_plane = self._start_world
+        if plane != start_plane:
+            return False
+        return math.hypot(world_x - start_x, world_y - start_y) <= radius + slack
+
+    def _candidate_filter(
+        self, width: int, height: int
+    ) -> Callable[[list[Candidate]], list[Candidate]]:
+        """Keep only nearby (reachable) candidates, not cached/blacklisted, in plausibility order."""
+        # Screen-only fallback has no world coordinates: approximate the tile
+        # radius around the current player using ~40 px/tile.
+        max_distance = self.kill_radius * 40.0 if self.kill_radius > 0 else 0.0
+
+        def _filter(candidates: list[Candidate]) -> list[Candidate]:
+            now = time.monotonic()
+            self._unreachable = [entry for entry in self._unreachable if entry[2] > now]
+            self._rejected = [entry for entry in self._rejected if entry[2] > now]
+            blocked = [(bx, by) for bx, by, _expiry in self._unreachable]
+            blocked += [(bx, by) for bx, by, _expiry in self._rejected]
+            return filter_reachable_candidates(
+                candidates, width, height, max_distance, blocked
+            )
+
+        return _filter
+
+    def _feed_frame_point(
+        self, snapshot: FeedSnapshot, npc: FeedNpc, left: int, top: int
+    ) -> tuple[int, int] | None:
+        if npc.screen_hit is not None:
+            sx, sy = npc.screen_hit
+        elif npc.hit is not None and snapshot.canvas_screen is not None:
+            sx = npc.hit[0] + snapshot.canvas_screen[0]
+            sy = npc.hit[1] + snapshot.canvas_screen[1]
+        else:
+            return None
+        return int(sx) - left, int(sy) - top
+
+    def _feed_index_at(
+        self, snapshot: FeedSnapshot, left: int, top: int, fx: int, fy: int
+    ) -> int | None:
+        """Nearest attackable feed NPC index to a detected box centre."""
+        best: tuple[float, int] | None = None
+        for npc in snapshot.npcs:
+            if npc.dead or not npc.reachable:
+                continue
+            if not npc.attackable and npc.category != "enemy":
+                continue
+            point = self._feed_frame_point(snapshot, npc, left, top)
+            if point is None:
+                continue
+            error = math.hypot(point[0] - fx, point[1] - fy)
+            if error <= 28.0 and (best is None or error < best[0]):
+                best = (error, npc.index)
+        return best[1] if best is not None else None
+
+    def _update_feed_motion(self, snapshot: FeedSnapshot, now: float) -> set[int]:
+        """Track feed NPC positions and return indexes seen moving since last read."""
+        moving: set[int] = set()
+        for npc in snapshot.npcs:
+            if npc.dead or npc.screen_hit is None:
+                continue
+            pos = (int(npc.screen_hit[0]), int(npc.screen_hit[1]))
+            previous = self._feed_motion.get(npc.index)
+            if previous is not None:
+                ppos, ptime = previous
+                if (
+                    now - ptime <= 2.0
+                    and math.hypot(pos[0] - ppos[0], pos[1] - ppos[1]) > 3.0
+                ):
+                    moving.add(npc.index)
+            self._feed_motion[npc.index] = (pos, now)
+        if len(self._feed_motion) > 160:
+            cutoff = now - 5.0
+            self._feed_motion = {
+                index: value
+                for index, value in self._feed_motion.items()
+                if value[1] >= cutoff
+            }
+        return moving
+
+    def _find_target_from_lens_boxes(
+        self, max_probes: int
+    ) -> tuple[VerifiedTarget | None, bool]:
+        """Detect Target Lens enemy boxes visually, then click the '+' point.
+
+        Each probe re-reads the JSON feed and recaptures the viewport: the
+        drawn cyan/orange box with a '+' is matched to the enemy's live '+'
+        screen point; a small human click offset (a few px inside the hull) is
+        applied, the mouse smoothly moves there, hover verification confirms
+        the tooltip and the bot clicks.  Stationary enemies are preferred over
+        ones that moved between feed snapshots so moving targets don't step
+        away during the human-like mouse travel.
+        """
+        any_boxes_seen = False
+        tried_indexes: set[int] = set()
+        # Never sweep across many monsters in one look: at most two box
+        # attempts, with a same-spot re-check before moving elsewhere.
+        budget = max(1, min(int(max_probes), 2))
+        settle = (0.06, 0.10)
+        hover_speed = max(2.8, float(self.scanner.probe_speed) * 1.5)
+        for attempt in range(budget):
+            if self._stopping():
+                return None, any_boxes_seen
+            snapshot = self.feed.read()
+            if snapshot is None or not snapshot.logged_in:
+                return None, any_boxes_seen
+            if not self._focus_ok():
+                return None, any_boxes_seen
+            rect = self._refresh_offset()
+            if rect is None:
+                return None, any_boxes_seen
+            left, top, width, height = rect
+            exclude = resolve_layout(width, height, self.layout).exclusions(
+                width, height
+            )
+            try:
+                frame = self.capture.grab()
+            except RuntimeError:
+                return None, any_boxes_seen
+            boxes = detect_enemy_boxes(frame, exclude=exclude)
+            if not boxes:
+                return None, any_boxes_seen
+            any_boxes_seen = True
+            now = time.monotonic()
+            moving = self._update_feed_motion(snapshot, now)
+            self._unreachable = [entry for entry in self._unreachable if entry[2] > now]
+            self._rejected = [entry for entry in self._rejected if entry[2] > now]
+            blocked: list[tuple[float, float]] = [
+                (bx, by) for bx, by, _expiry in self._unreachable
+            ]
+            blocked += [(bx, by) for bx, by, _expiry in self._rejected]
+            player_screen: tuple[int, int] | None = None
+            if snapshot.player is not None:
+                player_screen = snapshot.player.screen_hit
+                if (
+                    player_screen is None
+                    and snapshot.player.hit is not None
+                    and snapshot.canvas_screen is not None
+                ):
+                    player_screen = (
+                        snapshot.player.hit[0] + snapshot.canvas_screen[0],
+                        snapshot.player.hit[1] + snapshot.canvas_screen[1],
+                    )
+            if player_screen is not None:
+                px, py = player_screen[0] - left, player_screen[1] - top
+            else:
+                px, py = player_anchor(frame, width, height)
+            enemy_points: list[
+                tuple[
+                    int,
+                    int,
+                    int,
+                    int,
+                    int,
+                    bool,
+                    tuple[int, int, int, int] | None,
+                ]
+            ] = []
+            for npc in snapshot.npcs:
+                if (
+                    npc.dead
+                    or not npc.reachable
+                    or (not npc.attackable and npc.category != "enemy")
+                    or not self._within_kill_radius(
+                        snapshot, npc.world_x, npc.world_y, npc.plane
+                    )
+                ):
+                    continue
+                point = self._feed_frame_point(snapshot, npc, left, top)
+                if point is None or npc.screen_hit is None:
+                    continue
+                enemy_points.append(
+                    (
+                        point[0],
+                        point[1],
+                        int(npc.screen_hit[0]),
+                        int(npc.screen_hit[1]),
+                        npc.index,
+                        npc.index in moving,
+                        npc.hull,
+                    )
+                )
+            matched_candidates: list[
+                tuple[
+                    int,
+                    int,
+                    int,
+                    int,
+                    int,
+                    tuple[int, int, int, int] | None,
+                    bool,
+                ]
+            ] = []
+            used: set[int] = set()
+            for box in boxes:
+                match: (
+                    tuple[
+                        float,
+                        int,
+                        int,
+                        int,
+                        int,
+                        int,
+                        tuple[int, int, int, int] | None,
+                    ]
+                    | None
+                ) = None
+                for ex, ey, esx, esy, index, is_moving, hull in enemy_points:
+                    error = math.hypot(ex - box.center_x, ey - box.center_y)
+                    if error <= 30.0 and (match is None or error < match[0]):
+                        match = (error, ex, ey, esx, esy, index, hull)
+                if match is None:
+                    continue
+                _error, fx, fy, screen_x, screen_y, index, hull = match
+                if index in used or index in tried_indexes:
+                    continue
+                if any((fx - bx) ** 2 + (fy - by) ** 2 < 22.0**2 for bx, by in blocked):
+                    continue
+                used.add(index)
+                matched_candidates.append(
+                    (
+                        fx,
+                        fy,
+                        screen_x,
+                        screen_y,
+                        index,
+                        hull,
+                        index in moving,
+                    )
+                )
+            if not matched_candidates:
+                return None, any_boxes_seen
+            stationary = [
+                candidate for candidate in matched_candidates if not candidate[6]
+            ]
+            pool = stationary or matched_candidates
+            # Weighted random choice favouring boxes near the current cursor:
+            # shorter smooth moves are faster and less likely to let the
+            # monster walk away, while still choosing randomly among targets.
+            cursor = getattr(self.mouse, "_pos", None)
+            if cursor is None:
+                cursor = win32.cursor_position()
+            cursor_x, cursor_y = cursor[0] - left, cursor[1] - top
+            # Weighted random: prefer boxes near the cursor (fast, short
+            # moves) AND closer to the player (less walking/navigation).
+            weights = [
+                (
+                    1.0
+                    / (
+                        1.0
+                        + math.hypot(candidate[0] - cursor_x, candidate[1] - cursor_y)
+                        / 260.0
+                    )
+                )
+                * (
+                    1.0
+                    / (1.0 + math.hypot(candidate[0] - px, candidate[1] - py) / 320.0)
+                )
+                for candidate in pool
+            ]
+            pick = self.rng.random() * sum(weights)
+            chosen = pool[-1]
+            upto = 0.0
+            for candidate, weight in zip(pool, weights):
+                upto += weight
+                if pick <= upto:
+                    chosen = candidate
+                    break
+            fx, fy, screen_x, screen_y, matched_index, hull, _is_moving = chosen
+            # Human-like click imprecision: aim at a random point inside the
+            # monster's hull (up to ~25% of its half-size, capped at 8 px),
+            # not always the exact geometric `+` centre.  Hover verification
+            # still guarantees the cursor is actually on the monster.
+            if hull is not None and hull[2] > 0 and hull[3] > 0:
+                max_off_x = max(1, min(5, hull[2] // 4))
+                max_off_y = max(1, min(5, hull[3] // 4))
+            else:
+                max_off_x, max_off_y = 4, 3
+            offset_x = self.rng.randint(-max_off_x, max_off_x)
+            offset_y = self.rng.randint(-max_off_y, max_off_y)
+            click_screen_x = screen_x + offset_x
+            click_screen_y = screen_y + offset_y
+            click_frame_x = click_screen_x - left
+            click_frame_y = click_screen_y - top
+            tried_indexes.add(matched_index)
+            self.scanner.probes += 1
+
+            def _verify_here() -> object | None:
+                try:
+                    frame = self.capture.grab()
+                except RuntimeError:
+                    return None
+                checked = self.verifier.verify(frame, labels=(self.target_label,))
+                if not (checked.matched and checked.label is not None):
+                    # Tooltip may render one frame late; check once more at
+                    # the same spot before calling it a miss (stops hopping
+                    # the mouse across several monsters).
+                    if not self._sleep(self.rng.uniform(0.035, 0.06)):
+                        return None
+                    try:
+                        frame = self.capture.grab()
+                    except RuntimeError:
+                        return None
+                    checked = self.verifier.verify(frame, labels=(self.target_label,))
+                if checked.matched and checked.label is not None:
+                    return checked
+                return None
+
+            if not self.mouse.hover(click_screen_x, click_screen_y, speed=hover_speed):
+                return None, any_boxes_seen
+            if not self._sleep(self.rng.uniform(*settle)):
+                return None, any_boxes_seen
+            result = _verify_here()
+            if result is None and (offset_x or offset_y):
+                # The jittered point missed the monster (or the monster moved):
+                # fall back to the exact Target Lens '+' crosshair point.
+                exact_x, exact_y = int(screen_x), int(screen_y)
+                if self.mouse.hover(
+                    exact_x, exact_y, speed=hover_speed
+                ) and self._sleep(self.rng.uniform(0.045, 0.08)):
+                    result = _verify_here()
+                    if result is not None:
+                        click_screen_x, click_screen_y = exact_x, exact_y
+                        click_frame_x, click_frame_y = (
+                            exact_x - left,
+                            exact_y - top,
+                        )
+            if result is not None and result.matched and result.label is not None:
+                self.scanner.verified += 1
+                fresh = self.feed.read()
+                if fresh is None or not fresh.logged_in:
+                    return None, any_boxes_seen
+                fresh_index = self._feed_index_at(
+                    fresh, left, top, click_frame_x, click_frame_y
+                )
+                if fresh_index is None:
+                    # Gone, dead or now engaged by another player: never click
+                    # someone else's monster.
+                    continue
+                return (
+                    VerifiedTarget(
+                        label=result.label,
+                        x=click_frame_x,
+                        y=click_frame_y,
+                        source="lensbox",
+                        candidate_score=1.0,
+                        hover_score=result.score,
+                        probes=attempt + 1,
+                        npc_index=fresh_index,
+                    ),
+                    True,
+                )
+            if attempt + 1 < budget and not self._sleep(self.rng.uniform(0.04, 0.09)):
+                return None, any_boxes_seen
+        return None, any_boxes_seen
+
+    def _feed_candidates(
+        self,
+        snapshot: FeedSnapshot,
+        left: int,
+        top: int,
+        width: int,
+        height: int,
+        exclude: Iterable[Sequence[int]],
+        tried: Sequence[tuple[int, int]] = (),
+    ) -> list[tuple[FeedNpc, int, int, int, int]]:
+        """Turn plugin NPCs into hover candidates: (npc, screen_x, screen_y, frame_x, frame_y).
+
+        Targets are filtered by layout exclusion zones, the starting-position
+        kill radius, cached unreachable / rejected spots and spots already
+        tried in this look, then ordered by screen distance to the player
+        (nearest first).
+        """
+        now = time.monotonic()
+        self._unreachable = [entry for entry in self._unreachable if entry[2] > now]
+        self._rejected = [entry for entry in self._rejected if entry[2] > now]
+        blocked: list[tuple[float, float]] = [
+            (bx, by) for bx, by, _expiry in self._unreachable
+        ]
+        blocked += [(bx, by) for bx, by, _expiry in self._rejected]
+        blocked += [(float(x), float(y)) for x, y in tried]
+        canvas_screen = snapshot.canvas_screen
+        player_screen: tuple[int, int] | None = None
+        if snapshot.player is not None:
+            player_screen = snapshot.player.screen_hit
+            if (
+                player_screen is None
+                and snapshot.player.hit is not None
+                and canvas_screen is not None
+            ):
+                player_screen = (
+                    snapshot.player.hit[0] + canvas_screen[0],
+                    snapshot.player.hit[1] + canvas_screen[1],
+                )
+        anchor_frame = player_anchor(None, width, height)
+        ranked: list[tuple[float, int, FeedNpc, int, int, int, int]] = []
+        for npc in snapshot.npcs:
+            if npc.dead or not npc.reachable or not npc.attackable:
+                continue
+            if not self._within_kill_radius(
+                snapshot, npc.world_x, npc.world_y, npc.plane
+            ):
+                continue
+            if (
+                self.target_label != ATTACK_LABEL
+                and self.target_label not in npc.name.lower()
+            ):
+                continue
+            screen = npc.screen_hit
+            if screen is None and npc.hit is not None and canvas_screen is not None:
+                screen = (
+                    npc.hit[0] + canvas_screen[0],
+                    npc.hit[1] + canvas_screen[1],
+                )
+            if screen is None:
+                continue
+            sx, sy = int(screen[0]), int(screen[1])
+            fx, fy = sx - left, sy - top
+            if not (0 <= fx < width and 0 <= fy < height):
+                continue
+            if in_zones(fx, fy, exclude):
+                continue
+            if player_screen is not None:
+                px, py = player_screen
+                distance_px = math.hypot(sx - px, sy - py)
+            else:
+                distance_px = math.hypot(fx - anchor_frame[0], fy - anchor_frame[1])
+            if any((fx - bx) ** 2 + (fy - by) ** 2 < 22.0**2 for bx, by in blocked):
+                continue
+            ranked.append((distance_px, npc.index, npc, sx, sy, fx, fy))
+        ranked.sort(key=lambda item: (item[0], item[1]))
+        return [
+            (npc, sx, sy, fx, fy) for _distance, _index, npc, sx, sy, fx, fy in ranked
+        ]
+
+    def _find_target_with_feed(self, max_probes: int) -> VerifiedTarget | None:
+        """Hover-verify live targets from the RuneLite plugin feed.
+
+        The snapshot is re-read before every probe so walking NPCs are followed
+        at their current position and returned click points match their live
+        convex hull.  Returns None when the feed disappears or the probe budget
+        is spent; the caller then treats the look as empty / falls back.
+        """
+        tried: list[tuple[int, int]] = []
+        budget = max(1, int(max_probes))
+        settle = self.scanner.settle
+        for attempt in range(budget):
+            if self._stopping():
+                return None
+            snapshot = self.feed.read()
+            if snapshot is None or not snapshot.logged_in:
+                return None
+            if not self._focus_ok():
+                return None
+            rect = self._refresh_offset()
+            if rect is None:
+                return None
+            left, top, width, height = rect
+            exclude = resolve_layout(width, height, self.layout).exclusions(
+                width, height
+            )
+            candidates = self._feed_candidates(
+                snapshot, left, top, width, height, exclude, tried
+            )
+            if not candidates:
+                return None
+            # Pick a random visible boxed target instead of always walking the
+            # list nearest-first (less robotic, and every candidate is already
+            # a real Target Lens box inside the reachable radius).
+            npc, sx, sy, fx, fy = candidates[self.rng.randrange(len(candidates))]
+            self.scanner.probes += 1
+            if not self.mouse.hover(sx, sy, speed=self.scanner.probe_speed):
+                return None
+            if not self._sleep(self.rng.uniform(*settle)):
+                return None
+            try:
+                check_frame = self.capture.grab()
+            except RuntimeError:
+                return None
+            result = self.verifier.verify(check_frame, labels=(self.target_label,))
+            if result.matched and result.label is not None:
+                self.scanner.verified += 1
+                return VerifiedTarget(
+                    label=result.label,
+                    x=fx,
+                    y=fy,
+                    source="runelite",
+                    candidate_score=float(max(0.0, 1.0 / (1.0 + npc.distance))),
+                    hover_score=result.score,
+                    probes=attempt + 1,
+                    npc_index=npc.index,
+                )
+            tried.append((fx, fy))
+            if attempt + 1 < budget and not self._sleep(self.rng.uniform(0.04, 0.09)):
+                return None
+        return None
+
+    def _feed_idle_wait(self, idle_scans: int) -> None:
+        """Wait calmly when Target Lens is active but shows no usable target.
+
+        The screen-only path needs camera patrols and fidgets to find monsters;
+        with the plugin feed those would just be random mouse/camera movement.
+        This method never moves the mouse or camera - it only pauses (and
+        takes normal idle breaks).
+        """
+        now = time.monotonic()
+        if self.breaks.due(now):
+            length = self.breaks.take(now)
+            self.stats.breaks += 1
+            self.log(f"taking a short idle break ({length:.0f}s)")
+            self._sleep(length)
+            return
+        self._sleep(self.rng.uniform(0.2, 0.45))
+        if self._empty_looks >= 6 and self._empty_looks % 6 == 0:
+            self.log(
+                f"still looking: {self._empty_looks} looks without a target "
+                f"on screen (Target Lens feed active; waiting quietly, "
+                f"no mouse movement)"
+            )
+
+    def _try_loot_with_items(
+        self,
+        snapshot: FeedSnapshot,
+        kx: int,
+        ky: int,
+        left: int,
+        top: int,
+        width: int,
+        height: int,
+    ) -> None:
+        """Pick up Target Lens ground items around the kill point.
+
+        The plugin names every ground item and gives its tile click point, so
+        drops can be clicked directly without captured item hover words or a
+        hover-probe grid.
+        """
+        allowed = set(LOOT_MODES.get(self.loot_mode, LOOT_MODES["valuable"]))
+        wanted_names = {
+            item.item.strip().lower()
+            for item in loot_for_monster(self.monster, self._loot_db_path)
+            if item.category in allowed
+        }
+        if not wanted_names:
+            return
+        exclude = resolve_layout(width, height, self.layout).exclusions(width, height)
+        pickups: list[tuple[float, int, int, int, int, str, int]] = []
+        for item in snapshot.items:
+            if not item.reachable:
+                continue
+            if not self._within_kill_radius(
+                snapshot, item.world_x, item.world_y, item.plane, slack=0.5
+            ):
+                continue
+            name = item.name.strip()
+            if name.lower() not in wanted_names:
+                continue
+            if item.screen_hit is None:
+                continue
+            sx, sy = int(item.screen_hit[0]), int(item.screen_hit[1])
+            fx, fy = sx - left, sy - top
+            if not (0 <= fx < width and 0 <= fy < height):
+                continue
+            if in_zones(fx, fy, exclude):
+                continue
+            distance_to_kill = math.hypot(fx - kx, fy - ky)
+            if distance_to_kill > 140.0:
+                continue
+            pickups.append((distance_to_kill, fx, fy, sx, sy, name, item.quantity))
+        if not pickups:
+            return
+        pickups.sort(key=lambda entry: (entry[0], entry[1], entry[2]))
+        if not self._sleep(self.rng.uniform(*self.policy.loot_delay)):
+            return
+        picked = 0
+        for _dist, fx, fy, sx, sy, name, qty in pickups[:8]:
+            if self._stopping() or not self._focus_ok():
+                return
+            if not self.mouse.hover(sx, sy, speed=max(2.0, self.scanner.probe_speed)):
+                return
+            if not self._sleep(self.rng.uniform(0.04, 0.08)):
+                return
+            if not self.mouse.click_current(
+                "left",
+                dwell=self.policy.loot_click_dwell,
+                hold=self.policy.hold,
+            ):
+                return
+            picked += 1
+            self.stats.loots += 1
+            label = f"{name} x{qty}" if qty > 1 else name
+            self.log(
+                f"looted {label} at ({fx},{fy}) [lensitem, {self.loot_mode}] "
+                f"(loot #{self.stats.loots})"
+            )
+            if not self._sleep(self.rng.uniform(0.18, 0.35)):
+                return
+        if picked:
+            self.log(f"picked up {picked} drop stack(s) near the kill")
+
+    def _try_loot(self, kx: int, ky: int, width: int, height: int) -> None:
+        """Pick up drops near the kill point using loot-DB hover words."""
+        if not self.pickup_loot:
+            return
+        rect = self._refresh_offset()
+        if rect is None or not self._focus_ok():
+            return
+        left, top = rect[0], rect[1]
+        if self.monster == "any":
+            if not self._loot_logged_missing:
+                self._loot_logged_missing = True
+                self.log(
+                    "loot pickup skipped for 'any attackable monster' - pick a named "
+                    "monster so the loot database knows its drops"
+                )
+            return
+        # Preferred: Target Lens item lens (names + tile click points), which
+        # needs no captured item hover words.
+        if self.use_plugin_feed:
+            snapshot = self.feed.read()
+            if snapshot is not None and snapshot.logged_in:
+                self._try_loot_with_items(snapshot, kx, ky, left, top, width, height)
+                return
+        labels = tuple(self._loot_words)
+        if not labels:
+            if not self._loot_logged_missing:
+                self._loot_logged_missing = True
+                examples = self._loot_missing_examples()
+                self.log(
+                    f"no loot hover word templates for {self.monster}'s drops yet "
+                    f"(capture e.g. {', '.join(examples)} with "
+                    "tools/capture_hover.py --name <word>); skipping loot pickup"
+                )
+            return
+        if not self._sleep(self.rng.uniform(*self.policy.loot_delay)):
+            return
+        # Minimap red dots are ground items: no red dot near the player -> no
+        # loot here, so don't move the mouse over a grid of empty tiles.
+        if self.use_minimap:
+            try:
+                loot_frame = self.capture.grab()
+            except RuntimeError:
+                return
+            item_dots = detect_item_dots(loot_frame, self.layout)
+            if not any(dot.distance <= self.minimap_item_radius for dot in item_dots):
+                if self._loot_gate_logged < 3:
+                    self._loot_gate_logged += 1
+                    self.log(
+                        "minimap shows no red item dot near the player - skipping loot probes"
+                    )
+                return
+        exclude = resolve_layout(width, height, self.layout).exclusions(width, height)
+
+        def excluded(px: int, py: int) -> bool:
+            return any(x1 <= px < x2 and y1 <= py < y2 for x1, y1, x2, y2 in exclude)
+
+        # Ground items lie on the tile where the monster died: probe a small
+        # human-scale grid around the kill point (the hovered body point is
+        # slightly above the tile).
+        offsets = (
+            (0, 12),
+            (0, 24),
+            (-12, 12),
+            (12, 12),
+            (0, 0),
+            (-12, 24),
+            (12, 24),
+            (0, 36),
+            (-24, 18),
+            (24, 18),
+            (0, -12),
+            (-24, 30),
+            (24, 30),
+        )
+        points: list[tuple[int, int]] = []
+        for dx, dy in offsets:
+            px, py = int(kx + dx), int(ky + dy)
+            if 0 <= px < width and 0 <= py < height and not excluded(px, py):
+                points.append((px, py))
+        # Bright-gold coins piles are also found by colour and probed first.
+        try:
+            frame0 = self.capture.grab()
+        except RuntimeError:
+            frame0 = None
+        if frame0 is not None:
+            region = (
+                max(0, kx - 120),
+                max(0, ky - 100),
+                min(width, kx + 120),
+                min(height, ky + 100),
+            )
+            for blob in find_gold_blobs(frame0, region=region, exclude=exclude)[:2]:
+                bcx, bcy = blob.center
+                if all((bcx - px) ** 2 + (bcy - py) ** 2 >= 6**2 for px, py in points):
+                    points.append((bcx, bcy))
+
+        picked = 0
+        max_pickups = 4
+        for px, py in points:
+            if picked >= max_pickups:
+                break
+            if self._stopping() or not self._focus_ok():
+                return
+            for _attempt in range(3):
+                if picked >= max_pickups or self._stopping() or not self._focus_ok():
+                    break
+                if not self.mouse.hover(px + left, py + top):
+                    return
+                time.sleep(self.rng.uniform(*self.policy.loot_hover_settle))
+                try:
+                    check = self.capture.grab()
+                except RuntimeError:
+                    return
+                result = self.verifier.verify(check, labels=labels)
+                if result.matched and result.label is not None:
+                    item = self._loot_words.get(result.label)
+                    item_name = item.item if item is not None else result.label
+                    if not self.mouse.click_current(
+                        "left",
+                        dwell=self.policy.loot_click_dwell,
+                        hold=self.policy.hold,
+                    ):
+                        return
+                    picked += 1
+                    self.stats.loots += 1
+                    self.log(
+                        f"looted {item_name} at ({px},{py}) hover={result.score:.2f} "
+                        f"[{self.loot_mode}] (loot #{self.stats.loots})"
+                    )
+                    if not self._sleep(self.rng.uniform(*self.policy.post_loot)):
+                        return
+                    continue  # the same tile may hold more drops (bones + coins)
+                break
+
+    def _click_fresh_npc(self, npc_index: int) -> tuple[bool, str]:
+        """Re-hover and click a live NPC at its current feed position.
+
+        Used during a fight/navigation when the first click did not engage the
+        NPC (walk-only click, or the monster moved while walking).  Always
+        confirms the tooltip right before clicking so a retry cannot click
+        ground.  Returns ``(clicked, npc_name)``.
+        """
+        snapshot = self.feed.read()
+        if snapshot is None or not snapshot.logged_in:
+            return False, ""
+        npc = next((n for n in snapshot.npcs if n.index == npc_index), None)
+        if npc is None or npc.dead or not npc.reachable or npc.screen_hit is None:
+            return False, npc.name if npc is not None else ""
+        if not self._focus_ok():
+            return False, npc.name
+        rect = self._refresh_offset()
+        if rect is None:
+            return False, npc.name
+        left, top, width, height = rect
+        point = self._feed_frame_point(snapshot, npc, left, top)
+        if point is None or not (0 <= point[0] < width and 0 <= point[1] < height):
+            return False, npc.name
+        exclude = resolve_layout(width, height, self.layout).exclusions(width, height)
+        if in_zones(point[0], point[1], exclude):
+            return False, npc.name
+        sx = int(npc.screen_hit[0]) + self.rng.randint(-2, 2)
+        sy = int(npc.screen_hit[1]) + self.rng.randint(-2, 2)
+        speed = max(2.8, float(getattr(self.scanner, "probe_speed", 1.2)) * 1.5)
+        if not self.mouse.hover(sx, sy, speed=speed):
+            return False, npc.name
+        if not self._sleep(self.rng.uniform(0.055, 0.09)):
+            return False, npc.name
+        try:
+            frame = self.capture.grab()
+        except RuntimeError:
+            return False, npc.name
+        result = self.verifier.verify(frame, labels=(self.target_label,))
+        if not (result.matched and result.label is not None):
+            if not self._sleep(self.rng.uniform(0.035, 0.06)):
+                return False, npc.name
+            try:
+                frame = self.capture.grab()
+            except RuntimeError:
+                return False, npc.name
+            result = self.verifier.verify(frame, labels=(self.target_label,))
+        if not (result.matched and result.label is not None):
+            return False, npc.name
+        if not self.mouse.click_current(
+            "left",
+            dwell=(0.035, 0.065),
+            hold=self.policy.hold,
+        ):
+            return False, npc.name
+        return True, npc.name
+
+    def _fight_and_loot(
+        self,
+        kx: int,
+        ky: int,
+        width: int,
+        height: int,
+        npc_index: int | None = None,
+    ) -> None:
+        """Watch the target, retry a missed attack, and loot when it is gone.
+
+        With the Target Lens feed the clicked NPC is tracked by index.  The
+        plugin also exports the player's current target
+        (``player.targeting_index``); if the player is not interacting with the
+        clicked NPC (a walk-only click, or the monster moved while navigating),
+        the bot re-clicks the monster at its fresh position.  This method does
+        **not** time out and move on while the target is alive/aggroed: the
+        next monster is only considered after this one is dead/gone.
+        """
+        start = time.monotonic()
+        if npc_index is not None and self.use_plugin_feed:
+            tracked_index = npc_index
+            tracked_name = self.monster_display
+            next_wait = self.rng.uniform(0.22, 0.34)
+            engaged = False
+            last_pos: tuple[int, int] | None = None
+            last_move_at = start
+            last_retry_at = 0.0
+            retries = 0
+            while not self._stopping():
+                if not self._sleep(next_wait):
+                    return
+                if self._stopping():
+                    return
+                snapshot = self.feed.read()
+                if snapshot is None or not snapshot.logged_in:
+                    break
+                by_index = {item.index: item for item in snapshot.npcs}
+                npc = by_index.get(tracked_index)
+                player = snapshot.player
+                targeting = player.targeting_index if player is not None else None
+                now = time.monotonic()
+                # If the player is actually interacting with another live enemy
+                # (overlapping monsters at the click point, or auto-retaliate),
+                # adopt it as the target being killed instead of switching away
+                # to re-click a different monster mid-combat.
+                if (
+                    targeting is not None
+                    and targeting >= 0
+                    and targeting != tracked_index
+                ):
+                    actual = by_index.get(targeting)
+                    if (
+                        actual is not None
+                        and not actual.dead
+                        and (actual.attackable or actual.category == "enemy")
+                    ):
+                        self.log(
+                            f"combat: tracking actual target {actual.name} "
+                            f"#{targeting} (clicked #{tracked_index})"
+                        )
+                        tracked_index = targeting
+                        tracked_name = actual.name
+                        npc = actual
+                        engaged = True
+                        last_pos = None
+                        last_move_at = now
+                        retries = 0
+                        next_wait = self.rng.uniform(0.18, 0.30)
+                        continue
+                    if actual is None or actual.dead:
+                        # Interacting with an NPC not currently exported/dead:
+                        # wait for it to clear or die; never start another fight.
+                        next_wait = self.rng.uniform(0.18, 0.30)
+                        continue
+                if npc is None:
+                    if targeting == tracked_index:
+                        # Still interacting even though the NPC is missing from
+                        # the feed: keep waiting rather than starting another.
+                        next_wait = self.rng.uniform(0.18, 0.30)
+                        continue
+                    elapsed = time.monotonic() - start
+                    self.stats.kills += 1
+                    self.log(
+                        f"{tracked_name} gone after {elapsed:.1f}s "
+                        f"- assuming kill #{self.stats.kills} (runelite feed)"
+                    )
+                    self._try_loot(kx, ky, width, height)
+                    return
+                if npc.dead:
+                    elapsed = time.monotonic() - start
+                    self.stats.kills += 1
+                    self.log(
+                        f"{tracked_name} gone after {elapsed:.1f}s "
+                        f"- assuming kill #{self.stats.kills} (runelite feed)"
+                    )
+                    self._try_loot(kx, ky, width, height)
+                    return
+                if targeting is None:
+                    # Older plugin without player.targeting: wait until the
+                    # tracked NPC is dead/gone (never move on while alive).
+                    next_wait = self.rng.uniform(0.2, 0.36)
+                    continue
+                if targeting == tracked_index:
+                    if not engaged:
+                        engaged = True
+                        self.log(
+                            f"attack engaged on {npc.name} #{tracked_index} "
+                            f"(targeting confirmed, dist {npc.distance})"
+                        )
+                    next_wait = self.rng.uniform(0.18, 0.30)
+                    continue
+                # Not targeting this NPC: either walking to it or the click
+                # did not start an attack (walked to the spot / monster moved).
+                if engaged:
+                    engaged = False
+                if not npc.reachable:
+                    # Do not switch to another monster while this one is alive.
+                    next_wait = self.rng.uniform(0.25, 0.40)
+                    continue
+                pos = (player.world_x, player.world_y) if player is not None else None
+                if last_pos is None or (pos is not None and pos != last_pos):
+                    last_pos = pos
+                    last_move_at = now
+                stationary_for = now - last_move_at
+                close_enough = npc.distance <= 1
+                if close_enough:
+                    # Adjacent but not attacking: re-click quickly.
+                    stationary_for = max(stationary_for, now - start)
+                should_retry = stationary_for >= (0.45 if close_enough else 0.70)
+                cooldown = 0.85 if retries < 5 else 1.5
+                if should_retry and now - last_retry_at >= cooldown:
+                    last_retry_at = now
+                    clicked, name = self._click_fresh_npc(tracked_index)
+                    if clicked:
+                        retries += 1
+                        self.stats.attacks += 1
+                        self.log(
+                            f"attack retry #{self.stats.attacks} on {name} "
+                            f"#{tracked_index} at dist {npc.distance} - click did not engage"
+                        )
+                        last_pos = None
+                        last_move_at = time.monotonic()
+                    else:
+                        next_wait = self.rng.uniform(0.14, 0.22)
+                        continue
+                next_wait = self.rng.uniform(0.12, 0.20)
+                continue
+            if self._stopping():
+                return
+            # Feed vanished mid-fight: hover-tooltip polling takes over until
+            # the target is no longer under the cursor (no early abandon).
+        next_wait = self.rng.uniform(0.62, 0.95)
+        gone = False
+        while not self._stopping():
+            if not self._sleep(next_wait):
+                return
+            if self._stopping():
+                return
+            rect = self._refresh_offset()
+            if rect is None or not self._focus_ok():
+                return
+            left, top, width, height = rect
+            if not self.mouse.hover(kx + left, ky + top):
+                return
+            if not self._sleep(self.rng.uniform(*self.policy.retry_hover_settle)):
+                return
+            try:
+                frame = self.capture.grab()
+            except RuntimeError:
+                return
+            result = self.verifier.verify(frame, labels=(self.target_label,))
+            if not result.matched:
+                gone = True
+                break
+            # Still the target at this spot: keep waiting for the kill; do not
+            # move on to attack another monster while this one is alive.
+            next_wait = self.rng.uniform(*self.policy.retry_wait)
+        if not gone:
+            return
+        elapsed = time.monotonic() - start
+        self.stats.kills += 1
+        self.log(
+            f"{self.monster_display} gone after {elapsed:.1f}s "
+            f"- assuming kill #{self.stats.kills}"
+        )
+        self._try_loot(kx, ky, width, height)
+
+    def _handle_target(
+        self,
+        target: VerifiedTarget,
+        width: int,
+        height: int,
+    ) -> bool:
+        """Verify and click a target; returns True when a click was sent.
+
+        For Target Lens targets the fresh feed is checked after the reaction
+        pause.  If the monster moved, the cursor follows its current feed
+        position, re-verifies the tooltip and clicks there (instead of
+        discarding the target), so moving monsters do not cause constant
+        "moved before click" aborts.
+        """
+        if target.source == "lensbox":
+            reaction = self.rng.uniform(0.04, 0.10)
+            dwell = (
+                max(0.025, self.policy.dwell[0] * 0.5),
+                max(0.045, self.policy.dwell[1] * 0.5),
+            )
+        else:
+            reaction = self.policy.reaction_delay(self.rng)
+            dwell = self.policy.dwell
+        if not self._sleep(reaction):
+            return False
+        if not self._focus_ok():
+            return False
+        click_x, click_y = target.x, target.y
+        before_frame: np.ndarray | None = None
+        if (
+            target.source == "lensbox"
+            and target.npc_index is not None
+            and self.use_plugin_feed
+        ):
+            fresh_snapshot = self.feed.read()
+            fresh_npc = (
+                next(
+                    (
+                        npc
+                        for npc in fresh_snapshot.npcs
+                        if npc.index == target.npc_index
+                    ),
+                    None,
+                )
+                if fresh_snapshot is not None and fresh_snapshot.logged_in
+                else None
+            )
+            if (
+                fresh_npc is None
+                or fresh_npc.dead
+                or not fresh_npc.reachable
+                or not self._within_kill_radius(
+                    fresh_snapshot,
+                    fresh_npc.world_x,
+                    fresh_npc.world_y,
+                    fresh_npc.plane,
+                )
+            ):
+                self.log(
+                    f"target #{target.npc_index} gone/unreachable/outside kill "
+                    "radius/engaged by another player - skipping click"
+                )
+                return False
+            if self._feed_combat_target(fresh_snapshot) is not None:
+                self.log(
+                    f"player is already in combat - skipping click on "
+                    f"target #{target.npc_index}"
+                )
+                return False
+            rect = self._refresh_offset()
+            if rect is None:
+                return False
+            left, top = rect[0], rect[1]
+            point = self._feed_frame_point(fresh_snapshot, fresh_npc, left, top)
+            if point is None:
+                self.log(
+                    f"target #{target.npc_index} moved before click - re-acquiring"
+                )
+                return False
+            exclusions = resolve_layout(width, height, self.layout).exclusions(
+                width, height
+            )
+            if not (0 <= point[0] < width and 0 <= point[1] < height) or in_zones(
+                point[0], point[1], exclusions
+            ):
+                self.log(
+                    f"target #{target.npc_index} moved before click - re-acquiring"
+                )
+                return False
+            moved = math.hypot(point[0] - target.x, point[1] - target.y)
+            if moved > 3.5:
+                hover_x, hover_y = left + point[0], top + point[1]
+                speed = max(
+                    2.8,
+                    float(getattr(self.scanner, "probe_speed", 1.2)) * 1.5,
+                )
+                if not self.mouse.hover(hover_x, hover_y, speed=speed):
+                    return False
+                if not self._sleep(self.rng.uniform(0.045, 0.08)):
+                    return False
+                try:
+                    before_frame = self.capture.grab()
+                except RuntimeError:
+                    before_frame = None
+                if before_frame is None:
+                    return False
+                still_there = self.verifier.verify(
+                    before_frame, labels=(self.target_label,)
+                )
+                if not (still_there.matched and still_there.label is not None):
+                    if not self._sleep(self.rng.uniform(0.035, 0.06)):
+                        return False
+                    try:
+                        before_frame = self.capture.grab()
+                    except RuntimeError:
+                        before_frame = None
+                    if before_frame is None:
+                        return False
+                    still_there = self.verifier.verify(
+                        before_frame, labels=(self.target_label,)
+                    )
+                if not (still_there.matched and still_there.label is not None):
+                    self.log(
+                        f"target #{target.npc_index} moved before click - re-acquiring"
+                    )
+                    return False
+                click_x, click_y = point
+            else:
+                click_x, click_y = point
+        try:
+            if before_frame is None:
+                before_frame = self.capture.grab()
+        except RuntimeError:
+            before_frame = None
+        if before_frame is not None:
+            still_there = self.verifier.verify(
+                before_frame, labels=(self.target_label,)
+            )
+            if not (still_there.matched and still_there.label is not None):
+                # Tooltip can render one frame late; one short re-check.
+                if not self._sleep(self.rng.uniform(0.035, 0.06)):
+                    return False
+                try:
+                    before_frame = self.capture.grab()
+                except RuntimeError:
+                    before_frame = None
+                if before_frame is not None:
+                    still_there = self.verifier.verify(
+                        before_frame, labels=(self.target_label,)
+                    )
+            if before_frame is not None and not (
+                still_there.matched and still_there.label is not None
+            ):
+                self.log(
+                    f"target moved before the click at ({click_x},{click_y}) "
+                    "- re-acquiring"
+                )
+                return False
+        before_counts = (
+            self.chat_watcher.reach_fail_counts(before_frame, self.layout)
+            if before_frame is not None
+            else None
+        )
+        if not self.mouse.click_current("left", dwell=dwell, hold=self.policy.hold):
+            self.log("click aborted (mouse guard)")
+            return False
+        self.stats.attacks += 1
+        self.log(
+            f"attack #{self.stats.attacks} on verified {self.monster_display} at "
+            f"({click_x},{click_y}) [source, hover={target.hover_score:.2f}, "
+            f"probes={target.probes}]"
+        )
+        # Reachability: OSRS prints "I can't reach that!" when no path exists.
+        if not self._sleep(self.rng.uniform(0.30, 0.42)):
+            return True
+        have_after = False
+        try:
+            after_frame = self.capture.grab()
+            have_after = True
+        except RuntimeError:
+            after_frame = None
+        if have_after and after_frame is not None:
+            after_counts = self.chat_watcher.reach_fail_counts(after_frame, self.layout)
+            if self.chat_watcher.new_reach_failure(before_counts, after_counts):
+                self._unreachable.append(
+                    (float(click_x), float(click_y), time.monotonic() + 60.0)
+                )
+                self.log(
+                    f"unreachable {self.monster_display} at ({click_x},{click_y}) - "
+                    "'I can't reach that!' (skipping that spot for 60s)"
+                )
+                return True
+        self._fight_and_loot(
+            click_x, click_y, width, height, npc_index=target.npc_index
+        )
+        return True
+
+    # ----------------------------------------------------------------------- run
+    def run(
+        self, duration: float | None = None, max_attacks: int | None = None
+    ) -> BotStats:
+        """Run the loop for ``duration`` seconds, ``max_attacks`` clicks or until F12."""
+        self.stats = BotStats(started_at=time.monotonic())
+        self._startup_camera_done = not self.rotate_camera_start
+        self._startup_pitch_target = None
+        self._camera_rotation_next_at = 0.0
+        self._start_world = None
+        self._stop_at = time.monotonic() + float(duration) if duration else 0.0
+        self.breaks = BreakScheduler(self.rng, self.policy)
+        idle_scans = 0
+        self.log(
+            f"bot loop started (target: {self.monster_display}) - press F12 to stop"
+        )
+        if self.pickup_loot:
+            if self.monster == "any":
+                self.log(
+                    "loot pickup skipped for 'any attackable monster' - pick a named "
+                    "monster so the loot database knows its drops"
+                )
+            elif self._loot_pickable:
+                names = ", ".join(
+                    f"{item.item} ({item.hover_word})" for item in self._loot_pickable
+                )
+                self.log(f"loot pickup [{self.loot_mode}]: {names}")
+            else:
+                examples = self._loot_missing_examples()
+                self.log(
+                    f"loot pickup enabled [{self.loot_mode}] but no hover word templates "
+                    f"match {self.monster}'s drops yet; capture {', '.join(examples)} "
+                    "with tools/capture_hover.py --name <word>"
+                )
+        else:
+            self.log("loot pickup disabled")
+        if self.kill_radius > 0:
+            self.log(
+                f"kill radius: only monsters within {self.kill_radius:g} tiles of "
+                "the starting position are attacked (0 = no limit); reachable "
+                "targets only; 'I can't reach that!' spots are blacklisted"
+            )
+        else:
+            self.log(
+                "kill radius: unlimited; 'I can't reach that!' spots are blacklisted"
+            )
+        if self.use_plugin_feed:
+            self.log(
+                f"RuneLite Target Lens feed: {self.feed.path} "
+                "(used automatically when fresh; screen CV fallback if absent)"
+            )
+        if self.realistic_search:
+            self.log(
+                f"search style: realistic - {REALISTIC_MAX_PROBES} hover checks per look "
+                f"on the most plausible candidates (escalating to "
+                f"{REALISTIC_MAX_ESCALATED_PROBES} + colour scan after empty looks), "
+                "failed spots cached 20-40s, gentle camera turns instead of sweeping"
+            )
+        else:
+            self.log("search style: thorough - probes up to max probes per scan")
+        if self.realistic_search and self.use_minimap:
+            steering = (
+                "arrow keys toward yellow NPC dots"
+                if self.require_foreground
+                else "posted middle-button drag toward yellow NPC dots"
+            )
+            self.log(
+                f"minimap sensing: yellow NPC dots within {self.minimap_near_radius:.0f}px "
+                f"(front cone +-{self.minimap_front_deg:.0f} deg) steer the camera ({steering}); "
+                f"NPC dots projected onto the viewport (scale {self._minimap_scale:.1f} x"
+                f" {self._minimap_scale_y:.1f} px/minimap px, adapted per axis from "
+                "verified hits) are hover-checked first; "
+                f"after {PATROL_AFTER_LOOKS} empty looks the camera is rotated to look "
+                "for monsters (the player is never walked around - only monsters within "
+                "the kill radius of the starting position are attacked); red item dots "
+                "gate loot probes"
+            )
+        elif self.realistic_search:
+            self.log("minimap sensing disabled")
+        try:
+            while not self._stopping():
+                if max_attacks is not None and self.stats.attacks >= int(max_attacks):
+                    break
+                if self.long_breaks.due():
+                    length = self.long_breaks.take()
+                    self.stats.breaks += 1
+                    self.log(
+                        f"taking a scheduled break for {length / 60.0:.1f} min "
+                        f"(configured {self.long_breaks.for_minutes:g} min, "
+                        "random +/- 1-30 min)"
+                    )
+                    if not self._sleep(length):
+                        break
+                    self.log("break finished - resuming")
+                    continue
+                if not self._focus_ok():
+                    if not self._sleep(0.5):
+                        break
+                    continue
+                rect = self._refresh_offset()
+                if rect is None:
+                    if not self._sleep(0.5):
+                        break
+                    continue
+                width, height = rect[2], rect[3]
+                if not self._startup_camera_done:
+                    if self._rotate_camera_at_start():
+                        if not self._sleep(self.rng.uniform(0.18, 0.30)):
+                            break
+                        continue
+                    if not self._sleep(0.15):
+                        break
+                    continue
+                self.stats.scans += 1
+                exclude = resolve_layout(width, height, self.layout).exclusions(
+                    width, height
+                )
+                feed_active = False
+                feed_snapshot: FeedSnapshot | None = None
+                if self.use_plugin_feed:
+                    feed_snapshot = self.feed.read()
+                    feed_active = bool(
+                        feed_snapshot is not None and feed_snapshot.logged_in
+                    )
+                if feed_active and feed_snapshot is not None:
+                    self._remember_start(feed_snapshot)
+                if feed_active and not self._feed_active:
+                    self._feed_active = True
+                    self.log(
+                        f"RuneLite Target Lens feed active: "
+                        f"{len(feed_snapshot.npcs)} attackable NPC"
+                        f"{'s' if len(feed_snapshot.npcs) != 1 else ''} visible"
+                    )
+                    if (
+                        feed_snapshot is not None
+                        and feed_snapshot.player is not None
+                        and feed_snapshot.player.targeting_index is None
+                    ):
+                        self.log(
+                            "WARNING: Target Lens plugin is outdated (feed has no "
+                            "player.targeting) - restart RuneLite from the Jagex "
+                            "Launcher to load the new jar; attack confirmation/retry "
+                            "is disabled until then"
+                        )
+                elif not feed_active and self._feed_active:
+                    self._feed_active = False
+                    self.log(
+                        "RuneLite Target Lens feed stale/missing - "
+                        "falling back to screen detection"
+                    )
+                if feed_active:
+                    if (
+                        feed_snapshot is not None
+                        and self._feed_combat_target(feed_snapshot) is not None
+                    ):
+                        # Already interacting with/approaching a live monster:
+                        # finish that fight before acquiring another target.
+                        if not self._sleep(self.rng.uniform(0.15, 0.25)):
+                            break
+                        continue
+                    if self._maybe_occasional_camera_pitch():
+                        if not self._sleep(self.rng.uniform(0.18, 0.30)):
+                            break
+                        continue
+                    # Fast path: no double-frame motion capture or 0.1 s wait.
+                    # The lens-box scanner re-reads the feed and grabs a fresh
+                    # viewport frame for every probe itself.
+                    feed_budget = (
+                        min(
+                            REALISTIC_MAX_ESCALATED_PROBES,
+                            REALISTIC_MAX_PROBES + 2 * max(0, self._empty_looks - 1),
+                        )
+                        if self.realistic_search
+                        else self.scanner.max_probes
+                    )
+                    target, boxes_seen = self._find_target_from_lens_boxes(
+                        min(2, feed_budget)
+                    )
+                    if target is None and not boxes_seen:
+                        target = self._find_target_with_feed(feed_budget)
+                    self.stats.probes = self.scanner.probes
+                    if target is not None:
+                        idle_scans = 0
+                        self._empty_looks = 0
+                        clicked = self._handle_target(target, width, height)
+                        if not clicked:
+                            # Target moved/gone before the click or the click
+                            # aborted: re-scan immediately instead of pausing
+                            # between kills, so we do not keep chasing stale
+                            # targets.
+                            continue
+                        if not self._sleep(self.policy.between_kills(self.rng)):
+                            break
+                        continue
+                    idle_scans += 1
+                    self._empty_looks += 1
+                    self._feed_idle_wait(idle_scans)
+                    continue
+                if self._maybe_occasional_camera_pitch():
+                    if not self._sleep(self.rng.uniform(0.18, 0.30)):
+                        break
+                    continue
+                try:
+                    prev_frame = self.capture.grab()
+                except RuntimeError:
+                    if not self._sleep(0.4):
+                        break
+                    continue
+                # Two frames ~0.1 s apart: changed pixels reveal moving monsters.
+                if not self._sleep(self.rng.uniform(0.07, 0.12)):
+                    break
+                try:
+                    frame = self.capture.grab()
+                except RuntimeError:
+                    frame = prev_frame
+                # Minimap sensing (realistic style): only hover when a yellow
+                # NPC dot is near the player, and steer the camera toward it
+                # with arrow keys instead of moving the mouse across scenery.
+                minimap_on = self.use_minimap and self.realistic_search
+                nearest_npc: MinimapDot | None = None
+                npc_dots: list[MinimapDot] = []
+                priority: list[Candidate] = []
+                anchor = player_anchor(None, width, height)
+                if minimap_on:
+                    npc_dots = detect_npc_dots(frame, self.layout)
+                    anchor = player_anchor(frame, width, height)
+                    nearest_npc, npc_in_front = choose_npc_dot(
+                        npc_dots,
+                        self.minimap_near_radius,
+                        self.minimap_front_deg,
+                    )
+                    if nearest_npc is None or not npc_in_front:
+                        # No NPC dot near the player, or the nearest one is
+                        # outside the camera's front cone: steer toward it
+                        # (arrow keys in cursor mode, posted middle-drag in
+                        # background mode) instead of hovering empty scenery.
+                        self._empty_looks += 1
+                        idle_scans += 1
+                        self._search_behavior(
+                            idle_scans, 0, nearest_npc, minimap_active=True
+                        )
+                        continue
+                    priority = project_npc_candidates(
+                        npc_dots,
+                        width,
+                        height,
+                        scale=self._minimap_scale,
+                        scale_y=self._minimap_scale_y,
+                        near_radius=self.minimap_near_radius,
+                        max_distance=self.kill_radius * 40.0
+                        if self.kill_radius > 0
+                        else 0.0,
+                        exclude=exclude,
+                        anchor=anchor,
+                        limit=12,
+                    )
+                # Template matching is deliberately skipped before hover probing:
+                # it costs ~1 s per frame, during which goblins and the camera
+                # move and the probe candidates go stale.  The colour candidates
+                # are computed from this fresh frame and verified by the tooltip.
+                hits: list[Detection] = []
+                if self.use_templates and self.monster == "goblin":
+                    hits = self.vision.find_goblins(
+                        frame, exclude=exclude, threshold=self.template_min_score
+                    )
+                probe_budget = None
+                include_color = True
+                if self.realistic_search:
+                    probe_budget = min(
+                        REALISTIC_MAX_ESCALATED_PROBES,
+                        REALISTIC_MAX_PROBES + 2 * max(0, self._empty_looks - 1),
+                    )
+                    # The multi-scale colour scan costs ~0.9 s per look; keep
+                    # the fast motion-only path while 4 probes suffice and
+                    # add colour candidates once several looks came up empty.
+                    include_color = self._empty_looks >= 2
+                target = self.scanner.find_target(
+                    frame,
+                    exclude=exclude,
+                    template_hits=hits,
+                    prev_frame=prev_frame,
+                    labels=(self.target_label,),
+                    stop=self._stopping,
+                    candidate_filter=self._candidate_filter(width, height),
+                    max_probes=probe_budget,
+                    on_reject=self._note_rejected,
+                    probe_gap=(0.07, 0.15) if self.realistic_search else (0.0, 0.0),
+                    prefer_motion=self.realistic_search,
+                    include_color=include_color,
+                    priority_candidates=priority,
+                )
+                self.stats.probes = self.scanner.probes
+                if target is None:
+                    idle_scans += 1
+                    self._empty_looks += 1
+                    probes_this_look = 1 if self.realistic_search else 0
+                    self._search_behavior(
+                        idle_scans,
+                        probes_this_look,
+                        nearest_npc,
+                        minimap_active=minimap_on,
+                    )
+                    continue
+                idle_scans = 0
+                self._empty_looks = 0
+                if minimap_on and npc_dots:
+                    self._learn_minimap_scale(npc_dots, target, width, height, anchor)
+                self._handle_target(target, width, height)
+                # Short human pause between kills (occasionally a longer one).
+                if not self._sleep(self.policy.between_kills(self.rng)):
+                    break
+        except KeyboardInterrupt:
+            self.log("interrupted by Ctrl+C")
+        finally:
+            self.log("stopped: " + self.stats.summary())
+        return self.stats
