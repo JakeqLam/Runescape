@@ -109,11 +109,16 @@ are ignored by the bot.
   Only after the kill is confirmed does it loot and consider another monster.
   The old `"I can't reach that!"` chat check remains as a safety net and
   blacklists the spot for 60 s.
-- **Loot pickup:** after a named-monster kill, uses Target Lens `items` near the
-  kill point filtered by the monster loot DB and selected loot mode, hover/click
-  at `item.screen_hit` (`[lensitem]` log). Unreachable items are skipped. Old
-  hover-word/minimap-grid loot probing remains as fallback when the feed is
-  unavailable. Loot pickup is skipped for `any attackable monster` because the
+- **Loot pickup:** Combat's Bot tab has **Loot items (comma-separated)** (`loot_items`, e.g.
+  `Coins, Bones, Iron dagger`). When filled it overrides the loot database/mode
+  and works even with `any attackable monster`; blank keeps the monster loot DB
+  + selected loot mode. After a kill the bot uses Target Lens `items` near the
+  kill point filtered by the custom names or DB/mode, hover/clicks at
+  `item.screen_hit` (`[lensitem]` or `[lensitem, lootlist]` log), and skips
+  unreachable items. Old hover-word/minimap-grid loot probing remains as
+  screen-CV fallback when the feed is unavailable and needs a captured hover
+  word per listed item (`tools/capture_hover.py --name <word>`). Without a
+  custom list, loot pickup is skipped for `any attackable monster` because the
   loot DB is per monster.
 - **Monster picker:** starts with **`any attackable monster`** (generic `Attack`
   tooltip word) plus named monsters from `assets/hover` (non-monster/loot/tree
@@ -168,9 +173,9 @@ are ignored by the bot.
   with description/requirements and **Open →**.
 - **Bot pages (Bot / Antiban tabs):** `? All bots` returns to the picker (stop
   the bot first). Each bot page has two tabs:
-  - **Bot** ? the actual bot options (monster/loot/kill radius/camera for
-    combat, tree/bank options for woodcutting, route/repeat for travel) and
-    recording buttons.
+  - **Bot** ? the actual bot options (monster/loot toggles/loot items list/kill
+    radius/camera for combat, tree/bank options for woodcutting, route/repeat
+    for travel) and recording buttons.
   - **Antiban** — per-bot antiban details (`BotSpec.antiban_details`) plus the
     shared antiban options: input mode (cursor/background), scheduled break
     after/for minutes, idle break after/for seconds, the occasional camera
@@ -295,7 +300,7 @@ using `object.__new__(GoblinBot)` with mocked capture/mouse/feed where possible.
 
 ## Tests and builds
 
-- Test suite: `opencvbot/tests` (143 tests at the latest run). Live-window
+- Test suite: `opencvbot/tests` (145 tests at the latest run). Live-window
   tests skip when RuneLite is closed or minimised.
 - `runelite_plugin/build.ps1 [-Install]` compiles Java 11 sources against the
   installed RuneLite jars, builds `target-lens.jar` + `target-lens-agent.jar`,

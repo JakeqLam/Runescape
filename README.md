@@ -5,6 +5,11 @@ RuneLite plugin. The suite contains a Tkinter control panel, three selectable bo
 (combat, woodcutting, travel), humanised mouse/keyboard input, and a JSON feed from
 Target Lens for reliable screen-space target detection.
 
+> **Archived folder:** `POC/` (the old "Vision Studio" FastAPI/React lab) is no
+> longer used or maintained. Do not run, extend, or rely on anything under `POC/`.
+> The active application is `opencvbot/` (with the Target Lens plugin in
+> `runelite_plugin/`).
+
 > **Risk note:** Botting violates Jagex's rules and can get your account banned.
 > The Target Lens plugin itself is read-only and informational, but feeding its
 > output into the Python auto-clicker is still automation. Humanisation, PlayerSense

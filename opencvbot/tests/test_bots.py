@@ -32,6 +32,7 @@ def test_registry_lists_the_three_bots_and_their_options() -> None:
         "monster",
         "pickup_loot",
         "loot_mode",
+        "loot_items",
         "kill_radius",
         "rotate_camera_start",
     }

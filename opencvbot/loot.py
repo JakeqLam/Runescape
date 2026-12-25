@@ -35,6 +35,29 @@ LOOT_MODE_LABELS: dict[str, str] = {
 }
 
 
+def normalize_item_name(name: object) -> str:
+    """Normalise an item name for case-insensitive matching."""
+    return " ".join(str(name or "").strip().lower().split())
+
+
+def parse_loot_items(value: str | None) -> tuple[str, ...]:
+    """Parse a comma-separated loot list into unique display names."""
+    if not value:
+        return ()
+    result: list[str] = []
+    seen: set[str] = set()
+    for chunk in str(value).split(","):
+        name = " ".join(chunk.strip().split())
+        if not name:
+            continue
+        key = name.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        result.append(name)
+    return tuple(result)
+
+
 @dataclass(frozen=True)
 class LootItem:
     item: str

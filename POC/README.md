@@ -1,4 +1,10 @@
-# RuneScape Vision Studio
+# RuneScape Vision Studio (ARCHIVED)
+
+> **ARCHIVED / UNUSED:** This `POC/` folder (the old Vision Studio prototype) is no
+> longer used or maintained. The active project is **`opencvbot/`** at the repository
+> root, together with the Target Lens plugin in **`runelite_plugin/`**. Do not run
+> the setup/start instructions below or add features here; this folder is kept only
+> for historical reference.
 
 A local, read-only computer vision laboratory. Python/OpenCV handles image acquisition
 and processing; FastAPI exposes typed contracts to a React/TypeScript GUI.

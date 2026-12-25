@@ -520,6 +520,96 @@ def test_handle_target_follows_moved_monster_and_clicks() -> None:
     assert not any("moved before click" in line for line in logs)
 
 
+def test_try_loot_custom_list_uses_lens_item_names_and_any_monster() -> None:
+    import random
+    import time
+
+    from opencvbot.bot import BotStats, GoblinBot
+    from opencvbot.loot import DEFAULT_LOOT_DB
+    from opencvbot.plugin_feed import FeedItem, FeedPlayer, FeedSnapshot
+
+    class FakeMouse:
+        def __init__(self) -> None:
+            self.hovered: list[tuple[int, int]] = []
+            self.clicks = 0
+
+        def hover(self, x: int, y: int, *, speed: float | None = None) -> bool:
+            self.hovered.append((x, y))
+            return True
+
+        def click_current(self, button: str = "left", **_kw: object) -> bool:
+            self.clicks += 1
+            return True
+
+    def item(name: str, x: int) -> FeedItem:
+        return FeedItem(
+            item_id=1,
+            name=name,
+            quantity=1,
+            owner=0,
+            world_x=3220,
+            world_y=3218,
+            plane=0,
+            distance=2,
+            hit=(x, 300),
+            screen_hit=(x, 300),
+        )
+
+    snapshot = FeedSnapshot(
+        timestamp=time.time(),
+        game_state="LOGGED_IN",
+        canvas_w=1243,
+        canvas_h=781,
+        canvas_screen=(0, 0),
+        player=FeedPlayer(
+            name="Qwilogo",
+            world_x=3220,
+            world_y=3218,
+            screen_hit=(400, 400),
+            hit=(400, 400),
+        ),
+        items=(item("Bones", 480), item("Iron dagger", 500)),
+    )
+
+    class FakeFeed:
+        def read(self) -> FeedSnapshot:
+            return snapshot
+
+    bot = object.__new__(GoblinBot)
+    bot.pickup_loot = True
+    bot.monster = "any"
+    bot.loot_mode = "valuable"
+    bot.loot_items = ("Iron dagger",)
+    bot._loot_keys = frozenset({"iron dagger"})
+    bot._loot_db_path = DEFAULT_LOOT_DB
+    bot._loot_logged_missing = False
+    bot.use_plugin_feed = True
+    bot.feed = FakeFeed()
+    bot.layout = "resizable"
+    bot.kill_radius = 8.0
+    bot._start_world = None
+    bot._refresh_offset = lambda: (0, 0, 1280, 720)
+    bot._focus_ok = lambda: True
+    bot._stopping = lambda: False
+    bot.rng = random.Random(2)
+    bot.mouse = FakeMouse()
+    bot.stats = BotStats()
+    from opencvbot.antiban import AntibanPolicy
+
+    bot.policy = AntibanPolicy()
+    bot.scanner = type("S", (), {"probe_speed": 1.2})()
+    bot._sleep = lambda _seconds: True
+    logs: list[str] = []
+    bot.log = logs.append
+    bot._try_loot(510, 310, 1280, 720)
+    assert bot.mouse.hovered == [(500, 300)]
+    assert bot.mouse.clicks == 1
+    assert bot.stats.loots == 1
+    assert any(
+        "looted Iron dagger" in line and "[lensitem, lootlist]" in line for line in logs
+    )
+
+
 def test_try_loot_with_item_lens_clicks_matching_drop() -> None:
     import random
     import time

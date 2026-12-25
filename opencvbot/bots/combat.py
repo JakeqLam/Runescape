@@ -43,6 +43,7 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> BotStats:
     monster = "any" if raw_monster.startswith("any") else raw_monster
     pickup_loot = bool(options.get("pickup_loot", True))
     loot_mode = LOOT_MODE_LABELS.get(str(options.get("loot_mode") or ""), "valuable")
+    loot_items = str(options.get("loot_items") or "")
     use_minimap = bool(options.get("use_minimap", True))
     rotate_camera_start = bool(options.get("rotate_camera_start", True))
     try:
@@ -76,7 +77,7 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> BotStats:
         return stats
     if monster == "any":
         ctx.log(
-            "loot database: not used for 'any attackable monster' (pick a named "
+            "loot database: goblin drops not used for 'any attackable monster' (pick a named "
             "monster to use its OSRS Wiki drop table)"
         )
     else:
@@ -132,6 +133,7 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> BotStats:
                 policy=ctx.policy,
                 pickup_loot=pickup_loot,
                 loot_mode=loot_mode,
+                loot_items=loot_items,
                 kill_radius=kill_radius,
                 search_style=search_style,
                 use_minimap=use_minimap,
@@ -152,7 +154,7 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> BotStats:
 SPEC = BotSpec(
     id="combat",
     name="Combat Fighter",
-    tagline="Target Lens boxes - random target - loot database",
+    tagline="Target Lens boxes - random target - custom loot list / loot database",
     description=(
         "With the RuneLite 'Target Lens' plugin active, reads its live target "
         "boxes (enemies/attackable NPCs by default), filters them to the "
@@ -160,9 +162,10 @@ SPEC = BotSpec(
         "the hover tooltip, clicks and tracks the kill by NPC index.  Waits "
         "quietly without moving the mouse/camera when nothing is visible.  "
         "Without the plugin feed the screen-only CV fallback runs.  Loot: after "
-        "a named-monster kill it probes drops near the kill point using the "
-        "OSRS Wiki loot database (assets/loot_tables.json) and captured item "
-        "hover words.  Only targets within the distance limit are attacked; "
+        "a kill, the custom comma-separated loot list (or the monster's OSRS Wiki "
+        "loot database entries for the selected loot mode) is matched against "
+        "Target Lens ground items and probed with captured hover words.  Only "
+        "targets within the distance limit are attacked; "
         "unreachable spots are blacklisted.  At startup the camera is set "
         "halfway between third-person and top-down (~57 deg) with a random "
         "+/-5 deg offset (toggle 'Mid-angle camera at startup'); the Antiban tab "
@@ -191,6 +194,14 @@ SPEC = BotSpec(
             default="Coins & valuables (skip bones)",
             choices=_loot_mode_labels,
             help="Items need hover words like 'coins' / 'bones' (tools/capture_hover.py --name).",
+        ),
+        OptionField(
+            key="loot_items",
+            label="Loot items (comma-separated)",
+            kind="text",
+            default="",
+            width=38,
+            help="Custom loot list, e.g. 'Coins, Bones'. Leave blank to use the loot database + loot mode above. With Target Lens, items are matched by their plugin names; the screen CV fallback needs a captured hover word per item.",
         ),
         OptionField(
             key="kill_radius",
