@@ -1,0 +1,436 @@
+"""Tests for opencvbot.bots (registry, option choices, tree candidates)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import cv2
+import numpy as np
+import pytest
+
+from opencvbot.bots import get_spec, list_specs
+from opencvbot.bots.base import (
+    TREE_WORDS,
+    monster_word_choices,
+    tree_word_choices,
+)
+from opencvbot.bots.woodcutting import tree_candidates
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def test_registry_lists_the_three_bots_and_their_options() -> None:
+    specs = list_specs()
+    assert [spec.id for spec in specs] == ["combat", "woodcutting", "travel"]
+    assert get_spec("combat") is specs[0]
+    combat = get_spec("combat")
+    assert combat.name == "Combat Fighter"
+    combat_keys = {field.key for field in combat.options}
+    wood_keys = {field.key for field in get_spec("woodcutting").options}
+    travel_keys = {field.key for field in get_spec("travel").options}
+    assert combat_keys == {
+        "monster",
+        "pickup_loot",
+        "loot_mode",
+        "kill_radius",
+        "rotate_camera_start",
+    }
+    radius = next(f for f in get_spec("combat").options if f.key == "kill_radius")
+    assert radius.default == "8"
+    assert wood_keys == {"tree_word", "chop_seconds", "bank_macro"}
+    assert travel_keys == {"route", "repeat"}
+    for spec in specs:
+        assert spec.name and spec.tagline and spec.description and callable(spec.runner)
+        for field in spec.options:
+            if field.kind == "choice":
+                assert isinstance(field.resolved_choices(), list)
+
+
+def test_hover_word_choices_are_categorised() -> None:
+    from opencvbot.hover import ANY_MONSTER
+
+    monsters = monster_word_choices()
+    trees = tree_word_choices()
+    assert monsters[0] == ANY_MONSTER
+    assert "goblin" in monsters
+    assert "attack" not in monsters
+    assert "oak" not in monsters and "tree" not in monsters and "coins" not in monsters
+    assert {"oak", "tree"} <= set(trees)
+    assert "goblin" not in trees
+    assert set(trees) <= TREE_WORDS | {w for w in trees if "tree" in w}
+
+
+def test_occasional_camera_pitch_rotation_up_down_only() -> None:
+    import random as _random
+    import time as _time
+
+    from opencvbot.bot import (
+        OCCASIONAL_CAMERA_INTERVAL,
+        OCCASIONAL_CAMERA_OFFSET_DEG,
+        BotStats,
+        GoblinBot,
+    )
+
+    drags: list[float] = []
+    logs: list[str] = []
+    bot = object.__new__(GoblinBot)
+    bot.occasional_camera_rotation = True
+    bot._startup_camera_done = True
+    bot._startup_pitch_target = 2592
+    bot._camera_rotation_next_at = 0.0
+    bot.rng = _random.Random(2)
+    bot.stats = BotStats()
+    bot.require_foreground = True
+    bot.log = logs.append
+    bot._focus_ok = lambda: True
+    bot._sleep = lambda _seconds: True
+    state = {"pitch": 2592}
+
+    def fake_tilt(pixels: float) -> bool:
+        drags.append(pixels)
+        state["pitch"] = max(160, min(4160, round(state["pitch"] + pixels * 12.0)))
+        return True
+
+    bot._send_camera_tilt = fake_tilt
+    bot._current_camera_pitch = lambda: state["pitch"]
+    before = _time.monotonic()
+    assert bot._maybe_occasional_camera_pitch() is True
+    assert drags
+    assert logs and "up/down only" in logs[-1] and "occasional pitch drift" in logs[-1]
+    assert (
+        abs(state["pitch"] - 2592)
+        <= OCCASIONAL_CAMERA_OFFSET_DEG * 16384.0 / 360.0 + 60.0
+    )
+    # Re-scheduled far enough in the future for human-like pacing.
+    delay = bot._camera_rotation_next_at - _time.monotonic()
+    assert OCCASIONAL_CAMERA_INTERVAL[0] - 1.0 <= delay <= OCCASIONAL_CAMERA_INTERVAL[1]
+    count = len(drags)
+    assert bot._maybe_occasional_camera_pitch() is False
+    assert len(drags) == count
+    assert bot._camera_rotation_next_at - before > 0.0
+
+    # Unchecked option and pre-startup states never tilt.
+    bot.occasional_camera_rotation = False
+    bot._camera_rotation_next_at = 0.0
+    assert bot._maybe_occasional_camera_pitch() is False
+    bot.occasional_camera_rotation = True
+    bot._startup_camera_done = False
+    assert bot._maybe_occasional_camera_pitch() is False
+    assert len(drags) == count
+
+
+def test_robot_camera_turn_and_patrol_helpers() -> None:
+    import random as _random
+    import time as _time
+
+    from opencvbot.antiban import AntibanPolicy
+    from opencvbot.bot import BotStats, GoblinBot
+    from opencvbot.pathing import SearchPath
+
+    calls: list[tuple[int, float]] = []
+
+    class FakeMouse:
+        def rotate_camera(self, direction: int, degrees: float) -> bool:
+            calls.append((direction, round(degrees, 1)))
+            return True
+
+    bot = object.__new__(GoblinBot)
+    bot.require_foreground = False  # background mode: posted middle-drag
+    bot.mouse = FakeMouse()
+    bot._focus_ok = lambda: True
+    assert bot._send_camera_turn(1, 0.4) is True
+    assert calls == [(1, 40.0)]
+    assert bot._send_camera_turn(0, 0.4) is False
+    assert bot._send_camera_turn(1, 0.0) is False
+    # A paused bot (cursor over the game window) must not post camera drags.
+    bot._focus_ok = lambda: False
+    assert bot._send_camera_turn(1, 0.4) is False
+    assert calls == [(1, 40.0)]
+
+    # Patrol turns gently (~22-36 deg per step), sweeps 12 steps one way then
+    # reverses, so a full circle is covered before looking back.
+    bot.path = SearchPath(_random.Random(3), policy=AntibanPolicy())
+    bot._patrol_step = 0
+    bot._empty_looks = 4
+    bot._last_steer_log = _time.monotonic()
+    bot.rng = _random.Random(2)
+    bot.stats = BotStats()
+    bot.log = lambda _message: None
+    turns: list[tuple[int, float]] = []
+    bot._send_camera_turn = lambda d, h: turns.append((d, h)) or True
+    for _ in range(13):
+        assert bot._patrol_camera() is True
+    directions = [d for d, _h in turns]
+    base = bot.path.direction or 1
+    assert all(0.22 <= h <= 0.36 for _d, h in turns)
+    assert directions[:12] == [base] * 12
+    assert directions[12] == -base
+    assert bot.stats.steers == 13
+
+    # One-time startup mid-angle camera: halfway between third-person (1024)
+    # and top-down (4160) = 2592, +/- 5 deg (= +/-227.6 units), closed-loop.
+    import random as _random
+    import re as _re
+    import time as _time
+
+    from opencvbot.bot import (
+        CAMERA_PITCH_UNITS_PER_DRAG_PX,
+        BotStats,
+        GoblinBot,
+    )
+    from opencvbot.plugin_feed import FeedPlayer, FeedSnapshot
+
+    class PitchFeed:
+        def __init__(self, pitch: int = 2104) -> None:
+            self.pitch = pitch
+
+        def read(self) -> FeedSnapshot:
+            return FeedSnapshot(
+                timestamp=_time.time(),
+                game_state="LOGGED_IN",
+                canvas_w=1243,
+                canvas_h=781,
+                player=FeedPlayer(),
+                camera_pitch=self.pitch,
+            )
+
+    logs: list[str] = []
+    start_drags: list[float] = []
+    start_bot = object.__new__(GoblinBot)
+    start_bot.rotate_camera_start = True
+    start_bot._startup_camera_done = False
+    start_bot.rng = _random.Random(5)
+    start_bot.stats = BotStats()
+    start_bot.require_foreground = True
+    start_bot.log = logs.append
+    start_bot.feed = PitchFeed(2104)
+    start_bot._sleep = lambda _seconds: True
+
+    def fake_tilt(px: float) -> bool:
+        start_drags.append(px)
+        start_bot.feed.pitch = max(
+            160,
+            min(
+                4160, round(start_bot.feed.pitch + px * CAMERA_PITCH_UNITS_PER_DRAG_PX)
+            ),
+        )
+        return True
+
+    start_bot._send_camera_tilt = fake_tilt
+    assert start_bot._rotate_camera_at_start() is True
+    match = _re.search(r"target (\d+)", logs[0])
+    assert match is not None
+    target = int(match.group(1))
+    assert 2364 <= target <= 2820  # 2592 +/- 5 degrees (227.6 units)
+    assert start_drags and start_drags[0] > 0  # raise from 2104 toward mid-angle
+    assert abs(start_bot.feed.pitch - target) <= 60
+    assert start_bot.stats.steers == 1
+    assert "startup" in logs[0] and "mid-angle" in logs[0]
+    assert start_bot._startup_camera_done is True
+    calls = len(start_drags)
+    assert start_bot._rotate_camera_at_start() is False
+    assert len(start_drags) == calls
+
+    # Without feed telemetry: drag up to the min clamp, then raise to target.
+    fallback_drags: list[float] = []
+    fallback_bot = object.__new__(GoblinBot)
+    fallback_bot.rotate_camera_start = True
+    fallback_bot._startup_camera_done = False
+    fallback_bot.rng = _random.Random(7)
+    fallback_bot.stats = BotStats()
+    fallback_bot.require_foreground = True
+    fallback_bot.log = lambda _m: None
+    fallback_bot._sleep = lambda _seconds: True
+    fallback_bot._send_camera_tilt = lambda px: fallback_drags.append(px) or True
+    assert fallback_bot._rotate_camera_at_start() is True
+    assert fallback_drags[0] == -380.0
+    assert 175.0 <= fallback_drags[1] <= 235.0
+
+    # Disabled option never tilts.
+    off_bot = object.__new__(GoblinBot)
+    off_bot.rotate_camera_start = False
+    off_bot._startup_camera_done = True
+    off_bot._send_camera_tilt = lambda px: pytest.fail("must not tilt")
+    assert off_bot._rotate_camera_at_start() is False
+    # A failed tilt (e.g. focus lost) is retried later, not marked done.
+    fail_bot = object.__new__(GoblinBot)
+    fail_bot.rotate_camera_start = True
+    fail_bot._startup_camera_done = False
+    fail_bot.rng = _random.Random(6)
+    fail_bot.stats = BotStats()
+    fail_bot.require_foreground = True
+    fail_bot.log = lambda _m: None
+    fail_bot._send_camera_tilt = lambda px: False
+    assert fail_bot._rotate_camera_at_start() is False
+    assert fail_bot._startup_camera_done is False
+
+    # Camera tilt dispatch: background posts down/up tilts; cursor mode does
+    # real middle drags from inside the viewport (dy > 0 down, dy < 0 up).
+    class TiltMouse:
+        def __init__(self) -> None:
+            self.tilts: list[tuple[int, float]] = []
+            self.drags: list[tuple[int, int, int, int]] = []
+
+        def tilt_camera(self, direction: int, pixels: float) -> bool:
+            self.tilts.append((direction, pixels))
+            return True
+
+        def middle_drag(self, x: int, y: int, dx: int, dy: int) -> bool:
+            self.drags.append((x, y, dx, dy))
+            return True
+
+    bg_bot = object.__new__(GoblinBot)
+    bg_bot.require_foreground = False
+    bg_bot.mouse = TiltMouse()
+    bg_bot._focus_ok = lambda: True
+    assert bg_bot._send_camera_tilt(120.0) is True
+    assert bg_bot._send_camera_tilt(-90.0) is True
+    assert bg_bot.mouse.tilts == [(1, 120.0), (-1, 90.0)]
+    assert bg_bot._send_camera_tilt(0.0) is False
+
+    fg_bot = object.__new__(GoblinBot)
+    fg_bot.require_foreground = True
+    fg_bot.mouse = TiltMouse()
+    fg_bot.rng = _random.Random(4)
+    fg_bot._focus_ok = lambda: True
+    fg_bot._refresh_offset = lambda: (100, 50, 1000, 800)
+    assert fg_bot._send_camera_tilt(120.0) is True
+    (x, y, dx, dy) = fg_bot.mouse.drags[0]
+    assert dx == 0 and dy == 120
+    assert 600 <= x <= 660 and 210 <= y <= 250
+    assert fg_bot._send_camera_tilt(-120.0) is True
+    (x, y, dx, dy) = fg_bot.mouse.drags[1]
+    assert dx == 0 and dy == -120
+    assert 600 <= x <= 660 and 650 <= y <= 690
+    fg_bot._focus_ok = lambda: False
+    assert fg_bot._send_camera_tilt(120.0) is False
+    assert len(fg_bot.mouse.drags) == 2
+
+
+def test_robot_camera_turn_cursor_mode_uses_arrow_keys(monkeypatch) -> None:
+    import opencvbot.bot as bot_mod
+    from opencvbot.bot import GoblinBot
+
+    presses: list[tuple[int, float]] = []
+    monkeypatch.setattr(
+        bot_mod.wininput,
+        "press_key",
+        lambda key, hold=0.08: presses.append((key, round(hold, 2))),
+    )
+    import random as _random
+
+    bot = object.__new__(GoblinBot)
+    bot.require_foreground = True
+    bot.rng = _random.Random(1)
+    bot._focus_ok = lambda: True
+    assert bot._send_camera_turn(1, 0.30) is True
+    assert bot._send_camera_turn(-1, 0.20) is True
+    right = [h for k, h in presses if k == bot_mod.wininput.VK_RIGHT]
+    left = [h for k, h in presses if k == bot_mod.wininput.VK_LEFT]
+    # Eased arrow-key bursts: 4 short holds per turn summing to the whole turn.
+    assert len(right) == 4 and len(left) == 4
+    assert sum(right) == pytest.approx(0.30, abs=0.02)
+    assert sum(left) == pytest.approx(0.20, abs=0.02)
+    assert right[0] < max(right) and left[0] < max(left)
+    count = len(presses)
+    bot._focus_ok = lambda: False
+    assert bot._send_camera_turn(1, 0.30) is False
+    assert len(presses) == count
+
+
+def test_background_mode_pauses_when_real_cursor_is_over_the_game(monkeypatch) -> None:
+    import opencvbot.bot as bot_mod
+    from opencvbot.bot import GoblinBot
+
+    logs: list[str] = []
+    bot = object.__new__(GoblinBot)
+    bot.require_foreground = False
+    bot.hwnd = 1234
+    bot._last_focus_log = 0.0
+    bot.log = logs.append
+    monkeypatch.setattr(bot_mod.win32, "is_cursor_in_window", lambda _hwnd: True)
+    assert bot._focus_ok() is False
+    assert len(logs) == 1 and "cursor" in logs[0].lower()
+    # Throttled: a second immediate check does not spam the log.
+    assert bot._focus_ok() is False and len(logs) == 1
+    monkeypatch.setattr(bot_mod.win32, "is_cursor_in_window", lambda _hwnd: False)
+    assert bot._focus_ok() is True
+
+
+def test_cursor_in_window_checks_what_is_under_the_cursor(monkeypatch) -> None:
+    import types
+
+    from opencvbot import win32
+
+    if not win32.IS_WINDOWS:
+        pytest.skip("Windows-only helper")
+    monkeypatch.setattr(win32, "get_client_rect", lambda _hwnd: (100, 100, 400, 300))
+    monkeypatch.setattr(win32, "cursor_position", lambda: (150, 150))
+    state = {"under": 555, "roots": {555: 999, 777: 329336, 329336: 329336}}
+
+    def window_from_point(_point):
+        return state["under"]
+
+    def get_ancestor(hwnd, _flag):
+        return state["roots"][hwnd]
+
+    fake_user32 = types.SimpleNamespace(
+        WindowFromPoint=window_from_point, GetAncestor=get_ancestor
+    )
+    monkeypatch.setattr(
+        win32.ctypes, "windll", types.SimpleNamespace(user32=fake_user32)
+    )
+    # Cursor over a covering full-screen app (different root) -> not ours.
+    assert win32.is_cursor_in_window(329336) is False
+    # Cursor over RuneLite's own window -> ours -> background bot pauses.
+    state["under"] = 777
+    assert win32.is_cursor_in_window(329336) is True
+    # Outside the client rectangle at all.
+    monkeypatch.setattr(win32, "cursor_position", lambda: (900, 900))
+    assert win32.is_cursor_in_window(329336) is False
+
+
+def test_tree_candidates_find_canopies_in_real_scene() -> None:
+    frame = cv2.imread(str(FIXTURES / "woodcutting_scene.jpg"), cv2.IMREAD_COLOR)
+    assert frame is not None and frame.shape == (1032, 1920, 3)
+    candidates = tree_candidates(frame)
+    assert 3 <= len(candidates) <= 16
+    assert all(c.source == "tree" and c.score > 0 for c in candidates)
+    # The big oak (verified live with "Chop down Oak tree") and the smaller
+    # "Tree" canopy should both be proposed.
+    assert any(abs(c.x - 1020) <= 25 and abs(c.y - 320) <= 25 for c in candidates)
+    assert any(abs(c.x - 1229) <= 25 and abs(c.y - 738) <= 25 for c in candidates)
+    # A blank frame yields nothing; bad input raises.
+    assert tree_candidates(np.zeros((200, 300, 3), dtype=np.uint8)) == []
+    with pytest.raises(ValueError):
+        tree_candidates(cv2.cvtColor(frame[:50, :50], cv2.COLOR_BGR2GRAY))
+
+
+def test_kill_radius_is_anchored_at_start_position() -> None:
+    import time
+
+    from opencvbot.bot import GoblinBot
+    from opencvbot.plugin_feed import FeedPlayer, FeedSnapshot
+
+    def snap(px: int, py: int) -> FeedSnapshot:
+        return FeedSnapshot(
+            timestamp=time.time(),
+            game_state="LOGGED_IN",
+            canvas_w=1243,
+            canvas_h=781,
+            player=FeedPlayer(world_x=px, world_y=py),
+        )
+
+    bot = object.__new__(GoblinBot)
+    bot.kill_radius = 5.0
+    bot._start_world = None
+    start = snap(3200, 3200)
+    assert bot._within_kill_radius(start, 3204, 3203, 0)  # exactly 5 tiles
+    assert not bot._within_kill_radius(start, 3206, 3200, 0)
+    assert not bot._within_kill_radius(start, 3200, 3200, 1)  # wrong plane
+    # Player later strays away: still measured from the starting tile.
+    moved = snap(3260, 3260)
+    assert bot._within_kill_radius(moved, 3204, 3203, 0)
+    assert not bot._within_kill_radius(moved, 3260, 3260, 0)
+    bot.kill_radius = 0.0
+    assert bot._within_kill_radius(moved, 3900, 3900, 0)  # 0 = unlimited

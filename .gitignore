@@ -5,6 +5,7 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+runelite_plugin/build/
 
 # Testing and linting
 .pytest_cache/
@@ -27,3 +28,6 @@ logs/
 # Operating system
 Thumbs.db
 .DS_Store
+
+# Bot user data (recorded routes / bank macros)
+opencvbot_data/

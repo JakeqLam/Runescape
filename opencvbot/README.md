@@ -1,0 +1,334 @@
+# opencvbot — OpenCV OSRS bot suite
+
+Tkinter control panel + three selectable bots built on hover-tooltip verified
+targeting, humanised mouse input and optional Target Lens JSON/overlay data from
+RuneLite.
+
+| Bot | What it does |
+| --- | --- |
+| **Combat Fighter** | Picks monsters from the Target Lens feed/lens boxes (or screen CV fallback), hover-verifies the tooltip, confirms the attack, tracks the kill by NPC index, and loots drops from the OSRS Wiki loot database via the Target Lens item lens. |
+| **Woodcutting** | Uses Target Lens tree objects when available (or foliage colour detection), verifies `Chop down Oak tree` / `Chop down Tree`, chops, and after a configurable time replays a recorded **bank macro** (walk to bank, open, deposit, walk back). |
+| **Travel** | Replays a recorded **route** between cities: minimap clicks stored relative to the minimap centre + screen clicks for doors/obstacles, with humanised timing. |
+
+> **Use at your own risk.** Automation violates Jagex's rules and can get your
+> account banned. Breaks, PlayerSense and humanised movement only reduce obvious
+> patterns; they do not make botting safe.
+
+## Quick start
+
+```powershell
+# Control panel from source (or double-click dist\OSRS OpenCV Bot.exe)
+uv run --locked python -m opencvbot.gui
+
+# Combat CLI (F12 / Ctrl+C stops)
+uv run --locked python -m opencvbot.tools.run_bot --monster goblin
+uv run --locked python -m opencvbot.tools.run_bot --background --monster goblin
+
+# Capture a monster hover word (adds it to the combat picker after Refresh)
+uv run --locked python -m opencvbot.tools.capture_hover --at 886,392 --name chicken
+
+# Checks and rebuilds (close a running exe before rebuilding)
+uv run --locked pytest -q opencvbot/tests
+uv run --locked ruff check opencvbot --no-cache
+powershell -ExecutionPolicy Bypass -File runelite_plugin\build.ps1 -Install
+powershell -ExecutionPolicy Bypass -File opencvbot\build_exe.ps1
+```
+
+The game must be logged in and RuneLite visible (not minimised). The rebuilt
+one-file exe is `dist\OSRS OpenCV Bot.exe` (~67.8 MB, windowed, no console).
+
+## Target Lens plugin integration
+
+`opencvbot/runelite.py` installs the bundled plugin and launcher agent and
+configures RuneLite's launcher settings, but **never launches RuneLite itself**:
+
+- copies `opencvbot/assets/target-lens.jar` →
+  `%USERPROFILE%\.runelite\sideloaded-plugins\target-lens.jar`;
+- installs `target-lens-agent.jar` and downloads/caches the full
+  `runelite-api-<version>.jar` + `jagexauth-0.3.jar` in
+  `%USERPROFILE%\.runelite\target-lens-libs` when missing;
+- merges `--developer-mode` into `clientArguments` and `-ea` +
+  `-javaagent:...\target-lens-agent.jar` into `jvmArguments` in
+  `%LOCALAPPDATA%\RuneLite\settings.json` (existing entries preserved).
+
+Start RuneLite from the **Jagex Launcher** (Play → RuneLite) or, for optional
+development, `runelite_plugin\run_dev.ps1`. After changing the Java plugin,
+run `runelite_plugin\build.ps1 -Install` and **restart RuneLite** so the new jar
+loads. See [`../runelite_plugin/README.md`](../runelite_plugin/README.md) for the
+JSON schema, overlay colors, reachability and launcher details.
+
+When the plugin feed is fresh, the bot uses it as the primary source; if the
+file is missing, stale or malformed it falls back to the screen-only
+minimap/motion/colour detector. The plugin's overlay draws enemy boxes cyan
+(orange when targeting you) with a `+` crosshair; **Draw target boxes** must stay
+on for lens-box vision. Unreachable entries are shown in magenta with an X and
+are ignored by the bot.
+
+## Combat Fighter (`bot.py` + `bots/combat.py`)
+
+- **Lens-box targeting:** detects cyan/orange Target Lens boxes with `+` in a
+  fresh viewport capture, matches each to the live feed NPC, filters by layout
+  exclusions, the **kill radius**, `reachable`, cached unreachable/rejected spots
+  and per-look tried indexes. Targets are chosen randomly with proximity
+  weighting toward the cursor **and** the player, preferring stationary NPCs,
+  with at most 2 box attempts per look.
+- **Kill radius anchored at start:** `Kill radius (tiles from start)` (default
+  **8**, 0 = no limit) measures every candidate NPC/item against the player's
+  world tile when the bot started (via Target Lens world coordinates), not the
+  player's current position. The bot therefore stops chasing monsters as it
+  drifts and stays near respawning spots; items outside the radius are not
+  looted. The screen-only fallback approximates the radius around the current
+  viewport centre (~40 px/tile). The old `max_target_distance` option is gone.
+- **Human-like aim and verification:** picks a small random point inside the
+  monster hull (capped at ±5 px), smoothly hovers, confirms the tooltip, and
+  falls back to the exact `+` crosshair point if the jittered hover misses. A
+  fresh-feed check right before clicking aborts/skips targets that died, became
+  engaged by another player, became unreachable or moved away.
+- **Attack confirmation and navigation:** Target Lens exports
+  `player.targeting` (current NPC index) and `player.anim`. The bot confirms an
+  attack engaged when `player.targeting_index == npc_index`; if the player only
+  walked to a spot (or the monster moved while approaching), it waits while
+  moving and, once stationary/adjacent, re-hovers the monster at its fresh feed
+  position, verifies the tooltip again and re-clicks (up to 5 retries). After
+  the reaction pause, a target that shifted >3.5 px is followed to its fresh
+  position and clicked there instead of being discarded. Aborted attempts rescan
+  immediately (no `between_kills` pause); only real attack clicks get that pause.
+- **Kill tracking / one kill at a time:** polls the feed for the NPC index
+  disappearing/marked dead (fast polling 0.22-0.34 s, then 0.18-0.30 s once
+  engaged). It **never times out and moves on while the tracked NPC is still
+  alive/aggroed**: if the NPC is temporarily missing from the feed while
+  `player.targeting` still points at it, or if the target becomes temporarily
+  unreachable, it keeps waiting/retrying; if the feed vanishes mid-fight,
+  tooltip polling around the hit spot runs until the target is gone. If the
+  click actually engaged a different live monster (overlapping NPCs at the
+  click point) or auto-retaliate switched targets, the bot **adopts the NPC in
+  `player.targeting` and finishes it** instead of re-clicking another monster;
+  the main loop also refuses to acquire a new target while `player.targeting`
+  points at any live/approaching NPC. Target Lens keeps the interacting NPC in
+  the feed even if it is momentarily off-canvas so kill checks remain reliable.
+  Only after the kill is confirmed does it loot and consider another monster.
+  The old `"I can't reach that!"` chat check remains as a safety net and
+  blacklists the spot for 60 s.
+- **Loot pickup:** after a named-monster kill, uses Target Lens `items` near the
+  kill point filtered by the monster loot DB and selected loot mode, hover/click
+  at `item.screen_hit` (`[lensitem]` log). Unreachable items are skipped. Old
+  hover-word/minimap-grid loot probing remains as fallback when the feed is
+  unavailable. Loot pickup is skipped for `any attackable monster` because the
+  loot DB is per monster.
+- **Monster picker:** starts with **`any attackable monster`** (generic `Attack`
+  tooltip word) plus named monsters from `assets/hover` (non-monster/loot/tree
+  words filtered out). Add a monster with `tools/capture_hover.py --at X,Y
+  --name <monster> --auto`.
+- **Startup mid-angle camera:** by default the bot sets the camera pitch
+  halfway between third-person (1024 ? 22.5?) and top-down (4160 ? 91.4?) =
+  **2592 units (~57?)**, with a random **?5?** offset each start (OSRS uses a
+  14-bit angle where 16384 units = 360?). It reads `canvas.camera_pitch` from
+  the Target Lens feed and drags the middle mouse button (real drag in cursor
+  mode, posted drag in background mode) in a closed loop until the pitch is
+  within tolerance; without feed telemetry it clamps to the minimum pitch and
+  raises to approximately the target angle. No horizontal turn is made.
+  Controlled by **Mid-angle camera at startup** (persisted).
+- **Occasional camera pitch rotation:** the Antiban tab checkbox
+  **Occasional camera pitch rotation (+/-10 deg, up/down only)** (on by default)
+  periodically tilts the camera pitch to a random point within **?10?** of the
+  startup mid-angle pitch, roughly every 1–2.5 minutes while not fighting.
+  Only up/down pitch is adjusted, never side-to-side/yaw, so it mimics a human
+  adjusting their view instead of sweeping. Uncheck to keep the camera fixed.
+  No other random mouse/camera movement happens while waiting under an active
+  Target Lens feed.
+- **Idle behaviour:** when the feed is active and nothing is visible, the bot
+  waits quietly (`_feed_idle_wait`; no drift/patrol/camera wandering), with
+  configured short idle breaks only. The screen fallback uses minimap NPC/red
+  item dots, camera steering/patrol (`pathing.py`, `minimap.py`) and escalating
+  hover probes.
+- **Humanisation:** `antiban.py` provides `human_path` (Fitts timing, cubic
+  Bezier curves, minimum-jerk velocity, tremor, overshoot/correction),
+  WindMouse compatibility, `HumanMouse` cursor mode, `BackgroundMouse` posted
+  input, `AntibanPolicy`, short `BreakScheduler` and `LongBreakScheduler`;
+  PlayerSense's `mouse_speed_bias` scales the input speed.
+- **Idle breaks:** the Antiban tab exposes `Idle break: after [min] minutes,
+  for [sec] seconds (0 = off)` (defaults 4 min / 15 s). Short idle breaks are
+  randomly **?25%** around those values and honoured by combat, woodcutting
+  and travel; setting both to 0 disables them.
+- **Scheduled breaks:** GUI row `Scheduled break: after [min] minutes, for a
+  duration of [min] minutes (0 = off)`. Each break interval and duration is
+  randomized ±1–30 minutes around the configured values (minimum 1 minute);
+  combat and woodcutting honour long breaks with no input while paused.
+- **PlayerSense:** `playersense.py` persists a per-account profile in
+  `opencvbot_data/player_sense.json`; deterministic traits tune `AntibanPolicy`
+  timing/mouse speed, and the GUI logs a `PlayerSense ...` summary at start.
+  The Antiban tab **Edit PlayerSense...** dialog lets you adjust every trait
+  multiplier (clamped to its range), save edits, or re-roll a fresh random
+  profile like RuneMate's PlayerSense.
+
+## Control panel (`gui.py`)
+
+- **Main screen:** live status (window, size, foreground/background, hover words,
+  templates, route/bank macro counts), Target Lens status, and one card per bot
+  with description/requirements and **Open →**.
+- **Bot pages (Bot / Antiban tabs):** `? All bots` returns to the picker (stop
+  the bot first). Each bot page has two tabs:
+  - **Bot** ? the actual bot options (monster/loot/kill radius/camera for
+    combat, tree/bank options for woodcutting, route/repeat for travel) and
+    recording buttons.
+  - **Antiban** — per-bot antiban details (`BotSpec.antiban_details`) plus the
+    shared antiban options: input mode (cursor/background), scheduled break
+    after/for minutes, idle break after/for seconds, the occasional camera
+    pitch rotation checkbox, and a **PlayerSense** card with **Edit
+    PlayerSense...** (trait sliders, Save, Re-roll random). PlayerSense,
+    humanised paths, hover verification, quiet-feed waiting and break jitter
+    are described there for each bot.
+  START/STOP, counters and the scrollable log stay below the tabs. The old
+  Duration, Max attacks/actions and Max probes per scan fields were removed:
+  the bot runs until stopped and always finishes the current kill. F9 stops a
+  recording; F12 stops a running bot.
+- **Recorder dialogs:** Travel **Record new route** and Woodcutting **Record
+  bank macro** open a small topmost dialog; record real mouse clicks in RuneLite,
+  press F9 or Stop & save. Clicks carry their delays; manual clicks use WindMouse
+  timing with jittered delays.
+- **Persistent settings:** Antiban options (input mode, scheduled break
+  after/for, idle break after/for, occasional camera rotation) and every bot
+  page's option values are saved in `gui_settings.json` on Start, Stop, Back to
+  bots, window close, and when a run-setting field loses focus/Enter. When
+  frozen the folder is the stable per-user
+  `%LOCALAPPDATA%\OSRS OpenCV Bot\opencvbot_data` (so exe rebuilds no longer
+  wipe break settings; legacy `dist\opencvbot_data` is migrated); running from
+  source uses repo-root `opencvbot_data/`. `%OPENCVBOT_DATA%` overrides the
+  folder. Missing/corrupt files fall back to defaults.
+- **Storage:** `storage.py` reads/writes `gui_settings.json` and
+  `macros.json` in the same user data folder.
+- **Input modes:** cursor `SendInput` (game must be foreground; own panel
+  pauses instead of stealing focus) or background posted messages (game can be
+  unfocused; real cursor must stay off the RuneLite window or background mode
+  pauses). Background mode is **not** a lower-risk input method.
+
+## Woodcutting (`bots/woodcutting.py`)
+
+- **Target Lens trees:** when the feed is active, candidates are exported tree
+  objects with a `Chop down` action matching the selected tree word and
+  `reachable=true`; boxes are tried in random order and hover-verified. No tree
+  box in view → quiet wait, no camera/mouse wandering.
+- **Fallback detection:** canopy foliage HSV mask/connected components ranked by
+  size and proximity; hover verification confirms `oak` / `tree` tooltips using
+  captured hover words (`oak.png`, `tree.png`).
+- **Chopping and banking:** reaction pause → click verified tree → wait → rescan
+  (depleted stumps stop matching, so the bot moves on). Every `Chop seconds per
+  bank trip` (default 90 s) it replays the selected recorded **Bank macro** if
+  one is chosen. Needs an axe equipped or in inventory; banking is time-based and
+  does not read the inventory/log count.
+
+## Travel (`bots/travel.py`)
+
+- Replays recorded routes repeatedly: clicks inside the minimap circle are stored
+  as `(u, v)` offsets from the minimap centre (normalised by minimap radius), so
+  they stay valid across window sizes; other clicks are stored as client
+  width/height fractions (doors, obstacles, UI buttons). Delays are jittered
+  ±12% and movement uses the selected input backend.
+
+## Project layout
+
+```text
+opencvbot/
+  gui.py               # Tkinter control panel: bot picker, pages, recorder, settings/log
+  bots/
+    __init__.py        # registry: list_specs() -> [combat, woodcutting, travel]
+    base.py            # BotSpec, OptionField, BotRunContext, Tally, hover-word helpers
+    combat.py          # Combat runner: options + GoblinBot wiring
+    woodcutting.py     # tree candidates + chopping + bank macro replay
+    travel.py          # recorded route playback
+  bot.py               # GoblinBot combat loop, lens boxes, attack tracking, loot, breaks
+  lens.py              # target-lens cyan/orange box + crosshair detector
+  plugin_feed.py       # typed reader/validator for ~/.runelite/target-lens.json
+  playersense.py       # persistent per-account behavioural profile
+  runelite.py          # plugin/agent install + RuneLite/Jagex Launcher configuration
+  antiban.py           # human_path, WindMouse, HumanMouse/guard/policy, break schedulers
+  background.py        # posted-message (PostMessage) mouse backend + posted camera drags
+  input.py             # SendInput mouse/keyboard primitives
+  win32.py             # window discovery/focus/capture, AWT canvas lookup, key state
+  layout.py            # HUD exclusion zones and minimap geometry
+  minimap.py           # minimap NPC/item dots, projection/steering/patrol math
+  candidates.py        # zoom-agnostic motion + multi-scale colour candidates
+  vision.py            # template matcher, NMS, gold-blob detector, annotation
+  hover.py             # hover word templates (+@variants), masks, masked NCC
+  probe.py             # HoverScanner + VerifiedTarget
+  chat.py              # chatbox "I can't reach that!" detection
+  loot.py              # loot DB loader + select_loot by mode
+  macro.py             # MacroRecorder/play_macro (minimap + screen clicks)
+  storage.py           # user data dir, gui_settings.json, macros.json
+  pathing.py           # SearchPath camera/pause search behaviour
+  tools/               # run_ui, run_bot, capture_hover, capture_template,
+                       # detect_preview, update_loot_db
+  assets/              # hover words, templates, chat template, loot_tables.json,
+                       # icon.ico, bundled target-lens*.jar
+  tests/               # pytest suite + live/reference fixtures
+opencvbot_gui.spec, build_exe.ps1   # PyInstaller one-file GUI build
+runelite_plugin/       # Target Lens Java plugin + launcher agent + build/run scripts
+```
+
+### Adding content
+
+See [`../README.md`](../README.md) and [`../AGENTS.md`](../AGENTS.md) for what a
+new bot/asset/plugin field needs. In short: add a `BotSpec` under `bots/` and
+register it; add hover/template assets with the capture tools; parse new plugin
+JSON in `plugin_feed.py` with backward-compatible defaults; add focused tests
+using `object.__new__(GoblinBot)` with mocked capture/mouse/feed where possible.
+
+## Assets and capture tools
+
+- **Hover words** (`assets/hover/`): `attack.png`, `goblin.png` (+
+  `goblin@live.png` variant), `oak.png`, `tree.png` and their derived masks.
+  `HoverVerifier` loads `<label>.png` / `<label>@variant.png` and uses
+  `<stem>_mask.png` if present; missing masks are derived from glyph pixels.
+  Search band is pixel-anchored (`x 0–840, y 22–68`); templates are tried at
+  horizontal scales `0.98 / 1.0 / 1.04` with masked zero-mean NCC.
+- **Capture tools:** `tools/capture_hover.py` hovers a point, saves the tooltip
+  strip and slices a word (or `--auto` slices the monster name after `Attack`);
+  `tools/capture_template.py` saves sprite templates; `tools/detect_preview.py`
+  runs offline/live detection previews; `tools/update_loot_db.py` refreshes
+  `assets/loot_tables.json` from the OSRS Wiki API.
+- **Templates** (`assets/templates/`): `goblin_*.png` sprite templates used by
+  `TemplateMatcher`/`GoblinVision`; the label is the prefix before `_`.
+- **Loot DB** (`assets/loot_tables.json`): goblin, chicken, cow, giant rat,
+  giant spider, duck; modes are `Coins only`, `Coins & valuables (skip bones)`
+  (default), `All drops (including bones)`.
+- **Chat template** (`assets/chat/reach_fail.png`): `"I can't reach that!"`.
+
+## Tests and builds
+
+- Test suite: `opencvbot/tests` (143 tests at the latest run). Live-window
+  tests skip when RuneLite is closed or minimised.
+- `runelite_plugin/build.ps1 [-Install]` compiles Java 11 sources against the
+  installed RuneLite jars, builds `target-lens.jar` + `target-lens-agent.jar`,
+  copies them into `opencvbot/assets/`, and with `-Install` sideloads the plugin
+  and agent into `%USERPROFILE%\.runelite/`.
+- `opencvbot/build_exe.ps1` runs the plugin build, clears `build/` and `dist/`,
+  and builds `dist\OSRS OpenCV Bot.exe` with PyInstaller using
+  `opencvbot_gui.spec`.
+
+## Known limitations
+
+- **Recorded navigation:** travel routes and bank trips are recorded clicks, not
+  world-map pathfinding; if the bank UI/route obstacles change, re-record them.
+  Woodcutting banking is time-based and does not read inventory/log counts.
+- **Loot pickup:** needs a named monster for the loot DB; old fallback pickup
+  requires per-item hover words. Target Lens item lens needs no item words.
+- **Resolution/scaling:** HUD masks, hover band, minimap geometry and chat
+  template are pixel-anchored for tested RuneLite sizes; changing interface
+  scaling/DPI requires recapturing hover words and re-measuring constants.
+- **Plugin feed / jar freshness:** after rebuilding the Java plugin, RuneLite
+  must be restarted. If the live feed lacks `player.targeting`, the bot logs an
+  outdated-plugin warning and runs without attack confirmation/retry. Reachability
+  is a collision-map flood fill on the current plane; it ignores teleports and
+  scripted shortcuts, so the `"I can't reach that!"` chat blacklist remains as a
+  fallback.
+- **Exe bundles assets:** new hover words/templates or plugin jars require a
+  rebuild (or running from source). Saved user data lives in
+  `%LOCALAPPDATA%\OSRS OpenCV Bot\opencvbot_data` for the frozen exe (or
+  repo-root `opencvbot_data/` from source): `gui_settings.json`, `macros.json`,
+  `player_sense.json`. `%OPENCVBOT_DATA%` overrides the folder.
+- **Background mode:** leaves the real cursor free but is not lower ban risk;
+  background input pauses while the real cursor is over the RuneLite window.
+- **RuneLite must be running, logged in and visible** for live capture/input.
+- **Target Lens plugin must be enabled** with **Draw target boxes** on for
+  lens-box vision; otherwise the bot can still use the JSON feed hit points (if
+  the feed is active) or the screen CV fallback.

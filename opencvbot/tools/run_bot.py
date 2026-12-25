@@ -1,0 +1,177 @@
+"""Run the hover-verified goblin bot on the live RuneLite client.
+
+Example (run from the repository root)::
+
+    uv run python -m opencvbot.tools.run_bot --duration 60
+
+The bot brings the game window to the foreground, then loops: hover-probe
+candidates, confirm the ``Goblin`` tooltip, click, wait for the kill, and loot
+gold piles when a ``coins`` hover template exists.  Press F12 (or Ctrl+C) to
+stop early.  ``--max-attacks N`` stops after N attacks, ``--duration SECONDS``
+after a time limit.
+"""
+
+from __future__ import annotations
+
+import argparse
+import random
+import sys
+from pathlib import Path
+
+from opencvbot import win32
+from opencvbot.antiban import HumanMouse
+from opencvbot.bot import GoblinBot
+from opencvbot.hover import DEFAULT_HOVER_DIR, HoverVerifier
+from opencvbot.probe import HoverScanner
+from opencvbot.vision import DEFAULT_TEMPLATES_DIR, GoblinVision
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="python -m opencvbot.tools.run_bot",
+        description="Hover-verified goblin bot: verify targets via the OSRS tooltip, attack and loot.",
+    )
+    parser.add_argument(
+        "--duration", type=float, default=60.0, help="seconds to run (default 60)"
+    )
+    parser.add_argument(
+        "--max-attacks", type=int, default=None, help="stop after this many attacks"
+    )
+    parser.add_argument("--templates-dir", type=Path, default=DEFAULT_TEMPLATES_DIR)
+    parser.add_argument("--hover-dir", type=Path, default=DEFAULT_HOVER_DIR)
+    parser.add_argument(
+        "--layout", choices=("auto", "resizable", "fixed", "none"), default="auto"
+    )
+    parser.add_argument(
+        "--max-probes", type=int, default=18, help="hover probes per scan (default 18)"
+    )
+    parser.add_argument("--max-candidates", type=int, default=24)
+    parser.add_argument(
+        "--speed", type=float, default=1.0, help="mouse speed multiplier"
+    )
+    parser.add_argument(
+        "--probe-speed", type=float, default=1.2, help="hover speed multiplier"
+    )
+    parser.add_argument(
+        "--seed", type=int, default=None, help="RNG seed (default: system randomness)"
+    )
+    parser.add_argument(
+        "--title",
+        action="append",
+        dest="titles",
+        help="window title substring (repeatable; default RuneLite / Old School RuneScape)",
+    )
+    parser.add_argument(
+        "--monster",
+        default="goblin",
+        help="hover word of the monster to hunt, e.g. goblin (must exist in assets/hover)",
+    )
+    parser.add_argument(
+        "--background",
+        action="store_true",
+        help="send mouse input as window messages (PostMessage) and leave the real cursor free",
+    )
+    args = parser.parse_args(argv)
+
+    win32.enable_dpi_awareness()
+    titles = tuple(args.titles) if args.titles else win32.DEFAULT_TITLE_HINTS
+    hwnd = win32.find_game_window(title_hints=titles)
+    if hwnd is None:
+        print(
+            "No RuneLite / Old School RuneScape window found (or it is minimised). "
+            "Restore the client and try again.",
+            file=sys.stderr,
+        )
+        return 2
+
+    print(f"window {hwnd:#x} {win32.get_window_title(hwnd)!r}")
+    if not args.background:
+        if not win32.focus_window(hwnd):
+            print(
+                "warning: could not focus the game window yet; the bot will keep trying"
+            )
+        print(f"foreground: {win32.is_foreground(hwnd)}")
+    else:
+        print(
+            "background input mode: using posted window messages (real cursor stays free)"
+        )
+
+    monster = args.monster.strip().lower()
+    try:
+        vision = GoblinVision(templates_dir=args.templates_dir)
+        verifier = HoverVerifier(args.hover_dir)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"cannot load assets: {exc}", file=sys.stderr)
+        return 2
+    if not vision.has_goblin_templates:
+        print(
+            "warning: no goblin_*.png templates loaded; hover probing will still work",
+            file=sys.stderr,
+        )
+    if monster not in verifier.labels():
+        print(
+            f"error: no {monster!r} hover word template in {args.hover_dir} "
+            f"(available: {verifier.labels() or 'none'}). Capture one with "
+            "tools/capture_hover.py.",
+            file=sys.stderr,
+        )
+        return 2
+    loot_words = [w for w in verifier.labels() if w != monster]
+    print(
+        f"assets: {vision.matcher.count('goblin')} goblin templates, "
+        f"monster {monster!r}, hover words {verifier.labels()}, "
+        f"loot hover words {loot_words or 'none yet (coins missing)'}"
+    )
+
+    rng = random.Random(args.seed) if args.seed is not None else random.Random()
+
+    if args.background:
+        from opencvbot.background import BackgroundMouse
+
+        def bg_guard() -> bool:
+            return not win32.is_key_down(win32.VK_F12)
+
+        mouse = BackgroundMouse(hwnd, guard=bg_guard, rng=rng, speed=args.speed)
+    else:
+
+        def guard() -> bool:
+            return win32.is_foreground(hwnd) and not win32.is_key_down(win32.VK_F12)
+
+        mouse = HumanMouse(guard=guard, rng=rng, speed=args.speed)
+    try:
+        with win32.WindowCapture(hwnd) as capture:
+            rect = win32.get_client_rect(hwnd)
+            offset = (rect[0], rect[1]) if rect is not None else (0, 0)
+            scanner = HoverScanner(
+                mouse=mouse,
+                grab=capture.grab,
+                verifier=verifier,
+                offset=offset,
+                rng=rng,
+                max_probes=args.max_probes,
+                max_candidates=args.max_candidates,
+                probe_speed=args.probe_speed,
+            )
+            bot = GoblinBot(
+                hwnd=hwnd,
+                capture=capture,
+                mouse=mouse,
+                vision=vision,
+                verifier=verifier,
+                scanner=scanner,
+                rng=rng,
+                logger=lambda message: print(f"[bot] {message}", flush=True),
+                layout=args.layout,
+                monster=monster,
+                require_foreground=not args.background,
+            )
+            stats = bot.run(duration=args.duration, max_attacks=args.max_attacks)
+    except KeyboardInterrupt:
+        print("\ninterrupted")
+        return 130
+    print("done: " + stats.summary())
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,242 @@
+# Target Lens — local RuneLite plugin
+
+A small read-only RuneLite plugin used by the OpenCV OSRS bots. Every client
+tick/render it snapshots the local player, nearby NPCs, interactable objects and
+ground items from the RuneLite API and writes a JSON file (~20×/second) with
+screen-space hulls and click points. The optional overlay draws boxes/labels.
+It **never** clicks, moves the mouse, sends keys or modifies the game.
+
+## Source layout
+
+```text
+src/main/java/targetlens/
+  TargetLensPlugin.java    # capture NPCs/objects/items, JSON writer, feed logic
+  TargetLensConfig.java    # six visible checkboxes + hidden advanced defaults
+  TargetLensOverlay.java   # boxes, +/X crosshairs and labels
+  ReachabilityMap.java     # collision-map flood fill (reachable flags)
+src/agent/java/targetlens/
+  LauncherAgent.java       # Jagex Launcher / normal launcher compatibility agent
+build.ps1                  # compile Java 11, build jars, bundle/install
+run_dev.ps1                # optional manual developer-mode launcher
+```
+
+## What it exports
+
+Default file: `%USERPROFILE%\.runelite\target-lens.json` (configurable through
+the hidden `outputPath` setting). Written atomically at ~20 Hz while the client
+ticks, including when the window is covered.
+
+```json
+{
+  "plugin": "target-lens",
+  "version": 1,
+  "ts": 1798097573693,
+  "game_state": "LOGGED_IN",
+  "canvas": {
+    "w": 1243, "h": 781,
+    "screen_x": 379, "screen_y": 166,
+    "viewport_x": 0, "viewport_y": 0,
+    "camera_yaw": 2786, "camera_pitch": 1024, "tick": 42
+  },
+  "player": {
+    "name": "Qwilogo", "world": [3222, 3219], "plane": 0,
+    "hp": 250, "hps": 255, "targeting": -1, "anim": -1,
+    "hull": [620, 360, 25, 55],
+    "tile": [632, 430], "hit": [632, 388], "screen_hit": [1274, 612]
+  },
+  "npcs": [
+    {
+      "index": 7, "id": 100, "name": "Goblin", "category": "enemy",
+      "level": 2, "world": [3220, 3216], "plane": 0, "dist": 4,
+      "hp": 12, "hps": 255, "dead": false,
+      "targeting_me": false, "attackable": true, "reachable": true,
+      "anim": 618, "actions": ["Attack"],
+      "hull": [690, 470, 22, 42],
+      "tile": [700, 520], "hit": [700, 490],
+      "screen_hit": [1342, 714], "minimap": [1160, 96]
+    }
+  ],
+  "objects": [
+    {
+      "id": 1276, "kind": "game", "name": "Oak", "category": "tree",
+      "world": [3221, 3218], "plane": 0, "dist": 2, "reachable": true,
+      "actions": ["Chop down"],
+      "hull": [640, 350, 40, 55], "tile": [660, 420], "hit": [660, 378],
+      "screen_hit": [1302, 602]
+    }
+  ],
+  "items": [
+    {
+      "id": 995, "name": "Coins", "qty": 12, "owner": 1,
+      "world": [3221, 3217], "plane": 0, "dist": 1, "reachable": true,
+      "tile": [670, 430], "hit": [670, 430], "screen_hit": [1312, 654]
+    }
+  ]
+}
+```
+
+- `hull` is `[x, y, width, height]` in game-canvas pixels; `hit` is the hull
+  centre (fallback: tile polygon centre); `screen_hit` is `hit` converted to
+  desktop pixels through the canvas's `getLocationOnScreen()` (what the bot
+  posts/clicks).
+- `game_state` is the RuneLite `GameState` name; the bot only trusts
+  `LOGGED_IN`. `ts` is wall-clock milliseconds.
+- `canvas.camera_*` are raw client camera values (14-bit angle: 16384 units
+  = 360?; default third-person pitch is 1024 ? 22.5?); the bot reads
+  `camera_pitch` to set the startup third-person view. `canvas.viewport_*` are
+  the viewport offsets. `player.targeting` is the NPC index the player is currently
+  interacting with (`-1` when idle) and `player.anim` is the player's current
+  animation id. The bot uses `targeting` to confirm attack engagement.
+- `npcs` (max 64, nearest first): only categories enabled in the plugin
+  settings are exported — `enemy` (has an `Attack` op), `fishing` (fishing spot
+  NPCs), `bank` (bankers). Other NPCs are filtered out. Enemy NPCs that another
+  player is interacting with, or that are interacting with another player, are
+  omitted entirely so the bot never attacks someone else's monster.
+- `objects` (max 160, nearest first): interactable objects; only `tree`
+  (`Chop down`) and `bank` (`Bank`) categories are exported. Dead trees and
+  stumps are always rejected, even if named in filters.
+- `items` (max 128, nearest first): every ground item/drop on tiles around the
+  player; `owner` is the RuneLite ownership value (`1` = self).
+- The NPC the local player is currently interacting with (`player.targeting`)
+  is always included even if it is momentarily off-canvas or outside the normal
+  export distance, so the bot can keep tracking that fight until the kill
+  finishes rather than mistakenly treating it as despawned.
+- **`reachable`** is exported on every NPC, object and item. It comes from a
+  collision-map flood fill on the current plane starting at the player's scene
+  tile (cardinal + diagonal moves using RuneLite movement flags, including
+  orthogonal neighbour checks for diagonals — matching `WorldArea` movement
+  rules). An NPC needs any reachable tile in its footprint, an object needs a
+  reachable tile on or adjacent to its footprint, and an item needs its own
+  tile reachable. If the collision map is unavailable every entry defaults to
+  `true`.
+- **Overlay colors:**
+  - reachable enemies: cyan box + `+`, orange when targeting you; fishing blue;
+    banks gold; choppable trees green; ground items yellow; self-owned items
+    brighter yellow.
+  - **unreachable** entries: magenta box + `X` (never cyan/orange with `+`) and
+    an `unreachable` label, so lens-box OCR ignores them while they stay visible
+    for inspection.
+  - NPC/object labels include distance (`Goblin 3t`); items include quantity
+    (`Coins x12 2t`).
+
+## Plugin settings (RuneLite → Configuration → Target Lens)
+
+Only six checkboxes are visible; everything else stays hidden with defaults:
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| Show enemies (Attack) | on | Attackable NPCs — cyan boxes (orange when targeting you) |
+| Show choppable trees | on | Only `Chop down` trees whose name is not Dead tree/stump — green boxes |
+| Show fishing spots | on | Fishing spot NPCs (`Net`/`Lure`/`Bait`/`Cage`/`Harpoon`) — blue boxes |
+| Show bankers / banks | on | Banker NPCs and bank booths/chests (`Bank`) — gold boxes |
+| Show ground items / drops | on | Drops/ground items — yellow boxes |
+| Draw target boxes | on | Master overlay toggle (keep on for lens-box vision) |
+
+Hidden defaults: `maxDistance=20` tiles, optional `names`/`objectNames` filters,
+`outputPath`, `writeIntervalMs=50`.
+
+The plugin is marked `developerPlugin = true`; it loads only in developer mode
+from `%USERPROFILE%\.runelite\sideloaded-plugins\target-lens.jar`. Enable/disable
+it in RuneLite's plugin list (search "Target Lens").
+
+## Build, install and launch
+
+Requirements: RuneLite run once (jars in `%USERPROFILE%\.runelite\repository2`)
+and JDK 11+ (`TARGET_LENS_JDK`, `JAVA_HOME`,
+`%LOCALAPPDATA%\TargetLensTools\jdk11`, or `PATH`).
+
+```powershell
+powershell -ExecutionPolicy Bypass -File runelite_plugin\build.ps1 -Install
+```
+
+Compiles all sources with `--release 11` against the RuneLite jars, builds
+`build\target-lens.jar` + `build\target-lens-agent.jar`, copies the jars into
+`opencvbot\assets\` (bundled into the exe), and with `-Install` copies
+`target-lens.jar` into `%USERPROFILE%\.runelite\sideloaded-plugins\` and the
+agent into `%USERPROFILE%\.runelite\target-lens-libs\`. No Gradle/network is
+needed for the build.
+
+**Opening the bot/exe does NOT launch RuneLite.** `opencvbot/runelite.py` only
+installs the bundled jars and configures launcher settings; start RuneLite
+yourself from the **Jagex Launcher** (or manually with `run_dev.ps1` for
+development). **Restart RuneLite after installing a rebuilt jar so it loads.**
+
+### Jagex Launcher / normal RuneLite compatibility
+
+`opencvbot/runelite.py` also configures
+`%LOCALAPPDATA%\RuneLite\settings.json`: it merges `--developer-mode` into
+`clientArguments` and `-ea` + `-javaagent:<...>\target-lens-libs\target-lens-agent.jar`
+into `jvmArguments`, preserving existing settings. It ensures the full
+`runelite-api-<version>.jar` and `jagexauth-0.3.jar` are cached in
+`%USERPROFILE%\.runelite\target-lens-libs\` (downloaded from
+`repo.runelite.net` if missing).
+
+`LauncherAgent` runs before `RuneLite.main`, clears the
+`runelite.launcher.version` property that would disable developer mode, and
+appends only the generated minimal `runelite-api-extra-<version>.jar` (classes
+absent from the launcher's stripped runtime API jar, e.g. `gameval`) plus the
+`jagexauth-*.jar` to the bootstrap class loader. Appending the full API jar
+directly shadowed RuneLite classes and caused a white-screen
+`NoClassDefFoundError: org/slf4j/LoggerFactory`; do not do that. With this setup
+RuneLite started from the Jagex Launcher loads Target Lens and keeps normal
+Jagex Account login.
+
+After a RuneLite client update, run RuneLite once normally so `repository2`
+updates, then rebuild with `build.ps1 -Install` if the plugin API changed.
+
+Manual developer-mode launch (optional, never automatic):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File runelite_plugin\run_dev.ps1
+```
+
+This uses RuneLite's bundled JRE, all jars in `repository2`, the full API jar
+and `jagexauth-0.3.jar` from `target-lens-libs`, and the sideloaded plugin.
+
+## Performance and RuneLite freezes
+
+Target Lens is deliberately lightweight on the client thread:
+
+- Sampling runs on `ClientTick` (20 ms) at a **20 Hz** cap and no longer in
+  `BeforeRender`, so scene capture never runs inside the render callback.
+- NPCs/player refresh every sample; interactable objects and ground items are
+  rescanned every 250 ms and cached in between.
+- Reachability is cached and rebuilt only when the player changes scene tile
+  (or once per second); its flood fill uses a primitive int queue, and
+  world?scene conversion happens once per entity.
+
+If RuneLite itself becomes **frozen** while the GPU plugin is enabled, check
+`%USERPROFILE%\.runelite\logs\client.log`. A stack trace like
+`java.lang.AssertionError at net.runelite.client.plugins.gpu.ModelUploader.uploadSortedModel`
+called from `GpuPlugin.drawTemp` is a RuneLite **GPU plugin** crash (render
+thread dies; the window stops repainting and the feed goes stale), not a Target
+Lens exception. Workaround: restart RuneLite and disable the GPU plugin (use
+software rendering), or update RuneLite/GPU drivers and reduce GPU draw
+distance/anti-aliasing. Target Lens works with the software renderer.
+
+## Verification
+
+- Python parser/bot tests cover JSON fields, defaults (`reachable=true`,
+  `player.targeting` optional), freshness/staleness, filtering, attack
+  confirmation/retry and fallback:
+  `uv run --locked pytest -q opencvbot/tests`.
+- `ReachabilityMap.canStep/flood` use the same movement masks as RuneLite's
+  `WorldArea.canTravelInDirection`; verify with synthetic wall/diagonal/pocket
+  grids if changing the flood fill.
+- Live checks: with RuneLite logged in and the plugin enabled, the JSON should
+  refresh continuously, NPCs/objects/items should appear with `reachable`
+  flags, and unreachable entries should draw magenta `X` boxes. The combat bot
+  logs `attack engaged on ...` when `player.targeting` confirms a click.
+- If the bot logs `Target Lens plugin is outdated (feed has no player.targeting)`,
+  the running RuneLite still has an older jar loaded — restart RuneLite from the
+  Jagex Launcher.
+
+## Risk note
+
+The plugin itself is informational (like NPC Indicators / Monster HP overlays)
+and is not an automation or input-injection tool. However, the Python bot
+consumes its output to click monsters automatically, which is botting and
+violates Jagex's rules; no targeting method makes that safe. The plugin is
+side-loaded locally, is not reviewed by the RuneLite Plugin Hub (whose rules
+disallow automation plugins), and developer mode enables developer tools. Use
+only on your own account and keep sessions short/human-like.

@@ -1,0 +1,206 @@
+"""Selectable bots: shared plumbing for the multi-bot control panel.
+
+Each bot (combat, woodcutting, city travel) is described by a
+:class:`BotSpec` - name, description, option fields for the GUI and a
+``runner(options, ctx)`` callable.  The runner builds its own input backend
+(cursor SendInput or posted background messages) and returns a stats object
+whose ``summary()`` is shown in the UI and log.
+"""
+
+from __future__ import annotations
+
+import os
+import random
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from opencvbot import win32
+from opencvbot.antiban import AntibanPolicy, HumanMouse
+from opencvbot.background import BackgroundMouse
+from opencvbot.hover import ANY_MONSTER, DEFAULT_HOVER_DIR, HoverVerifier
+
+Logger = Callable[[str], None]
+
+#: Hover word labels that are not monsters (used to build the combat picker).
+NON_MONSTER_WORDS = frozenset(
+    {
+        "attack",  # generic action word, offered via ANY_MONSTER instead
+        "coins",
+        "tree",
+        "oak",
+        "willow",
+        "maple",
+        "yew",
+        "magic",
+        "bank",
+        "deposit",
+        "logs",
+        "log",
+    }
+)
+TREE_WORDS = frozenset({"tree", "oak", "willow", "maple", "yew", "magic"})
+#: Tree name tooltips match each other a bit ("Chop down Tree" vs "Oak tree"
+#: vs "Dead tree"), so they use a slightly stricter threshold than monsters.
+TREE_WORD_THRESHOLDS: dict[str, float] = {"tree": 0.66, "oak": 0.66}
+
+
+@dataclass(frozen=True)
+class OptionField:
+    """One configurable option of a bot, rendered by the GUI."""
+
+    key: str
+    label: str
+    kind: str = "text"  # "text" | "int" | "float" | "bool" | "choice"
+    default: Any = ""
+    choices: Any = None  # list[str] or callable() -> list[str]
+    help: str = ""
+
+    def resolved_choices(self) -> list[str]:
+        raw = self.choices() if callable(self.choices) else self.choices
+        if raw is None:
+            return []
+        return [str(v) for v in raw]
+
+
+@dataclass
+class BotRunContext:
+    """Everything a bot runner needs besides its own options."""
+
+    hwnd: int
+    background: bool
+    stop_event: threading.Event
+    log: Logger
+    rng: random.Random
+    policy: AntibanPolicy
+    duration: float = 0.0
+    max_actions: int = 0
+    max_probes: int = 16
+    max_candidates: int = 20
+    probe_speed: float = 1.35
+    layout: str = "auto"
+    break_after_minutes: float = 0.0
+    break_for_minutes: float = 0.0
+    occasional_camera_rotation: bool = True
+    mouse_speed: float = 1.0
+
+    def stopping(self) -> bool:
+        if self.stop_event.is_set():
+            return True
+        return bool(win32.is_key_down(win32.VK_F12))
+
+    def sleep(self, seconds: float) -> bool:
+        """Interruptible sleep; False when stopping."""
+        deadline = time.monotonic() + max(0.0, float(seconds))
+        while time.monotonic() < deadline:
+            if self.stopping():
+                return False
+            time.sleep(min(0.04, max(0.0, deadline - time.monotonic())))
+        return not self.stopping()
+
+
+@dataclass(frozen=True)
+class BotSpec:
+    """Registry entry describing one selectable bot."""
+
+    id: str
+    name: str
+    tagline: str
+    description: str
+    options: tuple[OptionField, ...]
+    runner: Callable[[dict[str, Any], BotRunContext], Any]
+    accent: str = "#3f9d63"
+    #: Bullet points shown in the control panel's Antiban tab for this bot.
+    antiban_details: tuple[str, ...] = ()
+
+
+@dataclass
+class Tally:
+    """Generic stats for non-combat bots (chop clicks, bank trips, routes...)."""
+
+    label: str = "actions"
+    started_at: float = 0.0
+    actions: int = 0
+    items: dict[str, int] = field(default_factory=dict)
+
+    def bump(self, key: str, count: int = 1) -> None:
+        self.items[key] = self.items.get(key, 0) + int(count)
+
+    def summary(self, now: float | None = None) -> str:
+        current = time.monotonic() if now is None else now
+        elapsed = current - self.started_at if self.started_at else 0.0
+        parts = [f"elapsed={elapsed:.1f}s", f"{self.label}={self.actions}"]
+        parts.extend(f"{key}={value}" for key, value in self.items.items())
+        return " ".join(parts)
+
+
+def list_hover_words(hover_dir: Path | str = DEFAULT_HOVER_DIR) -> list[str]:
+    """All hover word labels bundled/available in ``hover_dir``."""
+    try:
+        return HoverVerifier(hover_dir).labels()
+    except (FileNotFoundError, ValueError):
+        return []
+
+
+def monster_word_choices() -> list[str]:
+    from opencvbot.loot import loot_hover_words
+
+    loot_words = loot_hover_words()
+    names = [
+        word
+        for word in list_hover_words()
+        if word not in NON_MONSTER_WORDS and word not in loot_words
+    ]
+    return [ANY_MONSTER, *names]
+
+
+def tree_word_choices() -> list[str]:
+    return [
+        word
+        for word in list_hover_words()
+        if word in TREE_WORDS or "tree" in word.lower()
+    ]
+
+
+def make_input(
+    ctx: BotRunContext, speed: float | None = None
+) -> tuple[HumanMouse | BackgroundMouse, bool]:
+    """Build the mouse backend for the chosen input mode.
+
+    Returns ``(mouse, require_foreground)``.  Cursor mode uses ``SendInput``
+    and requires the game window in front; background mode posts messages to
+    the RuneLite canvas and leaves the real mouse alone.  ``speed`` defaults
+    to the PlayerSense mouse-speed trait on the run context.
+    """
+    effective_speed = ctx.mouse_speed if speed is None else float(speed)
+    if ctx.background:
+        mouse = BackgroundMouse(
+            ctx.hwnd,
+            guard=lambda: not ctx.stopping(),
+            rng=ctx.rng,
+            speed=effective_speed,
+        )
+        return mouse, False
+    mouse = HumanMouse(
+        guard=lambda: (not ctx.stopping()) and win32.is_foreground(ctx.hwnd),
+        rng=ctx.rng,
+        speed=effective_speed,
+        policy=ctx.policy,
+    )
+    return mouse, True
+
+
+def focus_ready(hwnd: int, require_foreground: bool) -> bool:
+    """True when input may be sent; refocuses the game unless our own panel is in front."""
+    if not require_foreground:
+        return True
+    if win32.is_foreground(hwnd):
+        return True
+    foreground = win32.foreground_window()
+    if foreground and win32.get_window_pid(foreground) == os.getpid():
+        return False  # user is on our panel: pause without stealing focus
+    win32.focus_window(hwnd)
+    return win32.is_foreground(hwnd)

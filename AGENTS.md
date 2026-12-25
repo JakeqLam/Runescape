@@ -1,0 +1,179 @@
+# Agent guide — RuneScape OpenCV Bot + Target Lens
+
+This file is the short working agreement for coding agents. Product/feature
+documentation lives in [`README.md`](README.md),
+[`opencvbot/README.md`](opencvbot/README.md) and
+[`runelite_plugin/README.md`](runelite_plugin/README.md).
+
+## Environment and commands
+
+- Platform: Windows; PowerShell; repo root is the working directory.
+- Python: `3.12.16`, managed with `uv` (`%USERPROFILE%\.local\bin\uv.exe` or `uv`).
+- Runtime dependencies are only `opencv-python` and `numpy` plus the Python
+  standard library (Tkinter GUI). Do not add runtime dependencies unless the user
+  asks; dev tools live in the `dev` dependency group (`pytest`, `ruff`).
+- Standard validation:
+
+```powershell
+uv run --locked ruff format opencvbot
+uv run --locked ruff check opencvbot --no-cache --output-format concise
+uv run --locked pytest -q opencvbot/tests
+```
+
+- Plugin build/install (needs JDK 11+ and RuneLite jars in
+  `%USERPROFILE%\.runelite\repository2`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File runelite_plugin\build.ps1 -Install
+```
+
+- One-file Windows GUI build (close running `OSRS OpenCV Bot.exe` first):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File opencvbot\build_exe.ps1
+```
+
+`build_exe.ps1` runs the plugin build/install, wipes `build/` and `dist/`, and
+rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
+`opencvbot/assets/target-lens.jar` and `target-lens-agent.jar`.
+
+## Architecture map
+
+- `opencvbot/bot.py` — `GoblinBot` combat loop: Target Lens feed fast path,
+  lens-box vision, hover verification, attack confirmation/retry, kill
+  tracking, loot pickup, breaks, camera helpers and screen-only fallback.
+- `opencvbot/lens.py` — detects Target Lens cyan/orange enemy boxes with `+`
+  in captured frames. Unreachable boxes are magenta with `X` and ignored.
+- `opencvbot/plugin_feed.py` — typed reader/validator for
+  `%USERPROFILE%\.runelite\target-lens.json`. Missing or stale feed falls back
+  to screen CV.
+- `opencvbot/bots/` — registry (`__init__.py`), shared `BotSpec`/`BotRunContext`
+  (`base.py`), runners `combat.py`, `woodcutting.py`, `travel.py`.
+- `opencvbot/gui.py` — Tkinter control panel, recording dialogs, saved
+  settings, persistent `PlayerSense` profile wiring.
+- `opencvbot/antiban.py`, `playersense.py`, `pathing.py` — human-like mouse
+  paths, timing policy, short/long breaks, per-account persistent traits.
+- `opencvbot/background.py` / `antiban.HumanMouse` / `input.py` — background
+  posted-message input vs cursor `SendInput`.
+- `opencvbot/win32.py`, `layout.py`, `minimap.py`, `chat.py`, `candidates.py`,
+  `vision.py`, `hover.py`, `probe.py` — capture/window/layout/vision primitives.
+- `opencvbot/tools/` — `run_ui.py`, `run_bot.py`, `capture_hover.py`,
+  `capture_template.py`, `detect_preview.py`, `update_loot_db.py`.
+- `opencvbot/assets/` — bundled hover words/masks, templates, loot DB, icon and
+  the two Target Lens jars (committed so source runs/exe builds are turnkey).
+- `runelite_plugin/src/main/java/targetlens/` — `TargetLensPlugin`,
+  `TargetLensConfig`, `TargetLensOverlay`, `ReachabilityMap`.
+- `runelite_plugin/src/agent/java/targetlens/LauncherAgent.java` — Jagex
+  Launcher-compatible agent adding API-extra + jagexauth jars without shadowing
+  RuneLite classes.
+
+## Invariants / constraints to preserve
+
+- **Target Lens plugin is informational only**: it reads the RuneLite client API
+  and writes JSON / draws overlay boxes. It must never click, move the mouse,
+  send keys or modify game state.
+- Never launch RuneLite automatically from the GUI/exe. Opening the panel only
+  installs the bundled plugin/agent and configures
+  `%LOCALAPPDATA%\RuneLite\settings.json`; the user starts RuneLite from the
+  Jagex Launcher. The manual `runelite_plugin/run_dev.ps1` stays optional.
+- Plugin UI stays clean: only the six category/overlay checkboxes in
+  `TargetLensConfig` (enemies, choppable trees, fishing spots, bankers/banks,
+  ground items/drops, draw target boxes); advanced fields stay hidden with
+  defaults. Dead trees/stumps must never be exported or highlighted.
+- Plugin runtime compiles against the stripped RuneLite runtime API jar, which
+  omits `net.runelite.api.CollisionDataFlag`; collision bit constants live in
+  `ReachabilityMap` as literals. Keep it Java 11 compatible.
+- Keep Target Lens light on the client thread: sample at ≤20 Hz on
+  `ClientTick` (not `BeforeRender`), cache object/item scans (~250 ms) and the
+  reachability map (rebuild on player tile change / ~1 s), and avoid per-entity
+  allocations in flood fill. A RuneLite freeze with
+  `GpuPlugin.ModelUploader.uploadSortedModel` in `client.log` is the GPU plugin
+  crashing, not Target Lens; the workaround is disabling the GPU plugin.
+- After changing Java: `build.ps1 -Install` updates
+  `opencvbot/assets/target-lens.jar` and
+  `%USERPROFILE%\.runelite\sideloaded-plugins\target-lens.jar`. RuneLite must be
+  restarted to load it; the bot warns at startup if the live feed lacks
+  `player.targeting` (outdated jar).
+- Combat with a fresh Target Lens feed must use the fast path and **never sweep
+  the mouse/camera randomly while waiting**: hover-verify the target, click the
+  Target Lens box/`+` point with small human jitter (exact `+` fallback if a
+  jittered hover misses), confirm `player.targeting_index == npc_index`, retry
+  by following a moved monster or re-clicking if the player became stationary
+  without engaging, and track kills by NPC index. The only allowed extra camera
+  motion is the optional Antiban checkbox **Occasional camera pitch rotation
+  (+/-10 deg, up/down only)**: a low-frequency (~1-2.5 min random) pitch tilt
+  within ±10° of the startup mid-angle pitch while not fighting; never yaw or
+  side-to-side rotation, never during an active fight.
+- Startup camera (when enabled) sets a **mid-angle** pitch halfway between
+  third-person (1024 ? 22.5?) and top-down (4160 ? 91.4?) = 2592 (~57?) with a
+  random ?5? offset (no horizontal turn), using Target Lens
+  `canvas.camera_pitch` feedback when available and a smooth middle-button
+  drag; do not turn it back into pure third-person or pure top-down.
+- Never attack monsters engaged by other players: the plugin filters enemy NPCs
+  that another player is interacting with or that are retaliating against
+  another player, and the bot re-checks the fresh feed before clicking.
+- Respect plugin reachability (`reachable: false`): skip unreachable NPCs,
+  objects, loot and woodcutting trees in bot selection and before clicking.
+- Break UI wording/grouping: `Scheduled break: after [min] minutes, for a
+  duration of [min] minutes (0 = off)`, both fields persisted. Each long break
+  randomises ±1–30 minutes around configured after/duration. Idle breaks have
+  `Idle break: after [min] minutes, for [sec] seconds (0 = off)` fields in the
+  same Antiban tab (short breaks ±25% around them; both 0 disables them; use
+  the same fields on combat, woodcutting and travel).
+- **One kill at a time:** `_fight_and_loot` must not time out / move on while
+  the tracked NPC is alive or aggroed; if `player.targeting` points at another
+  live enemy (overlapping click / auto-retaliate) adopt that NPC and finish it
+  rather than clicking a different one, and the main loop must refuse to acquire
+  a new target while `player.targeting` is a live NPC. Target Lens exports the
+  player's interacting NPC even off-canvas for kill tracking. Only start
+  another monster after the target is confirmed dead/gone. Combat radius is
+  `kill_radius` (tiles anchored at the world position where the bot started;
+  0 = unlimited); do not restore the old player-relative `max_target_distance`.
+- GUI Run Settings exposes only input mode + break after/for; do not re-add
+  Duration, Max attacks/actions or Max probes per scan fields.
+- GUI bot pages use two tabs: **Bot** (actual bot options) and **Antiban**
+  (per-bot `BotSpec.antiban_details` plus input mode, scheduled break
+  after/for, idle break after/for, occasional camera pitch checkbox, and the
+  editable PlayerSense card/dialog). Keep shared antiban controls in the
+  Antiban tab and bot options in the Bot tab; persist all of them.
+- GUI Run Settings and per-bot options persist through
+  `opencvbot_data/gui_settings.json` (`storage.load_gui_settings` /
+  `save_gui_settings`); saved on Start, Back to bots and window close.
+- Keep humanisation and anti-pattern measures intact (PlayerSense profile
+  incl. editable traits/re-roll, `mouse_speed_bias` input speed,
+  WindMouse/`human_path`, randomised timing, no random camera sweeping while
+  idle under Target Lens feed except the opt-in occasional ±10° pitch tilt,
+  idle breaks, long breaks).
+- Runtime/user data: don't commit files under `opencvbot_data/`,
+  `outputs/`, `build/` or `dist/` (all ignored). The frozen exe stores user
+  data in `%LOCALAPPDATA%\OSRS OpenCV Bot\opencvbot_data` (stable across exe
+  rebuilds; `%OPENCVBOT_DATA%` overrides); source runs use repo-root
+  `opencvbot_data/`. `build_exe.ps1` migrates legacy `dist\opencvbot_data`
+  before wiping `dist`.
+
+## How to add content safely
+
+- **New bot**: create `opencvbot/bots/<id>.py` exporting `SPEC` and `run`;
+  register in `opencvbot/bots/__init__.py`; use `BotRunContext` and shared input
+  helpers (`make_input`); add tests and docs. GUI pages are generated from
+  `OptionField`s automatically (kinds: text/int/float/bool/choice).
+- **New plugin feed field**: update Java JSON builder + struct, parse in
+  `plugin_feed.py` with a backward-compatible default, add parser/bot tests,
+  rebuild/install jar, restart RuneLite, rebuild exe.
+- **New hover word**: capture with `opencvbot.tools.capture_hover`; files in
+  `assets/hover/<word>.png` (+ `_mask.png`, optional `@variant`); combat picker
+  is built from these labels minus non-monsters/loot words. Rebuild exe.
+- **New template / loot entry / tool**: follow existing patterns in
+  `assets/templates`, `assets/loot_tables.json`, `opencvbot/tools/`; add tests.
+
+## Testing notes
+
+- Live-window tests skip automatically when RuneLite is closed/minimised or no
+  AWT canvas is available; run with RuneLite visible to exercise them.
+- Use `object.__new__(GoblinBot)` + mocked capture/mouse/feed for fast bot unit
+  tests, as in `test_lens.py` and `test_plugin_feed.py`.
+- Rebuild the exe after Python/asset/plugin changes unless the user explicitly
+  says not to; close the running exe first. Don't delete `opencvbot_data/`
+  unless testing persistence cleanly in `tmp_path` / `OPENCVBOT_DATA`.
+- Honest ban caveat stays in user-facing docs: no automation setup makes
+  botting safe; never claim otherwise.

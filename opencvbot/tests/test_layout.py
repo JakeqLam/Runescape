@@ -1,0 +1,72 @@
+"""Tests for opencvbot.layout."""
+
+from __future__ import annotations
+
+import pytest
+
+from opencvbot.layout import FIXED, RESIZABLE, resolve_layout
+
+
+def _contains(rects, x: int, y: int) -> bool:
+    return any(x1 <= x < x2 and y1 <= y < y2 for x1, y1, x2, y2 in rects)
+
+
+def test_resolve_layout_auto() -> None:
+    assert resolve_layout(1920, 1032, "auto") is RESIZABLE
+    assert resolve_layout(1280, 720, "auto") is RESIZABLE
+    assert resolve_layout(765, 503, "auto") is FIXED
+    assert resolve_layout(1920, 1032, "fixed") is FIXED
+    assert resolve_layout(800, 600, "resizable") is RESIZABLE
+    assert resolve_layout(1920, 1032, "none").exclusions(1920, 1032) == []
+    with pytest.raises(ValueError):
+        resolve_layout(1920, 1032, "ultrawide")
+
+
+def test_exclusions_are_valid_pixel_rectangles() -> None:
+    for layout in (RESIZABLE, FIXED):
+        for width, height in ((1920, 1032), (1280, 720), (765, 503)):
+            rects = layout.exclusions(width, height)
+            assert len(rects) == layout.entry_count
+            for x1, y1, x2, y2 in rects:
+                assert 0 <= x1 < x2 <= width
+                assert 0 <= y1 < y2 <= height
+
+
+def test_resizable_hud_zones_are_excluded_and_playfield_is_not() -> None:
+    rects = RESIZABLE.exclusions(1920, 1032)
+    # minimap / orbs, chatbox, side panel, bottom tab bar, toolbar strip
+    assert _contains(rects, 1800, 100)
+    assert _contains(rects, 200, 950)
+    assert _contains(rects, 1800, 880)
+    assert _contains(rects, 1600, 1020)
+    assert _contains(rects, 960, 5)
+    # open playfield around the player and the centre of the screen
+    for x, y in ((960, 516), (500, 300), (1200, 600), (700, 700), (1500, 500)):
+        assert not _contains(rects, x, y), (x, y)
+
+
+def test_resizable_hud_zones_stay_anchored_when_window_is_resized() -> None:
+    # The user resized the RuneLite window to 1307x667 in a live session.
+    rects = RESIZABLE.exclusions(1307, 667)
+    assert _contains(rects, 1197, 110)  # minimap centre (width-110, 110)
+    assert _contains(rects, 450, 600)  # chatbox (left-bottom 535x212)
+    assert _contains(rects, 1200, 500)  # side panel (right-bottom)
+    assert _contains(rects, 900, 650)  # tab bar
+    assert _contains(rects, 500, 10)  # top toolbar strip
+    for x, y in ((650, 300), (700, 200), (400, 400), (900, 420)):
+        assert not _contains(rects, x, y), (x, y)
+
+
+def test_fixed_hud_zones_leave_central_viewport() -> None:
+    rects = FIXED.exclusions(765, 503)
+    assert _contains(rects, 100, 100)  # minimap (fixed mode is top-left)
+    assert _contains(rects, 100, 450)  # chatbox
+    assert _contains(rects, 650, 250)  # side panel
+    assert not _contains(rects, 382, 200)  # scene viewport
+
+
+def test_exclusions_reject_non_positive_sizes() -> None:
+    with pytest.raises(ValueError):
+        RESIZABLE.exclusions(0, 1032)
+    with pytest.raises(ValueError):
+        RESIZABLE.exclusions(1920, -1)
