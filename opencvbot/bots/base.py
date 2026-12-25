@@ -58,6 +58,7 @@ class OptionField:
     default: Any = ""
     choices: Any = None  # list[str] or callable() -> list[str]
     help: str = ""
+    width: int = 20
 
     def resolved_choices(self) -> list[str]:
         raw = self.choices() if callable(self.choices) else self.choices

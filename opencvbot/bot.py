@@ -76,6 +76,8 @@ from opencvbot.loot import (
     LOOT_MODES,
     LootItem,
     loot_for_monster,
+    normalize_item_name,
+    parse_loot_items,
     select_loot,
 )
 from opencvbot.minimap import (
@@ -216,6 +218,7 @@ class GoblinBot:
         path: SearchPath | None = None,
         pickup_loot: bool = True,
         loot_mode: str = "valuable",
+        loot_items: str = "",
         kill_radius: float = 8.0,
         loot_db_path: Path | str | None = None,
         chat_watcher: ChatWatcher | None = None,
@@ -290,6 +293,10 @@ class GoblinBot:
         self.stop_event = stop_event
         self.pickup_loot = bool(pickup_loot)
         self.loot_mode = str(loot_mode)
+        self.loot_items: tuple[str, ...] = parse_loot_items(loot_items)
+        self._loot_keys = frozenset(
+            normalize_item_name(name) for name in self.loot_items
+        )
         self.kill_radius = max(0.0, float(kill_radius))
         self._start_world: tuple[int, int, int] | None = None
         self.chat_watcher = chat_watcher or ChatWatcher()
@@ -303,7 +310,18 @@ class GoblinBot:
         self._loot_logged_missing = False
         db_path = loot_db_path or DEFAULT_LOOT_DB
         self._loot_db_path = Path(db_path)
-        if self.pickup_loot:
+        if self.pickup_loot and self.loot_items:
+            available = set(self.verifier.labels())
+            pickable = []
+            missing = []
+            for name in self.loot_items:
+                word = normalize_item_name(name)
+                entry = LootItem(item=name, hover_word=word)
+                if word in available:
+                    pickable.append(entry)
+                else:
+                    missing.append(entry)
+        elif self.pickup_loot:
             pickable, missing = select_loot(
                 self.monster, self.loot_mode, self.verifier.labels(), db_path
             )
@@ -1377,12 +1395,20 @@ class GoblinBot:
         drops can be clicked directly without captured item hover words or a
         hover-probe grid.
         """
-        allowed = set(LOOT_MODES.get(self.loot_mode, LOOT_MODES["valuable"]))
-        wanted_names = {
-            item.item.strip().lower()
-            for item in loot_for_monster(self.monster, self._loot_db_path)
-            if item.category in allowed
-        }
+        custom_loot = tuple(getattr(self, "loot_items", ()) or ())
+        if custom_loot:
+            wanted_names = set(getattr(self, "_loot_keys", ()) or ()) or {
+                normalize_item_name(name) for name in custom_loot
+            }
+            mode_label = "lootlist"
+        else:
+            allowed = set(LOOT_MODES.get(self.loot_mode, LOOT_MODES["valuable"]))
+            wanted_names = {
+                normalize_item_name(item.item)
+                for item in loot_for_monster(self.monster, self._loot_db_path)
+                if item.category in allowed
+            }
+            mode_label = self.loot_mode
         if not wanted_names:
             return
         exclude = resolve_layout(width, height, self.layout).exclusions(width, height)
@@ -1395,7 +1421,7 @@ class GoblinBot:
             ):
                 continue
             name = item.name.strip()
-            if name.lower() not in wanted_names:
+            if normalize_item_name(name) not in wanted_names:
                 continue
             if item.screen_hit is None:
                 continue
@@ -1432,7 +1458,7 @@ class GoblinBot:
             self.stats.loots += 1
             label = f"{name} x{qty}" if qty > 1 else name
             self.log(
-                f"looted {label} at ({fx},{fy}) [lensitem, {self.loot_mode}] "
+                f"looted {label} at ({fx},{fy}) [lensitem, {mode_label}] "
                 f"(loot #{self.stats.loots})"
             )
             if not self._sleep(self.rng.uniform(0.18, 0.35)):
@@ -1448,12 +1474,13 @@ class GoblinBot:
         if rect is None or not self._focus_ok():
             return
         left, top = rect[0], rect[1]
-        if self.monster == "any":
+        custom_loot = tuple(getattr(self, "loot_items", ()) or ())
+        if self.monster == "any" and not custom_loot:
             if not self._loot_logged_missing:
                 self._loot_logged_missing = True
                 self.log(
                     "loot pickup skipped for 'any attackable monster' - pick a named "
-                    "monster so the loot database knows its drops"
+                    "monster for the loot database or enter a custom loot item list"
                 )
             return
         # Preferred: Target Lens item lens (names + tile click points), which
@@ -1468,11 +1495,19 @@ class GoblinBot:
             if not self._loot_logged_missing:
                 self._loot_logged_missing = True
                 examples = self._loot_missing_examples()
-                self.log(
-                    f"no loot hover word templates for {self.monster}'s drops yet "
-                    f"(capture e.g. {', '.join(examples)} with "
-                    "tools/capture_hover.py --name <word>); skipping loot pickup"
-                )
+                if custom_loot:
+                    self.log(
+                        f"no captured loot hover word templates for the custom list "
+                        f"({', '.join(custom_loot)}) - capture e.g. "
+                        f"{', '.join(examples)} with tools/capture_hover.py --name "
+                        "<word>; Target Lens items are still looted by name"
+                    )
+                else:
+                    self.log(
+                        f"no loot hover word templates for {self.monster}'s drops yet "
+                        f"(capture e.g. {', '.join(examples)} with "
+                        "tools/capture_hover.py --name <word>); skipping loot pickup"
+                    )
             return
         if not self._sleep(self.rng.uniform(*self.policy.loot_delay)):
             return
@@ -1565,9 +1600,10 @@ class GoblinBot:
                         return
                     picked += 1
                     self.stats.loots += 1
+                    mode_label = "lootlist" if custom_loot else self.loot_mode
                     self.log(
                         f"looted {item_name} at ({px},{py}) hover={result.score:.2f} "
-                        f"[{self.loot_mode}] (loot #{self.stats.loots})"
+                        f"[{mode_label}] (loot #{self.stats.loots})"
                     )
                     if not self._sleep(self.rng.uniform(*self.policy.post_loot)):
                         return
@@ -2031,10 +2067,20 @@ class GoblinBot:
             f"bot loop started (target: {self.monster_display}) - press F12 to stop"
         )
         if self.pickup_loot:
-            if self.monster == "any":
+            if getattr(self, "loot_items", ()):
+                names = ", ".join(self.loot_items)
+                self.log(f"loot list [custom]: {names}")
+                if self._loot_missing:
+                    missing = ", ".join(item.hover_word for item in self._loot_missing)
+                    self.log(
+                        f"screen CV fallback has no hover word templates for: {missing} "
+                        "(Target Lens feed items are matched by name; capture hover "
+                        "words with tools/capture_hover.py --name <word> for screen-only CV)"
+                    )
+            elif self.monster == "any":
                 self.log(
                     "loot pickup skipped for 'any attackable monster' - pick a named "
-                    "monster so the loot database knows its drops"
+                    "monster for the loot database or enter a custom loot item list"
                 )
             elif self._loot_pickable:
                 names = ", ".join(

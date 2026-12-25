@@ -43,6 +43,7 @@ def test_gui_can_switch_between_bots_and_back(tmp_path, monkeypatch) -> None:
             "monster",
             "pickup_loot",
             "loot_mode",
+            "loot_items",
             "kill_radius",
             "rotate_camera_start",
         }

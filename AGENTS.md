@@ -114,6 +114,11 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   another player, and the bot re-checks the fresh feed before clicking.
 - Respect plugin reachability (`reachable: false`): skip unreachable NPCs,
   objects, loot and woodcutting trees in bot selection and before clicking.
+- Custom loot list: GUI text option `loot_items` (`Loot items (comma-separated)`)
+  is parsed by `loot.parse_loot_items` and, when non-empty, overrides the loot
+  DB/loot mode (matching Target Lens item names case-insensitively, even for
+  `any attackable monster`); blank keeps the existing DB/mode behaviour. The
+  screen-CV fallback still needs captured hover words for each listed item.
 - Break UI wording/grouping: `Scheduled break: after [min] minutes, for a
   duration of [min] minutes (0 = off)`, both fields persisted. Each long break
   randomises ±1–30 minutes around configured after/duration. Idle breaks have
@@ -144,6 +149,9 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   WindMouse/`human_path`, randomised timing, no random camera sweeping while
   idle under Target Lens feed except the opt-in occasional ±10° pitch tilt,
   idle breaks, long breaks).
+- `opencvbot/` is the active application (GUI, bots, vision, input, storage) and
+  `runelite_plugin/` is its Target Lens plugin. **`POC/` is archived and unused**:
+  do not run, modify, document or add features under `POC/`.
 - Runtime/user data: don't commit files under `opencvbot_data/`,
   `outputs/`, `build/` or `dist/` (all ignored). The frozen exe stores user
   data in `%LOCALAPPDATA%\OSRS OpenCV Bot\opencvbot_data` (stable across exe

@@ -59,6 +59,7 @@ def test_break_and_bot_settings_reload_for_next_session(
         app.camera_rotation_var.set(False)
         app.option_vars["monster"].set("any attackable monster")
         app.option_vars["pickup_loot"].set(False)
+        app.option_vars["loot_items"].set("Coins, Bones")
         app.option_vars["kill_radius"].set("5")
         app._save_settings()
         app._back_to_main()
@@ -102,6 +103,7 @@ def test_break_and_bot_settings_reload_for_next_session(
         assert off_policy.break_length == (0.0, 0.0)
         assert app2.option_vars["monster"].get() == "any attackable monster"
         assert bool(app2.option_vars["pickup_loot"].get()) is False
+        assert app2.option_vars["loot_items"].get() == "Coins, Bones"
         assert app2.option_vars["kill_radius"].get() == "5"
     finally:
         root2.destroy()

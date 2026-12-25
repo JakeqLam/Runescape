@@ -13,6 +13,8 @@ from opencvbot.loot import (
     loot_hover_words,
     monster_key,
     monster_loot_names,
+    normalize_item_name,
+    parse_loot_items,
     select_loot,
 )
 
@@ -59,6 +61,17 @@ def test_loot_modes_and_hover_word_availability() -> None:
 
     pickable, _missing = select_loot("goblin", "all", ["bones"])
     assert [item.item for item in pickable] == ["Bones"]
+
+
+def test_parse_loot_items_comma_separated():
+    assert parse_loot_items(" Coins, Bones, , coins, Iron dagger ") == (
+        "Coins",
+        "Bones",
+        "Iron dagger",
+    )
+    assert parse_loot_items("") == ()
+    assert parse_loot_items("  ,  ") == ()
+    assert normalize_item_name("  Iron   Dagger ") == "iron dagger"
 
 
 def test_filter_reachable_candidates_limits_distance_blacklist_and_keeps_order() -> (

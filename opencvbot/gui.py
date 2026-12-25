@@ -793,7 +793,7 @@ class BotApp:
             entry = tk.Entry(
                 parent,
                 textvariable=var,
-                width=20,
+                width=field.width,
                 bg=FIELD,
                 fg=FG,
                 insertbackground=FG,
