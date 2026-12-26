@@ -31,6 +31,8 @@ import net.runelite.api.GameState;
 import net.runelite.api.GroundObject;
 import net.runelite.api.IndexedObjectSet;
 import net.runelite.api.ItemComposition;
+import net.runelite.api.Menu;
+import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
 import net.runelite.api.NPCComposition;
 import net.runelite.api.ObjectComposition;
@@ -228,6 +230,22 @@ public class TargetLensPlugin extends Plugin
 		int screenY;
 	}
 
+	static final class LensMenuEntry
+	{
+		String option = "?";
+		String target = "";
+		int identifier;
+	}
+
+	static final class LensMenu
+	{
+		int x;
+		int y;
+		int width;
+		int height;
+		List<LensMenuEntry> entries = new ArrayList<>();
+	}
+
 	static final class Snapshot
 	{
 		long ts;
@@ -242,10 +260,17 @@ public class TargetLensPlugin extends Plugin
 		int cameraYaw;
 		int cameraPitch;
 		int tick;
+		boolean hasReach;
+		int reachX;
+		int reachY;
+		int reachW;
+		int reachH;
+		String reachBits;
 		PlayerInfo player;
 		List<Target> targets = new ArrayList<>();
 		List<LensObject> objects = new ArrayList<>();
 		List<LensItem> items = new ArrayList<>();
+		LensMenu menu;
 	}
 
 	@Provides
@@ -402,6 +427,15 @@ public class TargetLensPlugin extends Plugin
 		}
 		long nowNs = System.nanoTime();
 		ReachabilityMap reach = cachedReachability(worldView, local, playerWp, nowNs);
+		if (reach != null && reach.hasGrid())
+		{
+			snap.hasReach = true;
+			snap.reachX = reach.gridBaseX();
+			snap.reachY = reach.gridBaseY();
+			snap.reachW = reach.gridWidth();
+			snap.reachH = reach.gridHeight();
+			snap.reachBits = reach.gridEncoded();
+		}
 		// Any other player currently interacting with a monster (or a monster
 		// retaliating against another player) marks it as someone else's
 		// monster: those are never exported/highlighted, so the bot cannot
@@ -496,7 +530,62 @@ public class TargetLensPlugin extends Plugin
 			snap.items = new ArrayList<>();
 			lastItemsNs = 0L;
 		}
+		try
+		{
+			snap.menu = captureMenu();
+		}
+		catch (Throwable t)
+		{
+			snap.menu = null;
+		}
 		return snap;
+	}
+
+	/**
+	 * Export the currently open right-click/minimenu entries so the bot can
+	 * click the exact "Take <item>" row instead of guessing row offsets.
+	 */
+	private LensMenu captureMenu()
+	{
+		if (!client.isMenuOpen())
+		{
+			return null;
+		}
+		Menu menu = client.getMenu();
+		if (menu == null)
+		{
+			return null;
+		}
+		MenuEntry[] entries = menu.getMenuEntries();
+		if (entries == null || entries.length == 0)
+		{
+			return null;
+		}
+		LensMenu out = new LensMenu();
+		out.x = menu.getMenuX();
+		out.y = menu.getMenuY();
+		out.width = menu.getMenuWidth();
+		out.height = menu.getMenuHeight();
+		for (MenuEntry entry : entries)
+		{
+			if (entry == null)
+			{
+				continue;
+			}
+			LensMenuEntry row = new LensMenuEntry();
+			row.option = cleanName(String.valueOf(entry.getOption()));
+			row.target = cleanName(String.valueOf(entry.getTarget()));
+			try
+			{
+				row.identifier = entry.getIdentifier();
+			}
+			catch (Throwable ignored)
+			{
+				row.identifier = 0;
+			}
+			out.entries.add(row);
+		}
+		return out;
 	}
 
 	private ReachabilityMap cachedReachability(
@@ -1214,20 +1303,26 @@ public class TargetLensPlugin extends Plugin
 
 	/**
 	 * Returns "tree" for choppable trees, "bank" for bank booths/chests,
-	 * "object" for other interactable objects, or null for trees that must
-	 * never be highlighted (dead trees / stumps).
+	 * "gate"/"door" for openable gates/doors (only while an Open action is
+	 * present), "object" for other interactable objects, or null for trees
+	 * that must never be highlighted (dead trees / stumps).
 	 */
 	private static String objectCategory(String name, List<String> actions)
 	{
 		String lower = name.toLowerCase(Locale.ROOT);
 		boolean chop = false;
 		boolean bank = false;
+		boolean open = false;
 		for (String op : actions)
 		{
 			String normalized = op.toLowerCase(Locale.ROOT);
 			if (normalized.contains("chop down"))
 			{
 				chop = true;
+			}
+			if (normalized.equals("open") || normalized.startsWith("open "))
+			{
+				open = true;
 			}
 			if (normalized.equals("bank") || normalized.startsWith("bank "))
 			{
@@ -1241,6 +1336,14 @@ public class TargetLensPlugin extends Plugin
 		if (chop)
 		{
 			return "tree";
+		}
+		if (open && lower.contains("gate"))
+		{
+			return "gate";
+		}
+		if (open && lower.contains("door"))
+		{
+			return "door";
 		}
 		if (bank || (lower.contains("bank") && !actions.isEmpty()))
 		{
@@ -1257,6 +1360,11 @@ public class TargetLensPlugin extends Plugin
 				return config.showTrees();
 			case "bank":
 				return config.showBanks();
+			case "gate":
+			case "door":
+				// Navigation obstacles needed by the bot to reach monsters;
+				// always exported (no extra visible plugin checkbox).
+				return true;
 			default:
 				return false;
 		}
@@ -1441,6 +1549,21 @@ public class TargetLensPlugin extends Plugin
 			.append(",\"camera_pitch\":").append(snap.cameraPitch)
 			.append(",\"tick\":").append(snap.tick)
 			.append('}');
+		b.append(",\"reach\":");
+		if (!snap.hasReach || snap.reachBits == null)
+		{
+			b.append("null");
+		}
+		else
+		{
+			b.append("{\"x\":").append(snap.reachX)
+				.append(",\"y\":").append(snap.reachY)
+				.append(",\"w\":").append(snap.reachW)
+				.append(",\"h\":").append(snap.reachH)
+				.append(",\"bits\":");
+			appendString(b, snap.reachBits);
+			b.append('}');
+		}
 		b.append(",\"player\":");
 		if (snap.player == null)
 		{
@@ -1483,8 +1606,39 @@ public class TargetLensPlugin extends Plugin
 			first = false;
 			appendItem(b, item);
 		}
-		b.append("]}");
+		b.append("],\"menu\":");
+		appendMenu(b, snap.menu);
+		b.append('}');
 		return b.toString();
+	}
+
+	private static void appendMenu(StringBuilder b, LensMenu menu)
+	{
+		if (menu == null)
+		{
+			b.append("null");
+			return;
+		}
+		b.append("{\"x\":").append(menu.x)
+			.append(",\"y\":").append(menu.y)
+			.append(",\"width\":").append(menu.width)
+			.append(",\"height\":").append(menu.height)
+			.append(",\"entries\":[");
+		boolean first = true;
+		for (LensMenuEntry row : menu.entries)
+		{
+			if (!first)
+			{
+				b.append(',');
+			}
+			first = false;
+			b.append("{\"option\":");
+			appendString(b, row.option);
+			b.append(",\"target\":");
+			appendString(b, row.target);
+			b.append(",\"id\":").append(row.identifier).append('}');
+		}
+		b.append("]}");
 	}
 
 	private static void appendPlayer(StringBuilder b, PlayerInfo p)

@@ -59,7 +59,9 @@ JSON schema, overlay colors, reachability and launcher details.
 
 When the plugin feed is fresh, the bot uses it as the primary source; if the
 file is missing, stale or malformed it falls back to the screen-only
-minimap/motion/colour detector. The plugin's overlay draws enemy boxes cyan
+minimap/motion/colour detector. The feed also carries the open right-click
+`menu` export and the collision reachability bit grid (`reach`) used by the
+dynamic bank walker. The plugin's overlay draws enemy boxes cyan
 (orange when targeting you) with a `+` crosshair; **Draw target boxes** must stay
 on for lens-box vision. Unreachable entries are shown in magenta with an X and
 are ignored by the bot.
@@ -110,20 +112,72 @@ are ignored by the bot.
   The old `"I can't reach that!"` chat check remains as a safety net and
   blacklists the spot for 60 s.
 - **Loot pickup:** Combat's Bot tab has **Loot items (comma-separated)** (`loot_items`, e.g.
-  `Coins, Bones, Iron dagger`). When filled it overrides the loot database/mode
-  and works even with `any attackable monster`; blank keeps the monster loot DB
-  + selected loot mode. After a kill the bot uses Target Lens `items` near the
-  kill point filtered by the custom names or DB/mode, hover/clicks at
-  `item.screen_hit` (`[lensitem]` or `[lensitem, lootlist]` log), and skips
-  unreachable items. Old hover-word/minimap-grid loot probing remains as
-  screen-CV fallback when the feed is unavailable and needs a captured hover
-  word per listed item (`tools/capture_hover.py --name <word>`). Without a
-  custom list, loot pickup is skipped for `any attackable monster` because the
-  loot DB is per monster.
-- **Monster picker:** starts with **`any attackable monster`** (generic `Attack`
-  tooltip word) plus named monsters from `assets/hover` (non-monster/loot/tree
-  words filtered out). Add a monster with `tools/capture_hover.py --at X,Y
-  --name <monster> --auto`.
+  `Coins, Bones, Iron dagger`). When filled it overrides the default loot
+  database selection and works even with `any attackable monster`; blank uses
+  the monster's default DB drops (coins & valuables; the old Loot to pick up
+  dropdown was removed). After a kill the bot uses Target Lens `items` near the
+  kill point filtered by the custom names or DB entries, ignoring **`owner=2`
+  (another player's private drops)** and unreachable items, and hover/clicks
+  at `item.screen_hit` (`[lensitem]` or `[lensitem, lootlist]` log). Every
+  pickup is confirmed against a fresh feed snapshot (the stack disappears or
+  its quantity shrinks) before it counts. **Wait for loot before next fight**
+  (default on) polls for matching drops up to **Loot wait timeout (seconds)**
+  (default 5, 0 = check once), right-clicks each loot item and clicks the
+  exact **Take <item>** row from the context menu exported by the plugin
+  (`menu.entries`, top-to-bottom geometry) before the next monster is
+  acquired. With an older plugin jar the bot falls back to the first Take row
+  below `Choose Option` (~23-31 px) and still verifies the pickup. Old
+  hover-word/minimap-grid loot probing remains as screen-CV fallback when the
+  feed is unavailable and needs a captured hover word per listed item
+  (`tools/capture_hover.py --name <word>`). Without a custom list, loot pickup
+  is skipped for `any attackable monster` because the loot DB is per monster.
+- **Banking:** Combat's Bot tab has only **Bank after kills** (default 25;
+  0 = off). After that many confirmed kills and once not in combat, the bot
+  automatically walks to the nearest supported ground-floor bank, deposits,
+  returns to its farming spot, resets the counter and resumes combat. Banking
+  never interrupts an active fight. Recorded bank macros remain available for
+  woodcutting (its **Bank macro** dropdown and **Record bank macro** button);
+  combat no longer has a bank macro selector.
+  - **Automatic nearest-bank trip:** measures the bundled WaspLib web graph
+    (`assets/waspweb.graph`, A* over 10,810 world nodes) route length from the
+    current position to each supported ground-floor bank — Draynor, Falador
+    West/East, Varrock West/East, Edgeville, Grand Exchange, Seers' Village,
+    Catherby — and picks the shortest reachable one (Lumbridge Castle bank is
+    upstairs and Al Kharid needs the toll gate, so they are excluded). It
+    clicks the resizable minimap (2 px/tile zoom, rotated by `camera_yaw`)
+    toward a far route waypoint up to ~26 tiles ahead and waits while the
+    character walks instead of re-clicking every second; skips start nodes the
+    plugin's collision reachability grid (`reach`) marks unreachable, bans
+    nodes that prove unreachable and replans, and opens only closed reachable
+    gates/doors near the upcoming route (with a fresh object-cache wait and
+    click). At the bank it clicks a
+    reachable bank booth in the feed, clicks **Deposit inventory** at its fixed
+    canvas-relative button, closes the bank with its X button and walks back to
+    where the bot started. Disabled on upper floors or non-resizable minimaps
+    (logs why and retries after a 30 s cooldown). Failed trips retry after 30 s.
+  - **Recorded bank macros (woodcutting):** replay the click sequence with its
+    human-paced jittered delays. Bank recording with the Target Lens feed
+    stores clicks on closed gates/doors as semantic `gate` events (world
+    position/object id + raw fallback click); `play_named_macro` supports a
+    gate opener/before-event hook. Missing/empty macros disable banking for
+    the run. Re-record an old bank macro if the camera rotated or the UI
+    changed; restart RuneLite so the menu/reachability-exporting jar loads.
+- **Gates / doors:** Target Lens exports closed gate/door objects with an `Open`
+  action and screen click point. When a wanted monster is alive within the kill
+  radius but `reachable=false` (blocked behind a gate/door), the bot opens the
+  nearest reachable gate/door within range: hover, re-read the fresh feed to
+  confirm the object still has `Open`, click it, then wait for the collision
+  reachability update before acquiring the now-reachable monster. Gate/door
+  clicks have an 8 s per-object retry cooldown and log
+  `opened gate/door '<name>' ... to reach monsters`. Requires the Target Lens
+  plugin/feed (restart RuneLite after plugin jar updates).
+- **Monster picker:** **Monster to kill** is now a free-text input (default
+  `goblin`). Typed names are matched case-insensitively against Target Lens NPC
+  names (e.g. `cow`, `giant rat`); the dedicated captured hover word is used
+  when present, otherwise the generic `Attack` tooltip word verifies the
+  tooltip while the name filter keeps the typed target. Type `any` for any
+  attackable monster. Add dedicated hover words with `tools/capture_hover.py
+  --at X,Y --name <monster> --auto`.
 - **Startup mid-angle camera:** by default the bot sets the camera pitch
   halfway between third-person (1024 ? 22.5?) and top-down (4160 ? 91.4?) =
   **2592 units (~57?)**, with a random **?5?** offset each start (OSRS uses a
@@ -173,9 +227,10 @@ are ignored by the bot.
   with description/requirements and **Open →**.
 - **Bot pages (Bot / Antiban tabs):** `? All bots` returns to the picker (stop
   the bot first). Each bot page has two tabs:
-  - **Bot** ? the actual bot options (monster/loot toggles/loot items list/kill
-    radius/camera for combat, tree/bank options for woodcutting, route/repeat
-    for travel) and recording buttons.
+  - **Bot** tab: the actual bot options (typed monster name, loot
+    toggles/loot items list, automatic bank after kills and kill radius/camera
+    for combat, tree/bank options for woodcutting, route/repeat for travel) and
+    the woodcutting **Record bank macro** button.
   - **Antiban** — per-bot antiban details (`BotSpec.antiban_details`) plus the
     shared antiban options: input mode (cursor/background), scheduled break
     after/for minutes, idle break after/for seconds, the occasional camera
@@ -187,10 +242,13 @@ are ignored by the bot.
   Duration, Max attacks/actions and Max probes per scan fields were removed:
   the bot runs until stopped and always finishes the current kill. F9 stops a
   recording; F12 stops a running bot.
-- **Recorder dialogs:** Travel **Record new route** and Woodcutting **Record
-  bank macro** open a small topmost dialog; record real mouse clicks in RuneLite,
-  press F9 or Stop & save. Clicks carry their delays; manual clicks use WindMouse
-  timing with jittered delays.
+- **Recorder dialogs:** Travel **Record new route** and Woodcutting
+  **Record bank macro** open a small topmost dialog; record real mouse clicks
+  in RuneLite, press F9 or Stop & save (woodcutting macro: tree spot -> bank ->
+  deposit logs -> back; click a closed gate while recording so it is stored as
+  a gate-aware semantic event). Clicks carry their delays; manual clicks use
+  WindMouse timing with jittered delays. Combat banking is fully automatic and
+  has no recorder.
 - **Persistent settings:** Antiban options (input mode, scheduled break
   after/for, idle break after/for, occasional camera rotation) and every bot
   page's option values are saved in `gui_settings.json` on Start, Stop, Back to
@@ -242,6 +300,8 @@ opencvbot/
     woodcutting.py     # tree candidates + chopping + bank macro replay
     travel.py          # recorded route playback
   bot.py               # GoblinBot combat loop, lens boxes, attack tracking, loot, breaks
+  banking.py           # auto bank options, bank UI detection + fixed UI button points
+  webwalk.py           # WaspLib web-graph A* + live-feedback minimap walking
   lens.py              # target-lens cyan/orange box + crosshair detector
   plugin_feed.py       # typed reader/validator for ~/.runelite/target-lens.json
   playersense.py       # persistent per-account behavioural profile
@@ -264,7 +324,7 @@ opencvbot/
   tools/               # run_ui, run_bot, capture_hover, capture_template,
                        # detect_preview, update_loot_db
   assets/              # hover words, templates, chat template, loot_tables.json,
-                       # icon.ico, bundled target-lens*.jar
+                       # waspweb.graph, icon.ico, bundled target-lens*.jar
   tests/               # pytest suite + live/reference fixtures
 opencvbot_gui.spec, build_exe.ps1   # PyInstaller one-file GUI build
 runelite_plugin/       # Target Lens Java plugin + launcher agent + build/run scripts
@@ -300,7 +360,7 @@ using `object.__new__(GoblinBot)` with mocked capture/mouse/feed where possible.
 
 ## Tests and builds
 
-- Test suite: `opencvbot/tests` (145 tests at the latest run). Live-window
+- Test suite: `opencvbot/tests` (151 tests at the latest run). Live-window
   tests skip when RuneLite is closed or minimised.
 - `runelite_plugin/build.ps1 [-Install]` compiles Java 11 sources against the
   installed RuneLite jars, builds `target-lens.jar` + `target-lens-agent.jar`,
@@ -312,9 +372,13 @@ using `object.__new__(GoblinBot)` with mocked capture/mouse/feed where possible.
 
 ## Known limitations
 
-- **Recorded navigation:** travel routes and bank trips are recorded clicks, not
-  world-map pathfinding; if the bank UI/route obstacles change, re-record them.
-  Woodcutting banking is time-based and does not read inventory/log counts.
+- **Recorded navigation:** recorded travel routes and woodcutting bank macros
+  are still recorded clicks, not world-map pathfinding; if the camera rotated
+  or the bank UI/route obstacles change, re-record them. The automatic nearest-
+  bank combat trip uses live world-coordinate walking from
+  `assets/waspweb.graph` instead, but only supports the resizable layout on
+  ground-floor areas (no stairs/upper-floor banks). Woodcutting banking is
+  time-based and does not read inventory/log counts.
 - **Loot pickup:** needs a named monster for the loot DB; old fallback pickup
   requires per-item hover words. Target Lens item lens needs no item words.
 - **Resolution/scaling:** HUD masks, hover band, minimap geometry and chat
@@ -322,7 +386,10 @@ using `object.__new__(GoblinBot)` with mocked capture/mouse/feed where possible.
   scaling/DPI requires recapturing hover words and re-measuring constants.
 - **Plugin feed / jar freshness:** after rebuilding the Java plugin, RuneLite
   must be restarted. If the live feed lacks `player.targeting`, the bot logs an
-  outdated-plugin warning and runs without attack confirmation/retry. Reachability
+  outdated-plugin warning and runs without attack confirmation/retry. If the
+  feed lacks `menu`/`reach` (older jar), loot falls back to the first Take row
+  with feed verification and the dynamic walker uses route-length/blocked-node
+  heuristics instead of the reachability grid. Reachability
   is a collision-map flood fill on the current plane; it ignores teleports and
   scripted shortcuts, so the `"I can't reach that!"` chat blacklist remains as a
   fallback.

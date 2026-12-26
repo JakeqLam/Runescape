@@ -40,20 +40,52 @@ final class ReachabilityMap
 	private final int sizeY;
 	private final boolean[] reachable;
 	private final boolean available;
+	private final int baseX;
+	private final int baseY;
+	private final String encoded;
 
 	private ReachabilityMap(
-		WorldView worldView, int sizeX, int sizeY, boolean[] reachable, boolean available)
+		WorldView worldView, int sizeX, int sizeY, boolean[] reachable, boolean available,
+		int baseX, int baseY)
 	{
 		this.worldView = worldView;
 		this.sizeX = sizeX;
 		this.sizeY = sizeY;
 		this.reachable = reachable;
 		this.available = available;
+		this.baseX = baseX;
+		this.baseY = baseY;
+		this.encoded = available && reachable != null && sizeX > 0 && sizeY > 0
+			? encode(reachable, sizeX, sizeY) : null;
+	}
+
+	/**
+	 * Compact bitmask of the flood-filled reachable grid, row-major by world
+	 * tile y then x (bit index = y * sizeX + x), base64 encoded.  Cached once
+	 * per rebuild so snapshots stay cheap on the client thread.
+	 */
+	private static String encode(boolean[] grid, int sx, int sy)
+	{
+		int total = sx * sy;
+		byte[] bytes = new byte[(total + 7) / 8];
+		for (int y = 0; y < sy; y++)
+		{
+			int row = y * sx;
+			for (int x = 0; x < sx; x++)
+			{
+				if (grid[x * sy + y])
+				{
+					int bit = row + x;
+					bytes[bit >> 3] |= (byte) (1 << (bit & 7));
+				}
+			}
+		}
+		return java.util.Base64.getEncoder().encodeToString(bytes);
 	}
 
 	static ReachabilityMap unavailable(WorldView worldView)
 	{
-		return new ReachabilityMap(worldView, 0, 0, null, false);
+		return new ReachabilityMap(worldView, 0, 0, null, false, 0, 0);
 	}
 
 	static ReachabilityMap build(
@@ -81,7 +113,38 @@ final class ReachabilityMap
 			return unavailable(worldView);
 		}
 		return new ReachabilityMap(
-			worldView, sx, sy, flood(flags, startSceneX, startSceneY), true);
+			worldView, sx, sy, flood(flags, startSceneX, startSceneY), true,
+			worldView.getBaseX(), worldView.getBaseY());
+	}
+
+	boolean hasGrid()
+	{
+		return available && encoded != null;
+	}
+
+	int gridBaseX()
+	{
+		return baseX;
+	}
+
+	int gridBaseY()
+	{
+		return baseY;
+	}
+
+	int gridWidth()
+	{
+		return sizeX;
+	}
+
+	int gridHeight()
+	{
+		return sizeY;
+	}
+
+	String gridEncoded()
+	{
+		return encoded;
 	}
 
 	/** Flood-fill reachable tiles on a collision grid (row = scene x, col = scene y). */

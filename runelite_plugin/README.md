@@ -38,6 +38,10 @@ ticks, including when the window is covered.
     "viewport_x": 0, "viewport_y": 0,
     "camera_yaw": 2786, "camera_pitch": 1024, "tick": 42
   },
+  "reach": {
+    "x": 3168, "y": 3136, "w": 104, "h": 104,
+    "bits": "<base64 bitmask of reachable scene tiles>"
+  },
   "player": {
     "name": "Qwilogo", "world": [3222, 3219], "plane": 0,
     "hp": 250, "hps": 255, "targeting": -1, "anim": -1,
@@ -71,7 +75,16 @@ ticks, including when the window is covered.
       "world": [3221, 3217], "plane": 0, "dist": 1, "reachable": true,
       "tile": [670, 430], "hit": [670, 430], "screen_hit": [1312, 654]
     }
-  ]
+  ],
+  "menu": {
+    "x": 470, "y": 400, "width": 126, "height": 76,
+    "entries": [
+      {"option": "Cancel", "target": "", "id": 0},
+      {"option": "Take", "target": "Raw beef", "id": 2132},
+      {"option": "Take", "target": "Bones", "id": 526},
+      {"option": "Take", "target": "Cowhide", "id": 1739}
+    ]
+  }
 }
 ```
 
@@ -92,11 +105,25 @@ ticks, including when the window is covered.
   NPCs), `bank` (bankers). Other NPCs are filtered out. Enemy NPCs that another
   player is interacting with, or that are interacting with another player, are
   omitted entirely so the bot never attacks someone else's monster.
-- `objects` (max 160, nearest first): interactable objects; only `tree`
-  (`Chop down`) and `bank` (`Bank`) categories are exported. Dead trees and
-  stumps are always rejected, even if named in filters.
+- `objects` (max 160, nearest first): interactable objects; exported categories are
+  `tree` (`Chop down`), `bank` (`Bank`), and **`gate`/`door`** objects carrying an
+  `Open` action (always exported so the bot can open them to reach blocked
+  monsters). Dead trees and stumps are always rejected, even if named in filters.
 - `items` (max 128, nearest first): every ground item/drop on tiles around the
-  player; `owner` is the RuneLite ownership value (`1` = self).
+  player; `owner` is the RuneLite ownership value (`0` none, `1` self, `2`
+  other player, `3` group). The bot skips `owner=2` drops.
+- `menu`: `null` unless a right-click/minimenu is currently open; while open it
+  exports `x`/`y`/`width`/`height` in game-canvas pixels and `entries` in
+  RuneLite array order (bottom-to-top: the last entry is the top displayed row)
+  with cleaned `option`, `target` and `id` (item id for Take rows). The bot
+  uses this to click the exact `Take <item>` row instead of guessing menu row
+  offsets. Only sampled while open, so the client-thread cost stays negligible.
+- `reach`: `null` when the collision map is unavailable, otherwise the full
+  flood-fill grid for the local scene: `x`/`y` base world tile, `w`/`h` grid
+  size (usually 104x104), and `bits` a base64 bitmask in row-major world tile
+  order (`bit = (wy - y) * w + (wx - x)`; byte = bit >> 3, mask = 1 << (bit & 7)).
+  The dynamic bank walker uses it to avoid choosing a web-graph start node
+  across a fence, wall or closed gate.
 - The NPC the local player is currently interacting with (`player.targeting`)
   is always included even if it is momentarily off-canvas or outside the normal
   export distance, so the bot can keep tracking that fight until the kill
@@ -202,8 +229,9 @@ Target Lens is deliberately lightweight on the client thread:
 - NPCs/player refresh every sample; interactable objects and ground items are
   rescanned every 250 ms and cached in between.
 - Reachability is cached and rebuilt only when the player changes scene tile
-  (or once per second); its flood fill uses a primitive int queue, and
-  world?scene conversion happens once per entity.
+  (or once per second); its flood fill uses a primitive int queue, its base64
+  reachable bitmask is encoded once per rebuild and cached, and world?scene
+  conversion happens once per entity.
 
 If RuneLite itself becomes **frozen** while the GPU plugin is enabled, check
 `%USERPROFILE%\.runelite\logs\client.log`. A stack trace like
