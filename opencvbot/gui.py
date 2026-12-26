@@ -804,6 +804,8 @@ class BotApp:
                 font=("Segoe UI", 10),
             )
             entry.grid(row=row, column=1, sticky="w", pady=(6, 0))
+            entry.bind("<FocusOut>", lambda _event: self._save_settings())
+            entry.bind("<Return>", lambda _event: self._save_settings())
         self.option_vars[field.key] = var
         if field.help:
             ttk.Label(
@@ -1431,10 +1433,11 @@ class BotApp:
             return
         if self._recorder is not None:
             return
+        bot_name = self.spec.id if self.spec is not None else "woodcutting"
         title = (
             "Record new route (city travel)"
             if kind == "route"
-            else "Record bank macro (woodcutting)"
+            else f"Record bank macro ({bot_name})"
         )
         dlg = tk.Toplevel(self.root)
         dlg.title(title)
@@ -1455,6 +1458,13 @@ class BotApp:
                 "2. Walk from city A to city B in RuneLite with the real mouse\n"
                 "   (click the minimap to walk; click doors/obstacles as needed).\n"
                 "3. Press F9 (or Stop & save) when you arrive."
+            )
+        elif bot_name == "combat":
+            steps = (
+                "1. Name the bank trip, press Start recording.\n"
+                "2. Walk to your bank, open it, deposit loot, close it and walk back\n"
+                "   to your fight spot with the real mouse.\n"
+                "3. Press F9 (or Stop & save) when you are back at the fight spot."
             )
         else:
             steps = (
@@ -1510,7 +1520,9 @@ class BotApp:
             y1 = dlg.winfo_rooty()
             rect = (x1, y1, x1 + dlg.winfo_width(), y1 + dlg.winfo_height())
             self._record_name = name
-            self._recorder = MacroRecorder(hwnd, kind=kind, ignore_rect=rect)
+            self._recorder = MacroRecorder(
+                hwnd, kind=kind, ignore_rect=rect, feed=self._target_feed
+            )
             stop_btn.configure(state="normal")
             count_label.configure(
                 text="● Recording… click in RuneLite. F9 stops.", fg=DANGER

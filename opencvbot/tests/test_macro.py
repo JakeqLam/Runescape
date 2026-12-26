@@ -151,3 +151,89 @@ def test_macro_recorder_classifies_minimap_and_screen_clicks(
         duration=payload["duration"],
     )
     assert storage.list_macros("route") == ["recorded route"]
+
+
+def test_macro_recorder_gate_event_and_gate_aware_replay(monkeypatch, data_dir) -> None:
+    from types import SimpleNamespace
+
+    class _Feed:
+        def read(self):
+            return SimpleNamespace(
+                logged_in=True,
+                objects=[
+                    SimpleNamespace(
+                        category="gate",
+                        name="Gate",
+                        actions=("Open",),
+                        screen_hit=(960, 516),
+                        obj_id=12964,
+                        world_x=3221,
+                        world_y=3218,
+                        plane=0,
+                    )
+                ],
+            )
+
+    states = iter([0, 0x8000])
+
+    class _FakeUser32:
+        def GetAsyncKeyState(self, _vk: int) -> int:
+            return next(states)
+
+    monkeypatch.setattr(macro.win32, "user32", _FakeUser32())
+    monkeypatch.setattr(macro.win32, "foreground_window", lambda: 999)
+    monkeypatch.setattr(macro.win32, "get_window_pid", lambda _h: -1)
+    monkeypatch.setattr(macro.win32, "get_client_rect", lambda _h: (0, 0, 1920, 1032))
+    monkeypatch.setattr(macro.wininput, "cursor_pos", lambda: (960, 516))
+    recorder = macro.MacroRecorder(1, kind="bank", layout="resizable", feed=_Feed())
+    recorder.poll()
+    recorder.poll()
+    assert len(recorder.events) == 1
+    event = recorder.events[0]
+    assert event["kind"] == "gate" and event["name"] == "Gate"
+    assert event["world"] == [3221, 3218] and event["obj_id"] == 12964
+    assert "1 gate" in macro.record_summary(recorder.events, 1.0)
+
+    payload = {
+        "events": [
+            {
+                "dt": 0.0,
+                "kind": "gate",
+                "world": [3221, 3218],
+                "plane": 0,
+                "u": 0.5,
+                "v": 0.5,
+            },
+            {"dt": 0.0, "kind": "screen", "u": 0.5, "v": 0.5},
+        ]
+    }
+    mouse = _FakeMouse()
+    opened: list[dict] = []
+    before: list[int] = []
+    played = macro.play_macro(
+        payload,
+        mouse=mouse,
+        hwnd=1,
+        rng=random.Random(1),
+        layout="resizable",
+        initial_delay=(0.0, 0.0),
+        jitter=0.0,
+        gate_opener=lambda ev: opened.append(ev) or True,
+        before_event=lambda: before.append(1),
+    )
+    assert played == 2 and len(before) == 2
+    assert len(opened) == 1 and opened[0]["world"] == [3221, 3218]
+    assert len(mouse.clicks) == 1  # gate handled -> only the screen event clicked
+
+    mouse2 = _FakeMouse()
+    played2 = macro.play_macro(
+        payload,
+        mouse=mouse2,
+        hwnd=1,
+        rng=random.Random(1),
+        layout="resizable",
+        initial_delay=(0.0, 0.0),
+        jitter=0.0,
+        gate_opener=lambda _ev: False,  # no feed -> fall back to recorded coords
+    )
+    assert played2 == 2 and len(mouse2.clicks) == 2

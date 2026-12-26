@@ -814,6 +814,135 @@ def test_fight_and_loot_retries_click_that_did_not_engage(monkeypatch) -> None:
     assert any("gone after" in line for line in logs)
 
 
+def test_try_open_gate_clicks_to_reach_unreachable_monster() -> None:
+    import random
+    import time
+
+    from opencvbot.antiban import AntibanPolicy
+    from opencvbot.bot import GoblinBot
+    from opencvbot.hover import ATTACK_LABEL
+    from opencvbot.plugin_feed import (
+        FeedNpc,
+        FeedObject,
+        FeedPlayer,
+        FeedSnapshot,
+    )
+
+    class FakeMouse:
+        def __init__(self) -> None:
+            self.hovered: list[tuple[int, int]] = []
+            self.clicks = 0
+
+        def hover(self, x: int, y: int, *, speed: float | None = None) -> bool:
+            self.hovered.append((x, y))
+            return True
+
+        def click_current(self, button: str = "left", **_kw: object) -> bool:
+            self.clicks += 1
+            return True
+
+    def make_snapshot(
+        *,
+        blocked_npc: bool = True,
+        gate_actions: tuple[str, ...] = ("Open",),
+        gate_reachable: bool = True,
+    ) -> FeedSnapshot:
+        npc = FeedNpc(
+            index=1,
+            npc_id=3031,
+            name="Goblin",
+            combat_level=2,
+            world_x=3223,
+            world_y=3218,
+            plane=0,
+            distance=3,
+            health_ratio=255,
+            health_scale=255,
+            dead=False,
+            targeting_me=False,
+            attackable=True,
+            reachable=not blocked_npc,
+        )
+        gate = FeedObject(
+            obj_id=12964,
+            name="Gate",
+            kind="wall",
+            world_x=3221,
+            world_y=3218,
+            plane=0,
+            distance=1,
+            category="gate",
+            actions=gate_actions,
+            screen_hit=(700, 400),
+            reachable=gate_reachable,
+        )
+        return FeedSnapshot(
+            timestamp=time.time(),
+            game_state="LOGGED_IN",
+            canvas_w=1243,
+            canvas_h=781,
+            canvas_screen=(100, 100),
+            player=FeedPlayer(
+                name="Qwilogo",
+                world_x=3220,
+                world_y=3218,
+                plane=0,
+                screen_hit=(400, 400),
+            ),
+            npcs=(npc,),
+            objects=(gate,),
+        )
+
+    snapshot = make_snapshot()
+    bot = object.__new__(GoblinBot)
+    bot.kill_radius = 8.0
+    bot._start_world = None
+    bot.target_label = ATTACK_LABEL
+    bot._gate_cooldowns = {}
+    bot.rng = random.Random(2)
+    bot.policy = AntibanPolicy()
+    bot.feed = type("F", (), {"read": staticmethod(lambda: snapshot)})()
+    bot.mouse = FakeMouse()
+    bot.scanner = type("S", (), {"probe_speed": 1.2})()
+    bot._focus_ok = lambda: True
+    bot._stopping = lambda: False
+    bot._sleep = lambda _seconds: True
+    logs: list[str] = []
+    bot.log = logs.append
+
+    # Screen click point (700,400) -> frame (600,300) with client origin 100,100.
+    assert bot._try_open_gate(snapshot, 100, 100, 1243, 781, []) is True
+    assert bot.mouse.hovered == [(700, 400)] and bot.mouse.clicks == 1
+    assert any("opened gate" in line and "Gate" in line for line in logs)
+    # Cooldown prevents immediate repeated clicks on the same gate.
+    assert bot._try_open_gate(snapshot, 100, 100, 1243, 781, []) is False
+    assert bot.mouse.clicks == 1
+    assert bot.mouse.hovered == [(700, 400)]
+
+    # No blocked monster, closed/Open absent, or unreachable gate -> no click.
+    for bad in (
+        make_snapshot(blocked_npc=False),
+        make_snapshot(gate_actions=("Close",)),
+        make_snapshot(gate_reachable=False),
+    ):
+        bot2 = object.__new__(GoblinBot)
+        bot2.kill_radius = 8.0
+        bot2._start_world = None
+        bot2.target_label = ATTACK_LABEL
+        bot2._gate_cooldowns = {}
+        bot2.rng = random.Random(2)
+        bot2.policy = AntibanPolicy()
+        bot2.feed = type("F", (), {"read": staticmethod(lambda snap=bad: snap)})()
+        bot2.mouse = FakeMouse()
+        bot2.scanner = type("S", (), {"probe_speed": 1.2})()
+        bot2._focus_ok = lambda: True
+        bot2._stopping = lambda: False
+        bot2._sleep = lambda _seconds: True
+        bot2.log = lambda _message: None
+        assert bot2._try_open_gate(bad, 100, 100, 1243, 781, []) is False
+        assert bot2.mouse.clicks == 0
+
+
 def test_woodcutting_feed_tree_candidates() -> None:
     from opencvbot.bots.woodcutting import feed_tree_candidates
     from opencvbot.plugin_feed import FeedObject

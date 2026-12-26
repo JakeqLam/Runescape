@@ -68,7 +68,7 @@ When a plugin jar changes, restart RuneLite once so the new jar loads.
 ├── opencvbot/                 # Python package: GUI, bots, vision, input, storage
 │   ├── bots/                  # BotSpec registry + combat/woodcutting/travel runners
 │   ├── tools/                 # Capture, preview, CLI and GUI entry points
-│   ├── assets/                # Hover words, templates, loot DB, icon, bundled jars
+│   ├── assets/                # Hover words, templates, loot DB, web graph, icon, bundled jars
 │   └── tests/                 # Pytest unit/integration tests + live fixtures
 └── runelite_plugin/           # Target Lens (Java 11) + Jagex Launcher agent
     ├── src/main/java/targetlens/

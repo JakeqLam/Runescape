@@ -12,7 +12,9 @@ silently falls back to its screen-only minimap/motion/colour detection.
 
 from __future__ import annotations
 
+import base64
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -54,6 +56,12 @@ def _box(value: object) -> Box | None:
         except (TypeError, ValueError):
             return None
     return None
+
+
+def _clean_text(value: object) -> str:
+    if value is None:
+        return ""
+    return re.sub(r"<[^>]*>", "", str(value)).strip()
 
 
 @dataclass(frozen=True)
@@ -138,6 +146,53 @@ class FeedItem:
 
 
 @dataclass(frozen=True)
+class FeedMenuEntry:
+    """One entry of the OSRS right-click / minimenu, bottom-to-top order."""
+
+    option: str
+    target: str = ""
+    identifier: int = 0
+
+
+@dataclass(frozen=True)
+class FeedMenu:
+    """The currently open right-click menu exported by the plugin."""
+
+    x: int
+    y: int
+    width: int
+    height: int
+    entries: tuple[FeedMenuEntry, ...] = field(default_factory=tuple)
+
+
+@dataclass(frozen=True)
+class FeedReach:
+    """Collision flood-fill reachable tile grid exported by the plugin.
+
+    ``x, y`` is the world tile of grid cell (0, 0); bits are row-major by
+    world tile Y then X (``bit = (wy - y) * width + (wx - x)``).
+    """
+
+    x: int
+    y: int
+    width: int
+    height: int
+    bits: bytes
+
+    def tile_reachable(self, world_x: float, world_y: float) -> bool | None:
+        """True/False when inside the local scene grid, None when outside."""
+        col = round(float(world_x)) - self.x
+        row = round(float(world_y)) - self.y
+        if col < 0 or row < 0 or col >= self.width or row >= self.height:
+            return None
+        bit = row * self.width + col
+        byte_index = bit >> 3
+        if byte_index >= len(self.bits):
+            return None
+        return bool(self.bits[byte_index] & (1 << (bit & 7)))
+
+
+@dataclass(frozen=True)
 class FeedSnapshot:
     """One consistent snapshot written by the plugin."""
 
@@ -153,6 +208,8 @@ class FeedSnapshot:
     read_at: float = 0.0  # time.monotonic() when Python read it
     camera_pitch: int | None = None  # raw client camera pitch (angle units)
     camera_yaw: int | None = None
+    menu: FeedMenu | None = None
+    reach: FeedReach | None = None
 
     @property
     def age(self) -> float:
@@ -303,6 +360,45 @@ def parse_snapshot(data: object) -> FeedSnapshot | None:
                     reachable=_bool(raw.get("reachable", True)),
                 )
             )
+    menu: FeedMenu | None = None
+    raw_menu = data.get("menu")
+    if isinstance(raw_menu, dict):
+        raw_entries = raw_menu.get("entries")
+        menu_entries: list[FeedMenuEntry] = []
+        if isinstance(raw_entries, list):
+            for raw in raw_entries:
+                if not isinstance(raw, dict):
+                    continue
+                menu_entries.append(
+                    FeedMenuEntry(
+                        option=_clean_text(raw.get("option")),
+                        target=_clean_text(raw.get("target")),
+                        identifier=_int(raw.get("id"), 0),
+                    )
+                )
+        if menu_entries:
+            menu = FeedMenu(
+                x=_int(raw_menu.get("x"), 0),
+                y=_int(raw_menu.get("y"), 0),
+                width=_int(raw_menu.get("width"), 0),
+                height=_int(raw_menu.get("height"), 0),
+                entries=tuple(menu_entries),
+            )
+    reach: FeedReach | None = None
+    raw_reach = data.get("reach")
+    if isinstance(raw_reach, dict):
+        reach_x = _int(raw_reach.get("x"), 0)
+        reach_y = _int(raw_reach.get("y"), 0)
+        reach_w = _int(raw_reach.get("w"), 0)
+        reach_h = _int(raw_reach.get("h"), 0)
+        raw_bits = raw_reach.get("bits")
+        if isinstance(raw_bits, str) and 0 < reach_w <= 512 and 0 < reach_h <= 512:
+            try:
+                bits = base64.b64decode(raw_bits, validate=True)
+            except (ValueError, TypeError):
+                bits = b""
+            if len(bits) >= (reach_w * reach_h + 7) // 8:
+                reach = FeedReach(reach_x, reach_y, reach_w, reach_h, bits)
     return FeedSnapshot(
         timestamp=float(ts_ms) / 1000.0,
         game_state=str(data.get("game_state", "UNKNOWN")),
@@ -316,6 +412,8 @@ def parse_snapshot(data: object) -> FeedSnapshot | None:
         read_at=time.monotonic(),
         camera_pitch=camera_pitch,
         camera_yaw=camera_yaw,
+        menu=menu,
+        reach=reach,
     )
 
 

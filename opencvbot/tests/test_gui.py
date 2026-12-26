@@ -42,8 +42,10 @@ def test_gui_can_switch_between_bots_and_back(tmp_path, monkeypatch) -> None:
         assert set(app.option_vars) == {
             "monster",
             "pickup_loot",
-            "loot_mode",
             "loot_items",
+            "wait_for_loot",
+            "loot_wait_seconds",
+            "bank_after_kills",
             "kill_radius",
             "rotate_camera_start",
         }

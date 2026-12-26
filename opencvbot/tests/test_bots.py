@@ -31,13 +31,23 @@ def test_registry_lists_the_three_bots_and_their_options() -> None:
     assert combat_keys == {
         "monster",
         "pickup_loot",
-        "loot_mode",
         "loot_items",
+        "wait_for_loot",
+        "loot_wait_seconds",
+        "bank_after_kills",
         "kill_radius",
         "rotate_camera_start",
     }
     radius = next(f for f in get_spec("combat").options if f.key == "kill_radius")
     assert radius.default == "8"
+    monster = next(f for f in get_spec("combat").options if f.key == "monster")
+    assert monster.kind == "text" and monster.default == "goblin"
+    assert "bank_macro" not in combat_keys
+    bank_after_kills = next(
+        f for f in get_spec("combat").options if f.key == "bank_after_kills"
+    )
+    assert bank_after_kills.default == "25"
+    assert "loot_mode" not in combat_keys
     assert wood_keys == {"tree_word", "chop_seconds", "bank_macro"}
     assert travel_keys == {"route", "repeat"}
     for spec in specs:
@@ -59,6 +69,137 @@ def test_hover_word_choices_are_categorised() -> None:
     assert {"oak", "tree"} <= set(trees)
     assert "goblin" not in trees
     assert set(trees) <= TREE_WORDS | {w for w in trees if "tree" in w}
+
+
+def test_combat_auto_bank_runs_after_configured_kills() -> None:
+    import random
+
+    from opencvbot.banking import DRAYNOR_BANK
+    from opencvbot.bot import BotStats, GoblinBot
+
+    calls: list[object] = []
+    logs: list[str] = []
+    bot = object.__new__(GoblinBot)
+    bot.bank_after_kills = 2
+    bot._kills_since_bank = 0
+    bot._bank_disabled = False
+    bot._bank_retry_at = 0.0
+    bot.stats = BotStats()
+    bot._focus_ok = lambda: True
+    bot._stopping = lambda: False
+    bot.rng = random.Random(1)
+    bot.log = logs.append
+    bot.feed = type("F", (), {"read": staticmethod(lambda: None)})()
+    bot._choose_bank = lambda _snapshot: (DRAYNOR_BANK, 189.5)  # type: ignore[method-assign]
+    bot._try_auto_bank = lambda bank: calls.append(bank) or True  # type: ignore[method-assign]
+
+    assert bot._bank_due() is False
+    bot._record_kill()
+    assert bot.stats.kills == 1 and bot._kills_since_bank == 1
+    assert bot._try_bank() is False and calls == []
+    bot._record_kill()
+    assert bot._bank_due() is True
+    assert bot._try_bank() is True
+    assert calls == [DRAYNOR_BANK]
+    assert bot._kills_since_bank == 0
+    assert any(
+        "banking: 2/2 kills reached - nearest bank Draynor" in line for line in logs
+    )
+    assert any("dynamic trip" in line for line in logs)
+    assert bot._try_bank() is False
+
+    # 0 disables automatic banking.
+    bot.bank_after_kills = 0
+    bot._kills_since_bank = 5
+    assert bot._bank_due() is False
+
+
+def test_combat_wait_for_loot_and_right_click_take(monkeypatch) -> None:
+    import random
+    import time
+
+    from opencvbot.antiban import AntibanPolicy
+    from opencvbot.bot import BotStats, GoblinBot
+
+    class FakeMouse:
+        def __init__(self) -> None:
+            self.buttons: list[str] = []
+            self.clicks: list[tuple[int, int, str]] = []
+
+        def click_current(self, button: str = "left", **_kw: object) -> bool:
+            self.buttons.append(button)
+            return True
+
+        def click(self, x: int, y: int, *, button: str = "left", **_kw: object) -> bool:
+            self.clicks.append((x, y, button))
+            return True
+
+    bot = object.__new__(GoblinBot)
+    bot.policy = AntibanPolicy()
+    bot.rng = random.Random(3)
+    bot.mouse = FakeMouse()
+    bot.wait_for_loot = True
+    bot.pickup_loot = True
+    bot.loot_wait_seconds = 4.0
+    bot.stats = BotStats()
+    bot._sleep = lambda _seconds: True
+    bot._stopping = lambda: False
+    assert bot._click_loot_at(500, 300, 100, 50, 1000, 700) is True
+    assert bot.mouse.buttons == ["right"]
+    assert len(bot.mouse.clicks) == 1
+    mx, my, button = bot.mouse.clicks[0]
+    assert button == "left" and 512 <= mx <= 522 and 323 <= my <= 331
+
+    # Waiting for loot polls until drops appear, then checks once more and exits.
+    calls: list[int] = []
+
+    def fake_loot(_kx: int, _ky: int, _w: int, _h: int) -> None:
+        calls.append(1)
+        if len(calls) == 3:
+            bot.stats.loots += 1
+
+    bot._try_loot = fake_loot
+    bot.loot_wait_seconds = 0.25
+    started = time.monotonic()
+    bot._wait_and_loot(100, 100, 800, 600)
+    assert len(calls) >= 4 and bot.stats.loots == 1
+    assert time.monotonic() - started < 2.0
+    # Options parse/save checked by registry and GUI tests; default timeout 5 s.
+    assert bot.loot_wait_seconds >= 0
+
+
+def test_typed_monster_uses_generic_attack_hover_word() -> None:
+    from opencvbot.bot import GoblinBot
+    from opencvbot.hover import ATTACK_LABEL, DEFAULT_HOVER_DIR, HoverVerifier
+
+    verifier = HoverVerifier(DEFAULT_HOVER_DIR)
+
+    def make_bot(monster: str) -> GoblinBot:
+        return GoblinBot(
+            hwnd=1,
+            capture=None,  # type: ignore[arg-type]
+            mouse=None,  # type: ignore[arg-type]
+            vision=None,  # type: ignore[arg-type]
+            verifier=verifier,
+            scanner=None,  # type: ignore[arg-type]
+            monster=monster,
+            pickup_loot=False,
+            use_plugin_feed=False,
+        )
+
+    typed = make_bot("Cow")
+    assert typed.monster == "cow"
+    assert typed.target_label == "cow"  # feed name filter keeps the typed NPC
+    assert typed.hover_label == ATTACK_LABEL  # no cow.png -> generic Attack word
+    assert typed._verify_labels() == (ATTACK_LABEL,)
+
+    dedicated = make_bot("goblin")
+    assert dedicated.hover_label == "goblin"
+    assert dedicated._verify_labels() == ("goblin",)
+
+    any_bot = make_bot("any attackable monster")
+    assert any_bot.target_label == ATTACK_LABEL
+    assert any_bot.hover_label == ATTACK_LABEL
 
 
 def test_occasional_camera_pitch_rotation_up_down_only() -> None:

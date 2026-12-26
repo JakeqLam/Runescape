@@ -601,6 +601,7 @@ def test_try_loot_custom_list_uses_lens_item_names_and_any_monster() -> None:
     bot._sleep = lambda _seconds: True
     logs: list[str] = []
     bot.log = logs.append
+    bot._verify_loot_picked = lambda item, timeout=1.4: True
     bot._try_loot(510, 310, 1280, 720)
     assert bot.mouse.hovered == [(500, 300)]
     assert bot.mouse.clicks == 1
@@ -723,6 +724,7 @@ def test_try_loot_with_item_lens_clicks_matching_drop() -> None:
     bot._sleep = lambda _seconds: True
     logs: list[str] = []
     bot.log = logs.append
+    bot._verify_loot_picked = lambda item, timeout=1.4: True
     bot._try_loot(510, 310, 1280, 720)
     # Only the Coins stack near the kill point (within 140 px) and allowed by
     # the valuable loot mode is clicked; far/unrelated items are ignored.

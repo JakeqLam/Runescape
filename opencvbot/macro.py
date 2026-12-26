@@ -21,6 +21,7 @@ with the real mouse, then let the bots replay it.
 
 from __future__ import annotations
 
+import math
 import os
 import random
 import time
@@ -58,11 +59,13 @@ class MacroRecorder:
         *,
         layout: str = "auto",
         ignore_rect: tuple[int, int, int, int] | None = None,
+        feed: Any | None = None,
     ) -> None:
         self.hwnd = int(hwnd)
         self.kind = kind
         self.layout = layout
         self.ignore_rect = ignore_rect  # screen rect (x1, y1, x2, y2) of our UI
+        self.feed = feed  # optional TargetFeed for semantic closed-gate clicks
         self.events: list[dict[str, Any]] = []
         self.started = time.perf_counter()
         self._last_click = self.started
@@ -104,6 +107,10 @@ class MacroRecorder:
         now = time.perf_counter()
         dt = max(0.0, now - self._last_click)
         self._last_click = now
+        gate_event = self._gate_event_for_click(dt, px, py, cx, cy, width, height)
+        if gate_event is not None:
+            self.events.append(gate_event)
+            return len(self.events)
         mx, my, mr = minimap_geometry(width, height, self.layout)
         if (cx - mx) ** 2 + (cy - my) ** 2 <= (mr * 1.05) ** 2:
             event = {
@@ -121,6 +128,69 @@ class MacroRecorder:
             }
         self.events.append(event)
         return len(self.events)
+
+    def _gate_event_for_click(
+        self,
+        dt: float,
+        px: int,
+        py: int,
+        cx: int,
+        cy: int,
+        width: int,
+        height: int,
+    ) -> dict[str, Any] | None:
+        """Recognise a click on a closed Target Lens gate/door as a semantic event.
+
+        Recording raw screen coordinates for a cow-pen gate breaks if the gate
+        is open during replay (the click would close it).  Storing the gate's
+        world position lets replay open it only when it is actually closed.
+        """
+        if self.feed is None:
+            return None
+        try:
+            snapshot = self.feed.read()
+        except Exception:  # noqa: BLE001 - optional feed must not break recording
+            return None
+        if snapshot is None or not getattr(snapshot, "logged_in", False):
+            return None
+        best = None
+        best_distance = 32.0
+        for obj in getattr(snapshot, "objects", ()) or ():
+            name = str(getattr(obj, "name", "") or "")
+            category = str(getattr(obj, "category", "") or "").lower()
+            if category not in {"gate", "door"} and not (
+                "gate" in name.lower() or "door" in name.lower()
+            ):
+                continue
+            actions = getattr(obj, "actions", ()) or ()
+            if not any(
+                str(action).strip().lower() == "open"
+                or str(action).strip().lower().startswith("open ")
+                for action in actions
+            ):
+                continue
+            point = getattr(obj, "screen_hit", None)
+            if point is None:
+                continue
+            distance = math.hypot(px - float(point[0]), py - float(point[1]))
+            if distance <= best_distance:
+                best = obj
+                best_distance = distance
+        if best is None:
+            return None
+        return {
+            "dt": round(dt, 3),
+            "kind": "gate",
+            "name": str(getattr(best, "name", "Gate")),
+            "obj_id": int(getattr(best, "obj_id", -1)),
+            "world": [
+                int(getattr(best, "world_x", 0)),
+                int(getattr(best, "world_y", 0)),
+            ],
+            "plane": int(getattr(best, "plane", 0)),
+            "u": round(cx / width, 5),
+            "v": round(cy / height, 5),
+        }
 
     def finish(self) -> dict[str, Any]:
         """Return the macro payload (for :func:`opencvbot.storage.save_macro`)."""
@@ -162,12 +232,17 @@ def play_macro(
     initial_delay: tuple[float, float] = (0.20, 0.45),
     log: Callable[[str], None] | None = None,
     name: str | None = None,
+    gate_opener: Callable[[dict[str, Any]], bool] | None = None,
+    before_event: Callable[[], Any] | None = None,
 ) -> int:
     """Replay recorded click events; returns how many clicks were played.
 
     ``mouse`` may be :class:`~opencvbot.antiban.HumanMouse` or
     :class:`~opencvbot.background.BackgroundMouse`; both accept screen pixel
-    coordinates in ``click(x, y)``.
+    coordinates in ``click(x, y)``.  Semantic ``gate`` events call
+    ``gate_opener(event)`` first (returning True skips the raw fallback click);
+    ``before_event`` runs before every event so bank trips can open a closed
+    gate that appears along the route.
     """
     stop_fn: StopFn = stop or (lambda: False)
     rng = rng or random.Random()
@@ -189,6 +264,22 @@ def play_macro(
         dt *= rng.uniform(1.0 - jitter, 1.0 + jitter)
         if not _sleep_interruptible(dt, stop_fn):
             break
+        if before_event is not None:
+            try:
+                before_event()
+            except Exception:  # noqa: BLE001, S110 - optional hook must not abort replay
+                pass
+            if stop_fn():
+                break
+        if event.get("kind") == "gate" and gate_opener is not None:
+            handled = False
+            try:
+                handled = bool(gate_opener(event))
+            except Exception:  # noqa: BLE001 - fall back to recorded click
+                handled = False
+            if handled:
+                played += 1
+                continue
         cx, cy = event_to_client_point(event, width, height, layout)
         # tiny humanised placement jitter
         cx += rng.randint(-2, 2)
@@ -205,7 +296,11 @@ def record_summary(events: list[dict[str, Any]], duration: float) -> str:
     """Short human-readable description of a recording."""
     minimap = sum(1 for e in events if e.get("kind") == "minimap")
     screen = sum(1 for e in events if e.get("kind") == "screen")
-    return f"{len(events)} clicks ({minimap} minimap, {screen} screen) over {duration:.1f}s"
+    gates = sum(1 for e in events if e.get("kind") == "gate")
+    summary = f"{len(events)} clicks ({minimap} minimap, {screen} screen"
+    if gates:
+        summary += f", {gates} gate"
+    return f"{summary}) over {duration:.1f}s"
 
 
 def play_named_macro(
@@ -217,6 +312,8 @@ def play_named_macro(
     rng: random.Random | None = None,
     layout: str = "auto",
     log: Callable[[str], None] | None = None,
+    gate_opener: Callable[[dict[str, Any]], bool] | None = None,
+    before_event: Callable[[], Any] | None = None,
 ) -> int:
     """Load ``name`` from user storage and replay it (0 if missing)."""
     macro = get_macro(name)
@@ -233,4 +330,6 @@ def play_named_macro(
         layout=layout,
         log=log,
         name=name,
+        gate_opener=gate_opener,
+        before_event=before_event,
     )

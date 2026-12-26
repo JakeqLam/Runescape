@@ -11,7 +11,6 @@ from opencvbot.bots.base import (
     BotSpec,
     OptionField,
     make_input,
-    monster_word_choices,
 )
 from opencvbot.hover import (
     ANY_MONSTER,
@@ -19,20 +18,18 @@ from opencvbot.hover import (
     DEFAULT_HOVER_DIR,
     HoverVerifier,
 )
-from opencvbot.loot import LOOT_MODE_LABELS, monster_loot_names
+from opencvbot.loot import monster_loot_names
 from opencvbot.probe import HoverScanner
 from opencvbot.vision import GoblinVision
 
 
-def _loot_mode_labels() -> list[str]:
-    return list(LOOT_MODE_LABELS)
-
-
 def _monster_help() -> str:
     return (
-        "'any attackable monster' matches the generic white 'Attack' tooltip word "
-        "(works for every monster with Attack as its left-click action). Named "
-        "monsters use hover words from opencvbot/assets/hover; add one with "
+        "Type the monster name to hunt (e.g. goblin, cow, giant rat), matching "
+        "the in-game NPC name. With Target Lens the name filters live NPCs and "
+        "a captured hover word verifies the tooltip; if no dedicated word exists, "
+        "the generic 'Attack' hover word is used with the name filter. Type "
+        "'any' for any attackable monster; capture a dedicated word with "
         "tools/capture_hover.py --auto --name <monster>."
     )
 
@@ -42,8 +39,25 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> BotStats:
     raw_monster = str(options.get("monster") or "goblin").strip().lower()
     monster = "any" if raw_monster.startswith("any") else raw_monster
     pickup_loot = bool(options.get("pickup_loot", True))
-    loot_mode = LOOT_MODE_LABELS.get(str(options.get("loot_mode") or ""), "valuable")
+    loot_mode = "valuable"
     loot_items = str(options.get("loot_items") or "")
+    wait_for_loot = bool(options.get("wait_for_loot", True))
+    try:
+        loot_wait_seconds = max(
+            0.0,
+            min(
+                60.0,
+                float(str(options.get("loot_wait_seconds") or "5").strip() or "5"),
+            ),
+        )
+    except (TypeError, ValueError):
+        loot_wait_seconds = 5.0
+    try:
+        bank_after_kills = max(
+            0, int(float(str(options.get("bank_after_kills") or "25").strip() or "25"))
+        )
+    except (TypeError, ValueError):
+        bank_after_kills = 25
     use_minimap = bool(options.get("use_minimap", True))
     rotate_camera_start = bool(options.get("rotate_camera_start", True))
     try:
@@ -70,11 +84,18 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> BotStats:
             "works for any attackable monster)"
         )
     elif monster not in verifier.labels():
+        if ATTACK_LABEL not in verifier.labels():
+            ctx.log(
+                f"monster hover word {monster!r} not found and generic "
+                "'attack' template is missing from opencvbot/assets/hover; "
+                "capture one with tools/capture_hover.py --auto --name <monster>."
+            )
+            return stats
         ctx.log(
-            f"monster hover word {monster!r} not found (available: {verifier.labels()}). "
-            "Capture one with tools/capture_hover.py --auto --name <monster>."
+            f"monster {monster!r} has no dedicated hover word; Target Lens "
+            "filters NPCs by this name and tooltips are verified with the "
+            "generic 'Attack' hover word"
         )
-        return stats
     if monster == "any":
         ctx.log(
             "loot database: goblin drops not used for 'any attackable monster' (pick a named "
@@ -134,6 +155,9 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> BotStats:
                 pickup_loot=pickup_loot,
                 loot_mode=loot_mode,
                 loot_items=loot_items,
+                wait_for_loot=wait_for_loot,
+                loot_wait_seconds=loot_wait_seconds,
+                bank_after_kills=bank_after_kills,
                 kill_radius=kill_radius,
                 search_style=search_style,
                 use_minimap=use_minimap,
@@ -162,9 +186,15 @@ SPEC = BotSpec(
         "the hover tooltip, clicks and tracks the kill by NPC index.  Waits "
         "quietly without moving the mouse/camera when nothing is visible.  "
         "Without the plugin feed the screen-only CV fallback runs.  Loot: after "
-        "a kill, the custom comma-separated loot list (or the monster's OSRS Wiki "
-        "loot database entries for the selected loot mode) is matched against "
-        "Target Lens ground items and probed with captured hover words.  Only "
+        "a kill, the custom comma-separated loot list (or the monster's default "
+        "OSRS Wiki coins & valuables drops) is matched against "
+        "Target Lens ground items and probed with captured hover words.  With "
+        "Wait for loot enabled, the bot waits for drops after a kill, "
+        "right-clicks the loot and picks Take before the next monster.  "
+        "Banking: after the configured number of kills the bot automatically "
+        "picks the nearest supported ground-floor bank (by web-graph route "
+        "distance) and walks there with live Target Lens telemetry, clicks a "
+        "reachable bank booth, deposits the inventory and walks back.  Only "
         "targets within the distance limit are attacked; "
         "unreachable spots are blacklisted.  At startup the camera is set "
         "halfway between third-person and top-down (~57 deg) with a random "
@@ -175,9 +205,9 @@ SPEC = BotSpec(
         OptionField(
             key="monster",
             label="Monster to kill",
-            kind="choice",
+            kind="text",
             default="goblin",
-            choices=monster_word_choices,
+            width=24,
             help=_monster_help(),
         ),
         OptionField(
@@ -185,15 +215,7 @@ SPEC = BotSpec(
             label="Pick up loot after kills",
             kind="bool",
             default=True,
-            help="Uses the loot database (OSRS Wiki drops) + captured item hover words.",
-        ),
-        OptionField(
-            key="loot_mode",
-            label="Loot to pick up",
-            kind="choice",
-            default="Coins & valuables (skip bones)",
-            choices=_loot_mode_labels,
-            help="Items need hover words like 'coins' / 'bones' (tools/capture_hover.py --name).",
+            help="Uses the custom loot items list when filled, otherwise the OSRS Wiki loot database + captured item hover words.",
         ),
         OptionField(
             key="loot_items",
@@ -201,7 +223,28 @@ SPEC = BotSpec(
             kind="text",
             default="",
             width=38,
-            help="Custom loot list, e.g. 'Coins, Bones'. Leave blank to use the loot database + loot mode above. With Target Lens, items are matched by their plugin names; the screen CV fallback needs a captured hover word per item.",
+            help="Custom loot list, e.g. 'Coins, Bones'. Leave blank to use the monster's default loot database drops (coins & valuables). With Target Lens, items are matched by their plugin names; the screen CV fallback needs a captured hover word per item.",
+        ),
+        OptionField(
+            key="wait_for_loot",
+            label="Wait for loot before next fight",
+            kind="bool",
+            default=True,
+            help="After a kill, keep checking for matching drops up to the timeout, right-click each drop, choose the Take menu option, then loot before acquiring another monster.",
+        ),
+        OptionField(
+            key="loot_wait_seconds",
+            label="Loot wait timeout (seconds)",
+            kind="float",
+            default="5",
+            help="How long to wait for matching drops to appear after a kill when Wait for loot is on (0 = check once).",
+        ),
+        OptionField(
+            key="bank_after_kills",
+            label="Bank after kills",
+            kind="int",
+            default="25",
+            help="After this many confirmed kills, automatically walk to the nearest supported ground-floor bank, deposit the inventory and return (0 = off; runs between fights, never during one).",
         ),
         OptionField(
             key="kill_radius",
@@ -225,5 +268,7 @@ SPEC = BotSpec(
         "Every target is hover-tooltip verified before clicking; clicks use small random aim jitter inside the monster hull (exact + fallback). No random mouse or camera movement while the Target Lens feed is active, apart from the optional occasional +/-10 deg camera pitch adjustment when enabled.",
         "Only targets within the anchored kill radius are attacked, unreachable targets are skipped, and each kill finishes before another monster is engaged (less erratic target switching).",
         "Randomized retry/kill/loot pauses, configurable short idle breaks, and scheduled long breaks with +/-1-30 minute jitter. Optional occasional up/down camera pitch rotation (+/-10 deg around the startup mid-angle, never side-to-side) mimics natural camera adjustments.",
+        "Banking after kills: automatically picks the nearest supported ground-floor bank (Draynor, Falador West/East, Varrock West/East, Edgeville, Grand Exchange, Seers' Village, Catherby) by WaspLib web-graph route distance and walks there with live Target Lens player/camera/gate telemetry, opens the bank via a reachable bank booth, clicks Deposit inventory, closes the interface and walks back.",
+        "With Wait for loot enabled, the bot ignores other players' drops (owner=2), waits for matching drops after a kill, right-clicks the loot, selects the exact Take <item> menu row exported by Target Lens (or the first Take row on an older jar), and confirms the pickup disappeared from the feed before acquiring the next monster.",
     ),
 )

@@ -46,7 +46,18 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   in captured frames. Unreachable boxes are magenta with `X` and ignored.
 - `opencvbot/plugin_feed.py` — typed reader/validator for
   `%USERPROFILE%\.runelite\target-lens.json`. Missing or stale feed falls back
-  to screen CV.
+  to screen CV. Also parses the open right-click `menu` export and the
+  plugin's collision reachability grid (`reach`: base world tile + base64 bit
+  grid of tiles reachable from the player in the current scene).
+- `opencvbot/webwalk.py` + `banking.py` — WaspLib web-graph A* minimap walking
+  (resizable minimap zoom 2 px/tile, rotated by `camera_yaw`; picks the nearby
+  start connection with the shortest total route, skips start nodes outside
+  the plugin's reachable grid, bans nodes that turn out unreachable and
+  replans, opens only closed gates/doors near the upcoming route segments) and
+  auto bank-trip helpers (bank UI detection + fixed canvas-relative bank button
+  points).
+- `opencvbot/assets/waspweb.graph` — bundled WaspLib/Simba world web graph used
+  by `webwalk.py`.
 - `opencvbot/bots/` — registry (`__init__.py`), shared `BotSpec`/`BotRunContext`
   (`base.py`), runners `combat.py`, `woodcutting.py`, `travel.py`.
 - `opencvbot/gui.py` — Tkinter control panel, recording dialogs, saved
@@ -85,8 +96,9 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   `ReachabilityMap` as literals. Keep it Java 11 compatible.
 - Keep Target Lens light on the client thread: sample at ≤20 Hz on
   `ClientTick` (not `BeforeRender`), cache object/item scans (~250 ms) and the
-  reachability map (rebuild on player tile change / ~1 s), and avoid per-entity
-  allocations in flood fill. A RuneLite freeze with
+  reachability map (rebuild on player tile change / ~1 s; its base64 reachable
+  bit grid is cached per rebuild), and avoid per-entity allocations in flood
+  fill. A RuneLite freeze with
   `GpuPlugin.ModelUploader.uploadSortedModel` in `client.log` is the GPU plugin
   crashing, not Target Lens; the workaround is disabling the GPU plugin.
 - After changing Java: `build.ps1 -Install` updates
@@ -115,10 +127,62 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
 - Respect plugin reachability (`reachable: false`): skip unreachable NPCs,
   objects, loot and woodcutting trees in bot selection and before clicking.
 - Custom loot list: GUI text option `loot_items` (`Loot items (comma-separated)`)
-  is parsed by `loot.parse_loot_items` and, when non-empty, overrides the loot
-  DB/loot mode (matching Target Lens item names case-insensitively, even for
-  `any attackable monster`); blank keeps the existing DB/mode behaviour. The
-  screen-CV fallback still needs captured hover words for each listed item.
+  is parsed by `loot.parse_loot_items` and, when non-empty, overrides the default
+  loot DB selection (matching Target Lens item names case-insensitively, even
+  for `any attackable monster`); blank uses the default DB drops (coins &
+  valuables). The screen-CV fallback still needs captured hover words per listed
+  item. The old `loot_mode` dropdown option is removed from the GUI/spec.
+- Monster target is a free-text GUI field `monster` (not a dropdown), default
+  `goblin`. Typed names filter Target Lens NPCs by name (`target_label`) and use
+  a dedicated hover word if captured, else the generic `Attack` hover word
+  (`hover_label`) for tooltip verification; `any` matches any attackable NPC.
+- Gates/doors: Target Lens exports `gate`/`door` objects only when they carry an
+  `Open` action, always shown (no extra visible checkbox). When a wanted monster
+  within kill radius is `reachable=false`, `_try_open_gate` hovers/clicks the
+  nearest reachable closed gate/door (fresh-feed recheck + 8 s retry cooldown)
+  and waits for reachability to update; it must never click while already in
+  combat or ignore gate reachability. Rebuild/install the plugin jar after Java
+  changes and restart RuneLite.
+- Combat banking: the only combat bank option is `bank_after_kills` (default 25,
+  0 = off); there is no combat bank macro dropdown and recorded bank macros are
+  not replayed in combat. After that many confirmed kills the main loop banks
+  only when not in combat/targeting, automatically picks the nearest supported
+  ground-floor bank by web-graph route distance (`banking.nearest_bank` over
+  `banking.AUTO_BANKS`: Draynor, Falador West/East, Varrock West/East,
+  Edgeville, Grand Exchange, Seers' Village, Catherby; Lumbridge Castle is
+  upstairs and Al Kharid needs the toll gate, so both are excluded), resets the
+  counter on success and retries failed trips after a 30 s cooldown. It must
+  never interrupt an active fight. Woodcutting keeps its recorded `bank_macro`
+  dropdown and the **Record bank macro** button; the combat page has no
+  recorder button.
+- Auto bank trip (nearest bank): uses `webwalk.walk_to` (resizable
+  minimap at 2 px/tile, live player world position + `camera_yaw`, A* over
+  `assets/waspweb.graph`; picks a nearby start connection with the shortest
+  full route, skips start nodes marked unreachable by the plugin's reachability
+  grid, bans nodes that turn out unreachable and replans, skips a single
+  blocked waypoint, and opens closed reachable gates/doors near the upcoming
+  route when stuck; clicks the minimap toward a far route waypoint up to ~26
+  tiles ahead and waits while the character walks instead of re-clicking every
+  tick), clicks a reachable
+  bank booth from the feed (not a Deposit Box), clicks Deposit inventory and
+  closes the bank at the measured canvas-relative points, then walks back to
+  `_start_world`. Only ground-floor/resizable; otherwise logs and aborts.
+- Recorded bank macros (woodcutting): `MacroRecorder(feed=...)` records a click
+  on a closed Target Lens gate/door as semantic `kind:"gate"` (name/obj_id/
+  world/plane + raw `u,v` fallback); `play_macro`/`play_named_macro` accept
+  `gate_opener` and `before_event`. Re-record old macros once and restart
+  RuneLite after plugin updates.
+- Combat loot wait/pickup: options `wait_for_loot` (default true) and
+  `loot_wait_seconds` (default 5; 0 = check once). Target Lens items owned by
+  another player (`owner == 2`) are skipped; only our/neutral drops are
+  considered. Every pickup must be confirmed against a fresh feed snapshot
+  (item gone or quantity decreased) before counting as looted. With wait
+  enabled `_click_loot_at` right-clicks the tile and selects the exact
+  `Take <item>` display row from the plugin's open-menu export (`menu`, using
+  row height 15 px / 18 px header, top row = last array entry); an older jar
+  without `menu` falls back to the first Take row (~23-31 px below the click).
+  It must finish loot/wait before acquiring the next monster and must not loop
+  forever if a drop stays in the feed.
 - Break UI wording/grouping: `Scheduled break: after [min] minutes, for a
   duration of [min] minutes (0 = off)`, both fields persisted. Each long break
   randomises ±1–30 minutes around configured after/duration. Idle breaks have
@@ -143,7 +207,8 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   Antiban tab and bot options in the Bot tab; persist all of them.
 - GUI Run Settings and per-bot options persist through
   `opencvbot_data/gui_settings.json` (`storage.load_gui_settings` /
-  `save_gui_settings`); saved on Start, Back to bots and window close.
+  `save_gui_settings`); saved on Start, Back to bots, window close, and text
+  option fields save on FocusOut/Return (monster and loot list text included).
 - Keep humanisation and anti-pattern measures intact (PlayerSense profile
   incl. editable traits/re-roll, `mouse_speed_bias` input speed,
   WindMouse/`human_path`, randomised timing, no random camera sweeping while
