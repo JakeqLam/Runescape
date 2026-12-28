@@ -61,6 +61,11 @@ def test_gui_can_switch_between_bots_and_back(tmp_path, monkeypatch) -> None:
         assert "Active 00:10" in timer_text
         assert "Antiban time 00:05" in timer_text
         assert "Elapsed 00:15" in timer_text
+        app._update_timer_label(15.0, 10.0, 5.0, break_remaining=90.0)
+        break_text = app.timer_label.cget("text")
+        assert "Break 01:30 left" in break_text
+        app._update_timer_label(15.0, 10.0, 5.0)
+        assert "Break" not in app.timer_label.cget("text")
         assert app.bot_tabs.index("end") == 2
         assert app.bot_tabs.tab(0, "text") == "Bot"
         assert app.bot_tabs.tab(1, "text") == "Antiban"
@@ -100,6 +105,81 @@ def test_gui_can_switch_between_bots_and_back(tmp_path, monkeypatch) -> None:
         assert app.specs[2].antiban_details
         assert {"route", "repeat"} <= set(app.option_vars)
         app._back_to_main()
+        app.telemetry.close(final_state="closed")
+    finally:
+        root.destroy()
+
+
+def test_client_selection_preserves_saved_break_settings(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("OPENCVBOT_DATA", str(tmp_path))
+    try:
+        root = tk.Tk()
+    except tk.TclError as exc:  # pragma: no cover - headless CI
+        pytest.skip(f"no display available: {exc}")
+    root.withdraw()
+    try:
+        from opencvbot import plugin_feed, win32
+        from opencvbot.gui import BotApp
+
+        monkeypatch.setattr(
+            plugin_feed, "DEFAULT_FEED_PATH", tmp_path / "missing_feed.json"
+        )
+        clients = [
+            (111, "RuneLite - Alice", 1001, (0, 0, 800, 600)),
+            (222, "RuneLite - Bob", 1002, (900, 0, 800, 600)),
+        ]
+        titles = {111: "RuneLite - Alice", 222: "RuneLite - Bob"}
+        pids = {111: 1001, 222: 1002}
+        monkeypatch.setattr(win32, "list_game_windows", lambda *a, **k: list(clients))
+        monkeypatch.setattr(win32, "get_client_rect", lambda _hwnd: (0, 0, 800, 600))
+        monkeypatch.setattr(
+            win32, "get_window_title", lambda hwnd: titles.get(hwnd, "")
+        )
+        monkeypatch.setattr(win32, "get_window_pid", lambda hwnd: pids.get(hwnd, 0))
+        monkeypatch.setattr(win32, "is_foreground", lambda hwnd: hwnd == 111)
+        monkeypatch.setattr(win32, "foreground_window", lambda: 111)
+        (tmp_path / "gui_settings.json").write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "run": {
+                        "mode": "background",
+                        "break_after": "33",
+                        "break_for": "7",
+                        "idle_after": "2",
+                        "idle_for": "11",
+                        "camera_rotation": False,
+                    },
+                    "client": {"pid": 1001, "title": "RuneLite - Alice"},
+                }
+            ),
+            encoding="utf-8",
+        )
+        app = BotApp(root)
+        # Selecting a client on the main screen saves settings before any bot
+        # page (and its Antiban tab vars) has been constructed.
+        label = next(
+            value for value in app.client_combo.cget("values") if "PID 1002" in value
+        )
+        app._client_var.set(label)
+        app._on_client_selected()
+        saved = json.loads((tmp_path / "gui_settings.json").read_text(encoding="utf-8"))
+        assert saved["client"]["pid"] == 1002
+        assert saved["run"]["mode"] == "background"
+        assert saved["run"]["break_after"] == "33"
+        assert saved["run"]["break_for"] == "7"
+        assert saved["run"]["idle_after"] == "2"
+        assert saved["run"]["idle_for"] == "11"
+        assert saved["run"]["camera_rotation"] is False
+        # Opening the bot page then derives its Antiban controls from those
+        # preserved scheduled break values.
+        app._select_bot(app.specs[0])
+        assert app.mode_var.get() == "background"
+        assert app.break_after_var.get() == "33"
+        assert app.break_for_var.get() == "7"
+        assert app.idle_after_var.get() == "2"
+        assert app.idle_for_var.get() == "11"
+        assert bool(app.camera_rotation_var.get()) is False
         app.telemetry.close(final_state="closed")
     finally:
         root.destroy()

@@ -469,6 +469,7 @@ class GoblinBot:
         timer = getattr(self, "timer", None)
         if timer is not None:
             timer.begin_pause()
+            timer.begin_break(seconds)
         try:
             return logout_login_break(
                 self.hwnd,
@@ -485,6 +486,7 @@ class GoblinBot:
             )
         finally:
             if timer is not None:
+                timer.end_break()
                 timer.end_pause()
 
     def _focus_ok(self) -> bool:

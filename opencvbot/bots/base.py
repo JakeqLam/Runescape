@@ -131,6 +131,7 @@ class BotRunContext:
         from opencvbot.login import logout_login_break
 
         self.timer.begin_pause()
+        self.timer.begin_break(seconds)
         try:
             return logout_login_break(
                 self.hwnd,
@@ -146,6 +147,7 @@ class BotRunContext:
                 log=self.log,
             )
         finally:
+            self.timer.end_break()
             self.timer.end_pause()
 
 

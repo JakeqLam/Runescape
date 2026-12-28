@@ -81,6 +81,18 @@ def test_run_timer_tracks_active_and_antiban_time() -> None:
     tally_summary = Tally(label="chops", actions=3, timer=timer).summary(now=120.0)
     assert "elapsed=20.0s active=11.0s antiban=9.0s" in tally_summary
 
+    # Scheduled-break countdown is exposed by the shared timer.
+    assert timer.break_remaining(now=120.0) is None
+    timer.begin_break(90.0, now=120.0)
+    assert timer.break_remaining(now=120.0) == 90.0
+    assert timer.break_remaining(now=150.0) == 60.0
+    assert timer.break_remaining(now=220.0) == 0.0
+    timer.end_break()
+    assert timer.break_remaining(now=220.0) is None
+    timer.begin_break(30.0, now=220.0)
+    timer.start(now=300.0)
+    assert timer.break_remaining(now=300.0) is None
+
 
 def test_progress_callbacks_forward_meaningful_work_without_changing_stats() -> None:
     import random
@@ -213,9 +225,11 @@ def test_run_context_long_break_forwards_login_logout_cycle(monkeypatch) -> None
     from opencvbot.bots.base import BotRunContext
 
     calls: dict[str, object] = {}
+    break_state: dict[str, object] = {}
 
     def fake_break(hwnd: int, seconds: float, **kwargs: object) -> bool:
         calls.update({"hwnd": hwnd, "seconds": seconds, "kwargs": kwargs})
+        break_state["remaining"] = ctx.timer.break_remaining()
         return True
 
     monkeypatch.setattr(login_module, "logout_login_break", fake_break)
@@ -229,6 +243,9 @@ def test_run_context_long_break_forwards_login_logout_cycle(monkeypatch) -> None
     )
     assert ctx.long_break(90.0, feed="FEED") is True
     assert calls["hwnd"] == 4321 and calls["seconds"] == 90.0
+    assert isinstance(break_state["remaining"], float)
+    assert 0.0 < float(break_state["remaining"]) <= 90.0
+    assert ctx.timer.break_remaining() is None
     kwargs = calls["kwargs"]
     assert isinstance(kwargs, dict)
     assert kwargs["sleep"] == ctx.sleep

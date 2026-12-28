@@ -267,7 +267,8 @@ are ignored by the bot.
   clear first; a failed logout aborts instead of idling online. Short idle
   breaks stay in game.
 - **Run timer:** the GUI shows a live ticking `Active / Antiban time / Elapsed`
-  readout. `RunTimer` (`antiban.py`) accumulates breaks, idle breaks and
+  readout, plus a live `Break MM:SS left` countdown while a scheduled long
+  break is active. `RunTimer` (`antiban.py`) accumulates breaks, idle breaks and
   explicit bot sleep/pause waits as **antiban time**; `active = elapsed -
   antiban`. Final `BotStats`/`Tally` summaries include `elapsed`, `active` and
   `antiban` seconds.
