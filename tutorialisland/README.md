@@ -1,6 +1,6 @@
 # Tutorial Island Agent Lab (TI-001)
 
-Standalone read-only Tutorial Island application. It **does not perform automated gameplay input**; live observations are captured from a human-operated RuneLite window, and all quest progression comes from QH-001 independent predicates over QH-002-grounded observations. Cook's Assistant remains a separate future transfer benchmark.
+Standalone Tutorial Island application. Live observation is read-only; the only input-capable workflow is an explicit, confirmed, user-initiated login action using the shared OpenCVBot login handler (no credential entry, no automated gameplay/quest actions). Live observations are captured from a human-operated RuneLite window, and all quest progression comes from QH-001 independent predicates over QH-002-grounded observations. Cook's Assistant remains a separate future transfer benchmark.
 
 ## Ownership and isolation
 
@@ -27,6 +27,21 @@ Standalone read-only Tutorial Island application. It **does not perform automate
   hash-verified in `experiments/tutorial_island/manifest.json` (11 files,
   manifest v1.2.0). Real Gielinor Guide welcome/experience/settings frames are
   still required; the capture plan remains blocked.
+
+## TI-003 shared session additions (2026-12-28)
+
+- Shared `opencvbot/session.py` is now the single source of truth for auth
+  screen classification, `SessionState`, canvas geometry and game-client
+  discovery/selection; OpenCVBot login handler, QH-002 `WorldObserver` and TI
+  all delegate to it.
+- TI GUI shows shared session state, exposes a read-only **Check session**
+  control and an explicit user-initiated **Log in to game...** workflow with
+  confirmation, background-input checkbox and no credential handling. Login
+  captures redact the Play Now character-name strip by default.
+- New CLI: `python -m tutorialisland --session-state --title SuperHehe` and
+  `--run-ti003`. `--capture-window` now reports shared session state/redaction.
+- TI-003 metrics/report: `experiments/tutorial_island/benchmark/ti003_*` and
+  `docs/research/ti-003-shared-session.md`; real guide-frame blocker remains.
 
 ## Features
 

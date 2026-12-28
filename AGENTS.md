@@ -334,13 +334,15 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   WindMouse/`human_path`, randomised timing, no random camera sweeping while
   idle under Target Lens feed except the opt-in occasional ±10° pitch tilt,
   idle breaks, long breaks).
-- `tutorialisland/` + `experiments/tutorial_island/` — TI-001/TI-002 standalone Tutorial
-  Island Agent Lab (read-only live observation, QH-001/002-backed
+- `tutorialisland/` + `experiments/tutorial_island/` — TI-001/TI-002/TI-003 standalone Tutorial
+  Island Agent Lab (read-only live observation plus explicit user-initiated
+  shared login support, QH-001/002-backed
   curriculum/benchmark, optional recorded reference guidance) and its
   manifest-hashed curriculum, authorized simulation, real SuperHehe
   capture/annotation and capture plan. See `tutorialisland/README.md` and
   `docs/research/ti-001-quest-helper-discovery.md` and
-  `docs/research/ti-002-quest-helper-integration.md`.
+  `docs/research/ti-002-quest-helper-integration.md` and
+  `docs/research/ti-003-shared-session.md`.
 - `opencvbot/` is the active application (GUI, bots, vision, input, storage) and
   `runelite_plugin/` is its Target Lens plugin. **`POC/` is archived and unused**:
   do not run, modify, document or add features under `POC/`.

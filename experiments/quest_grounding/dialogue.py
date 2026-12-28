@@ -90,29 +90,40 @@ def detect_dialogue_panel_rect(
         & (hsv[..., 1] <= 150)
         & (hsv[..., 2] >= 105)
     )
-    search_width = width if crop_mode else int(width * 0.75)
-    search_top = 0 if crop_mode else int(height * 0.35)
-    if search_width <= 0 or search_top >= height:
+    if crop_mode:
+        search_left, search_top, search_right, search_bottom = 0, 0, width, height
+    else:
+        # Restrict to the layout's chatbox zone so parchment-coloured world
+        # terrain elsewhere cannot be mistaken for the dialogue panel.
+        chat_left, chat_top, chat_right, chat_bottom = chat_region(
+            width, height, "auto"
+        )
+        search_left = max(0, int(chat_left) - 4)
+        search_top = max(0, int(chat_top) - 8)
+        search_right = min(width, int(chat_right) + 8)
+        search_bottom = min(height, int(chat_bottom) + 12)
+    search = mask[search_top:search_bottom, search_left:search_right]
+    search_height, search_width = search.shape[:2]
+    if search_width <= 0 or search_height <= 0:
         return None
-    search = mask[search_top:, :search_width]
     row_threshold = max(12, int(search_width * 0.15))
     row_run = _longest_mask_run(search.sum(axis=1), row_threshold)
     if row_run is None:
         return None
     y1, y2 = row_run
-    if y2 - y1 + 1 < max(30, int(height * 0.06)):
+    if y2 - y1 + 1 < max(24, int(search_height * 0.12)):
         return None
     column_threshold = max(8, int((y2 - y1 + 1) * 0.15))
     column_run = _longest_mask_run(search[y1 : y2 + 1].sum(axis=0), column_threshold)
     if column_run is None:
         return None
     x1, x2 = column_run
-    if x2 - x1 + 1 < max(100, int(width * 0.25)):
+    if x2 - x1 + 1 < max(100, int(search_width * 0.25)):
         return None
     return Rect(
-        int(x1),
+        int(x1 + search_left),
         int(y1 + search_top),
-        int(x2 + 1),
+        int(x2 + 1 + search_left),
         int(y2 + 1 + search_top),
     )
 

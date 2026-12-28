@@ -55,21 +55,27 @@ def smoke_test(output_path: str | None = None) -> int:
             }
         )
         try:
-            from tutorialisland.ti002 import run_and_write as run_ti002
+            from tutorialisland.ti003 import run_and_write as run_ti003
 
-            ti002 = run_ti002(output_dir=data_dir() / "benchmark")
-            payload["ti002_experiment"] = ti002["experiment"]["id"]
-            payload["ti002_aggregate"] = ti002["aggregate"]
-            payload["ti002_regression"] = ti002.get("regression", {}).get("status")
+            ti003 = run_ti003(output_dir=data_dir() / "benchmark")
+            ti003_agg = ti003["aggregate"]
+            payload["ti003_experiment"] = ti003["experiment"]["id"]
+            payload["ti003_aggregate"] = ti003_agg
+            payload["ti003_regression"] = ti003.get("regression", {}).get("status")
             payload["ok"] = bool(
                 payload["ok"]
-                and ti002["aggregate"]["ocr_fixed_tutorial_font_abstained"]
-                and ti002["aggregate"]["real_frame_completion_fail_closed"]
-                and ti002.get("regression", {}).get("status")
+                and ti003_agg["real_session_logged_in_accuracy"] == 1.0
+                and ti003_agg["shared_world_agreement_accuracy"] == 1.0
+                and ti003_agg["authorized_simulated_transitions_passed"]
+                == ti003_agg["authorized_simulated_transition_count"]
+                and ti003_agg["login_identity_redaction_verified"]
+                and ti003_agg["panel_bbox_exact_match"]
+                and ti003_agg["fixed_dialogue_ocr_abstained"]
+                and ti003.get("regression", {}).get("status")
                 in {"passed", "baseline_created"}
             )
         except Exception as exc:  # noqa: BLE001 - smoke must report failures
-            payload["ti002_error"] = f"{type(exc).__name__}: {exc}"
+            payload["ti003_error"] = f"{type(exc).__name__}: {exc}"
             payload["ok"] = False
         try:
             import tkinter  # noqa: F401
@@ -129,6 +135,9 @@ def capture_window(
                 "frame_height": frame_entry["height"],
                 "frame_sha256": frame_entry["image_sha256"],
                 "world": perception.get("world"),
+                "session_state": captured["session_state"].to_dict(),
+                "redacted": bool(captured.get("redacted")),
+                "redaction_reason": captured.get("redaction_reason"),
                 "dialogue_panel_present": (perception.get("dialogue") or {}).get(
                     "panel_present"
                 ),
@@ -138,6 +147,54 @@ def capture_window(
             }
         )
     except Exception as exc:  # noqa: BLE001 - CLI capture must report failures
+        payload["error"] = f"{type(exc).__name__}: {exc}"
+        payload["traceback"] = traceback.format_exc()
+    _write_payload(result_output, payload)
+    if result_output is None:
+        print(json.dumps(payload, indent=2))
+    return 0 if payload["ok"] else 1
+
+
+def session_state_cli(
+    *,
+    pid: int | None,
+    title_hint: str,
+    result_output: str | None,
+) -> int:
+    from opencvbot.session import (
+        list_game_clients,
+        probe_window_session,
+        select_game_client,
+        target_feed_for_client,
+    )
+
+    payload: dict = {
+        "app": APP_NAME,
+        "version": APP_VERSION,
+        "ok": False,
+        "data_dir": str(data_dir()),
+    }
+    try:
+        clients = list_game_clients()
+        if pid is not None:
+            client = select_game_client(clients, pid=pid)
+        elif title_hint:
+            client = select_game_client(clients, title_hint=title_hint)
+        else:
+            client = select_game_client(clients)
+        if client is None:
+            raise RuntimeError(
+                f"no matching RuneLite window (pid={pid!r}, title_hint={title_hint!r})"
+            )
+        state = probe_window_session(client.hwnd, feed=target_feed_for_client(client))
+        payload.update(
+            {
+                "ok": True,
+                "client": client.to_dict(),
+                "session_state": state.to_dict(),
+            }
+        )
+    except Exception as exc:  # noqa: BLE001 - CLI probe must report failures
         payload["error"] = f"{type(exc).__name__}: {exc}"
         payload["traceback"] = traceback.format_exc()
     _write_payload(result_output, payload)
@@ -167,9 +224,19 @@ def main(argv: list[str] | None = None) -> int:
         help="Run TI-002 real-frame evaluation and exit",
     )
     parser.add_argument(
+        "--run-ti003",
+        action="store_true",
+        help="Run TI-003 shared-session evaluation and exit",
+    )
+    parser.add_argument(
         "--capture-window",
         action="store_true",
         help="Capture and record one read-only live RuneLite frame, then exit",
+    )
+    parser.add_argument(
+        "--session-state",
+        action="store_true",
+        help="Read shared session-state detection for the selected window and exit",
     )
     parser.add_argument("--pid", type=int, default=None, help="RuneLite window PID")
     parser.add_argument(
@@ -223,12 +290,33 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
         return 0
+    if args.run_ti003:
+        from tutorialisland.ti003 import run_and_write as run_ti003
+
+        result = run_ti003()
+        print(
+            json.dumps(
+                {
+                    "experiment": result["experiment"]["id"],
+                    "aggregate": result["aggregate"],
+                    "regression": result.get("regression", {}).get("status"),
+                },
+                indent=2,
+            )
+        )
+        return 0
     if args.capture_window:
         return capture_window(
             pid=args.pid,
             title_hint=args.title,
             full_client=args.full_client,
             episode_id=args.episode_id,
+            result_output=args.result_output,
+        )
+    if args.session_state:
+        return session_state_cli(
+            pid=args.pid,
+            title_hint=args.title,
             result_output=args.result_output,
         )
     from tutorialisland.gui import main as gui_main

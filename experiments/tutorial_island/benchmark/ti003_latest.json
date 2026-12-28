@@ -1,0 +1,219 @@
+{
+  "schema_version": 1,
+  "experiment": {
+    "id": "ti-003-shared-session-infrastructure-v1",
+    "version": "1.0.0",
+    "title": "TI-003 shared session infrastructure and continued evaluation",
+    "baseline_commit": "e38c89d",
+    "scope": "Shared OpenCVBot login/session detection reuse, authorized offline login-transition simulation, login identity redaction and real-frame dialogue-panel geometry evaluation. Live authentication/gameplay remains user-controlled."
+  },
+  "shared_session": {
+    "real_frames": [
+      {
+        "frame_id": "superhehe_001",
+        "expected_logged_in": true,
+        "shared_state": {
+          "visual_state": "logout_panel",
+          "effective_state": "logout_panel",
+          "logged_in": true,
+          "confidence": 0.8,
+          "canvas_width": 746,
+          "mean_brightness": 105.7,
+          "feed_used": false,
+          "label": "logout_panel (logged_in)",
+          "guidance": "Character is logged in with the logout/world-switcher panel open.",
+          "diagnostics": [
+            "visual_state=logout_panel",
+            "effective_state=logout_panel",
+            "state_from_visual_or_feed"
+          ]
+        },
+        "world_logged_in": true,
+        "world_visual_state": "logout_panel",
+        "shared_world_agreement": true,
+        "shared_logged_in_correct": true
+      },
+      {
+        "frame_id": "superhehe_login_001",
+        "expected_logged_in": false,
+        "shared_state": {
+          "visual_state": "play_now",
+          "effective_state": "play_now",
+          "logged_in": false,
+          "confidence": 0.9,
+          "canvas_width": 765,
+          "mean_brightness": 128.7,
+          "feed_used": false,
+          "label": "play_now (logged_out)",
+          "guidance": "Logged out at the Play Now screen. Use the user-initiated Log in button to click Play Now / Click Here To Play; credentials are never entered by this app.",
+          "diagnostics": [
+            "visual_state=play_now",
+            "effective_state=play_now",
+            "state_from_visual_or_feed"
+          ]
+        },
+        "world_logged_in": false,
+        "world_visual_state": "play_now",
+        "shared_world_agreement": true,
+        "shared_logged_in_correct": true
+      }
+    ],
+    "real_frame_count": 2,
+    "real_frame_logged_in_accuracy": 1.0,
+    "shared_world_agreement_accuracy": 1.0,
+    "authorized_simulated_transitions": {
+      "play_now_to_in_game": {
+        "ok": true,
+        "result_ok": true,
+        "already_done": false,
+        "final_state": "in_game",
+        "clicks": 2,
+        "steps": [
+          "initial:play_now",
+          "clicked:play_now",
+          "reached:lobby",
+          "clicked:click_here_to_play",
+          "reached:in_game"
+        ],
+        "mouse_clicks": 2,
+        "capture_closed": true,
+        "passed": true
+      },
+      "disconnected_recovery": {
+        "ok": true,
+        "result_ok": true,
+        "already_done": false,
+        "final_state": "in_game",
+        "clicks": 3,
+        "steps": [
+          "initial:disconnected",
+          "clicked:dismiss_disconnect",
+          "reached:play_now",
+          "clicked:play_now",
+          "reached:lobby",
+          "clicked:click_here_to_play",
+          "reached:in_game"
+        ],
+        "mouse_clicks": 3,
+        "capture_closed": true,
+        "passed": true
+      },
+      "logout_panel_close": {
+        "ok": true,
+        "result_ok": true,
+        "already_done": true,
+        "final_state": "in_game",
+        "clicks": 1,
+        "steps": [
+          "initial:logout_panel",
+          "closed_logout_panel"
+        ],
+        "mouse_clicks": 1,
+        "capture_closed": true,
+        "passed": true
+      },
+      "logout_to_play_now": {
+        "ok": true,
+        "result_ok": true,
+        "already_done": false,
+        "final_state": "play_now",
+        "clicks": 2,
+        "steps": [
+          "initial:in_game",
+          "clicked:open_logout_panel",
+          "reached:logout_panel",
+          "clicked:click_here_to_logout",
+          "reached:play_now"
+        ],
+        "mouse_clicks": 2,
+        "capture_closed": true,
+        "passed": true
+      },
+      "login_choice_rejected": {
+        "ok": true,
+        "result_ok": false,
+        "error_type": "LoginError",
+        "error": "RuneLite is at the legacy New User/Existing User login screen; authenticate via the Jagex Accounts panel or log in manually first.",
+        "clicks": 0,
+        "mouse_clicks": 0,
+        "capture_closed": true,
+        "passed": true
+      }
+    },
+    "authorized_simulated_transition_count": 5,
+    "authorized_simulated_transitions_passed": 5,
+    "feed_override_checks": {
+      "visual_connecting_feed_lost": "disconnected",
+      "visual_unknown_feed_logged_in": "in_game"
+    },
+    "feed_override_passed": true,
+    "client_selection_checks": {
+      "by_hwnd": true,
+      "by_pid": true,
+      "by_title_hint": true,
+      "missing_returns_none": true
+    },
+    "client_selection_passed": 4,
+    "client_selection_total": 4
+  },
+  "privacy": {
+    "redaction_triggered": true,
+    "redaction_reason": "play_now_character_strip",
+    "region_changed": true,
+    "outside_unchanged": true,
+    "state_preserved": true,
+    "verified": true,
+    "dataset_login_frame_redacted": true
+  },
+  "panel_geometry": {
+    "recorded_panel_present": true,
+    "recorded_panel_rect": [
+      2,
+      331,
+      508,
+      461
+    ],
+    "manual_panel_bbox": [
+      2,
+      331,
+      508,
+      461
+    ],
+    "recorded_bbox_iou": 1.0,
+    "exact_bbox_match": true,
+    "login_panel_absent": true,
+    "prior_ti002_panel_iou": 0.992366,
+    "fixed_dialogue_ocr_abstained": true,
+    "improved": true
+  },
+  "capture_blocked": {
+    "status": "required_missing_real_guide_frames",
+    "blocking_reason": "SuperHehe remains at the Play Now login screen; manually operated real Gielinor Guide welcome/experience/settings dialogue frames are still unavailable."
+  },
+  "limitations": [
+    "Session transitions are authorized offline simulations using fake capture/mouse/feed objects; no live clicks were performed.",
+    "Real session-state accuracy covers the two bundled SuperHehe frames; additional real login fixtures are exercised in source unit tests.",
+    "Fixed-classic Tutorial Island dialogue serif font OCR remains out of scope and abstains; real guide-stage perception remains unmeasured.",
+    "Authentication remains user-initiated and manual for Jagex account credentials; the app never enters or stores credentials."
+  ],
+  "aggregate": {
+    "real_session_logged_in_accuracy": 1.0,
+    "shared_world_agreement_accuracy": 1.0,
+    "authorized_simulated_transitions_passed": 5,
+    "authorized_simulated_transition_count": 5,
+    "feed_override_passed": true,
+    "client_selection_passed": 4,
+    "client_selection_total": 4,
+    "login_identity_redaction_verified": true,
+    "panel_bbox_iou": 1.0,
+    "panel_bbox_exact_match": true,
+    "login_panel_absent": true,
+    "fixed_dialogue_ocr_abstained": true,
+    "real_guide_stage_perception_measured": false
+  },
+  "regression": {
+    "status": "passed",
+    "path": "ti003_baseline.json",
+    "mismatches": []
+  }
+}

@@ -205,7 +205,7 @@ def test_dialogue_panel_geometry_returns_real_tutorial_bbox_and_login_absence():
     )
     tutorial = observer.observe(_read(tutorial_root / "superhehe_001.png"))
     assert tutorial.panel_present and tutorial.panel_rect is not None
-    assert tutorial.panel_rect.to_list() == [2, 331, 508, 462]
+    assert tutorial.panel_rect.to_list() == [2, 331, 508, 461]
     assert tutorial.abstained  # no OCR provider supplied
     login = observer.observe(_read(tutorial_root / "superhehe_login_001.png"))
     assert login.panel_present is False and login.panel_rect is None

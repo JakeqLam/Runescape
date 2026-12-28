@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import base64
 import json
+import queue
+import random
+import threading
 import time
 import tkinter as tk
 from pathlib import Path
@@ -11,6 +14,14 @@ from tkinter import messagebox, ttk
 from typing import Any
 
 import cv2
+
+from opencvbot.session import (
+    GameClient,
+    SessionState,
+    list_game_clients,
+    probe_window_session,
+    target_feed_for_client,
+)
 
 from . import APP_NAME, APP_VERSION, data_dir
 from .curriculum import (
@@ -58,21 +69,34 @@ class TutorialIslandApp:
         self.mode_var = tk.StringVar(value=MODE_COMPARATIVE)
         self.client_var = tk.StringVar(value="")
         self.status_var = tk.StringVar(
-            value="Ready  -  read-only observation; no automated input."
+            value=(
+                "Ready  -  read-only observation; login is explicit "
+                "user-initiated only."
+            )
         )
+        self.session_var = tk.StringVar(value="Session: not checked")
+        self.login_status_var = tk.StringVar(value="")
         self.agent = TutorialIslandAgent(
             self.objective, mode=self.mode_var.get(), reference_provider=self.reference
         )
-        self._clients: list[tuple[int, str, int, tuple[int, int, int, int]]] = []
+        self._clients: list[GameClient] = []
+        self._client_labels: dict[str, GameClient] = {}
         self._current_frame = None
         self._current_observation: dict[str, Any] | None = None
         self._current_perception: dict[str, Any] | None = None
         self._last_result = None
+        self._last_session_state: SessionState | None = None
         self._episode: dict[str, Any] | None = None
         self._episode_index = 0
         self._episode_path: Path | None = None
         self._photo = None
         self.settings = load_settings()
+        self.login_background_var = tk.BooleanVar(
+            value=bool(self.settings.get("login_background", True))
+        )
+        self._login_thread: threading.Thread | None = None
+        self._login_stop: threading.Event | None = None
+        self._login_queue: queue.Queue[tuple[str, Any]] = queue.Queue()
 
         root.title(f"{APP_NAME} {APP_VERSION}")
         root.geometry("1280x860")
@@ -181,6 +205,43 @@ class TutorialIslandApp:
             style="Accent.TButton",
             command=self.capture_and_record,
         ).pack(side="left", padx=(6, 0))
+        session_row = tk.Frame(self.root, bg=BG)
+        session_row.pack(fill="x", padx=12, pady=(0, 4))
+        tk.Label(
+            session_row,
+            textvariable=self.session_var,
+            bg=BG,
+            fg=MUTED,
+            anchor="w",
+        ).pack(side="left")
+        ttk.Button(
+            session_row, text="Check session", command=self.refresh_session_state
+        ).pack(side="right", padx=(6, 0))
+        self.login_button = ttk.Button(
+            session_row,
+            text="Log in to game...",
+            command=self.user_initiated_login,
+        )
+        self.login_button.pack(side="right", padx=(6, 0))
+        tk.Checkbutton(
+            session_row,
+            text="Background input",
+            variable=self.login_background_var,
+            command=self._on_login_background_changed,
+            bg=BG,
+            fg=MUTED,
+            activebackground=BG,
+            activeforeground=FG,
+            selectcolor=BG,
+            highlightthickness=0,
+        ).pack(side="right", padx=(6, 0))
+        tk.Label(
+            session_row,
+            textvariable=self.login_status_var,
+            bg=BG,
+            fg=WARN,
+            anchor="w",
+        ).pack(side="left", padx=(12, 0))
         tk.Label(
             self.root, textvariable=self.status_var, bg=BG, fg=OK, anchor="w"
         ).pack(fill="x", padx=12, pady=(0, 4))
@@ -605,38 +666,181 @@ class TutorialIslandApp:
             from opencvbot import win32
 
             win32.enable_dpi_awareness()
-            self._clients = list(win32.list_game_windows())
+            self._clients = list(list_game_clients())
         except Exception:  # noqa: BLE001 - optional live window discovery
             self._clients = []
         labels = []
-        preferred_index = 0
+        label_map: dict[str, GameClient] = {}
+        target_label = None
+        saved_pid = self.settings.get("client_pid")
         saved_title = self.settings.get("client_title", "")
-        for index, (hwnd, title, pid, rect) in enumerate(self._clients):
-            label = f"PID {pid}  |  {title}  |  {rect[2]}x{rect[3]}"
+        try:
+            saved_pid_int = int(saved_pid) if saved_pid is not None else None
+        except (TypeError, ValueError):
+            saved_pid_int = None
+        for client in self._clients:
+            label = client.label
+            if label in label_map:
+                label = f"{label} | hwnd {client.hwnd}"
+            label_map[label] = client
             labels.append(label)
-            if saved_title and title == saved_title:
-                preferred_index = index
-            if "SuperHehe" in title:
-                preferred_index = index
+            if target_label is None and saved_pid_int and client.pid == saved_pid_int:
+                target_label = label
+            if (
+                target_label is None
+                and saved_title
+                and client.title == saved_title
+                and not saved_pid_int
+            ):
+                target_label = label
+            if target_label is None and "SuperHehe" in client.title:
+                target_label = label
+        self._client_labels = label_map
         self.client_combo.configure(values=labels)
-        if labels and (initial or not self.client_var.get()):
-            self.client_combo.current(preferred_index)
-            self.settings["client_title"] = self._clients[preferred_index][1]
+        if labels and (initial or self.client_var.get() not in label_map):
+            if target_label is None:
+                target_label = labels[0]
+            self.client_var.set(target_label)
+            selected = label_map[target_label]
+            self.settings["client_pid"] = selected.pid
+            self.settings["client_title"] = selected.title
             save_settings(self.settings)
         elif not labels:
             self.client_var.set("No RuneLite windows found")
         if not initial:
             self.status_var.set(f"Found {len(self._clients)} RuneLite window(s).")
+        if initial and labels:
+            self.refresh_session_state(silent=True)
 
-    def _selected_client(self):
+    def _selected_client(self) -> GameClient | None:
         if not self._clients:
             self._refresh_clients()
         selected = self.client_var.get()
-        for item in self._clients:
-            _, title, pid, rect = item
-            if selected == f"PID {pid}  |  {title}  |  {rect[2]}x{rect[3]}":
-                return item
+        client = self._client_labels.get(selected)
+        if client is not None:
+            return client
         return self._clients[0] if self._clients else None
+
+    def _apply_session_state(self, state: SessionState) -> None:
+        self._last_session_state = state
+        self.session_var.set(f"Session: {state.label} | visual={state.visual_state}")
+        if state.guidance:
+            short = state.guidance.split(". ")[0].strip()
+            self.login_status_var.set(short)
+
+    def refresh_session_state(self, *, silent: bool = False) -> None:
+        client = self._selected_client()
+        if client is None:
+            self.session_var.set("Session: no RuneLite window selected")
+            return
+        try:
+            state = probe_window_session(
+                client.hwnd, feed=target_feed_for_client(client)
+            )
+            self._apply_session_state(state)
+            if not silent:
+                self.status_var.set(
+                    f"Session check ({client.title}): {state.label} | {state.guidance}"
+                )
+        except Exception as exc:  # noqa: BLE001 - read-only probe must not crash UI
+            self.session_var.set(f"Session: check failed ({type(exc).__name__})")
+            if not silent:
+                self.status_var.set(f"Session check failed: {exc}")
+
+    def _on_login_background_changed(self) -> None:
+        self.settings["login_background"] = bool(self.login_background_var.get())
+        save_settings(self.settings)
+
+    def user_initiated_login(self) -> None:
+        if self._login_thread is not None and self._login_thread.is_alive():
+            return
+        client = self._selected_client()
+        if client is None:
+            messagebox.showwarning(
+                "RuneLite not found",
+                "Open RuneLite (not minimised) and select its window first.",
+            )
+            return
+        background = bool(self.login_background_var.get())
+        if not messagebox.askyesno(
+            "User-initiated login",
+            "Use the shared OpenCVBot login assistant on the selected RuneLite "
+            "window?\n\n"
+            "This only clicks Play Now / Click Here To Play (or closes the "
+            "logout panel) after your confirmation. It never enters account "
+            "credentials or handles Jagex authentication; complete Jagex "
+            "authentication manually first.",
+        ):
+            return
+        stop = threading.Event()
+        self._login_stop = stop
+        self.login_button.configure(state="disabled")
+        self.login_status_var.set("Logging in (user-initiated)...")
+        self.status_var.set(
+            f"User-initiated login started for {client.title} "
+            f"({'background' if background else 'cursor'} input)."
+        )
+
+        def worker() -> None:
+            from opencvbot.login import LoginHandler
+
+            try:
+
+                def guard() -> bool:
+                    if stop.is_set():
+                        return False
+                    if not background:
+                        from opencvbot import win32
+
+                        return win32.is_foreground(client.hwnd)
+                    return True
+
+                with LoginHandler(
+                    client.hwnd,
+                    background=background,
+                    feed=target_feed_for_client(client),
+                    rng=random.Random(),
+                    guard=guard,
+                    stop_event=stop,
+                ) as handler:
+                    result = handler.login()
+                self._login_queue.put(("done", result))
+            except Exception as exc:  # noqa: BLE001 - report failure to UI thread
+                self._login_queue.put(("done", exc))
+
+        self._login_thread = threading.Thread(target=worker, daemon=True)
+        self._login_thread.start()
+        self.root.after(100, self._poll_login)
+
+    def _poll_login(self) -> None:
+        try:
+            _kind, payload = self._login_queue.get_nowait()
+        except queue.Empty:
+            if self._login_thread is not None and self._login_thread.is_alive():
+                self.root.after(100, self._poll_login)
+            else:
+                self._login_thread = None
+                self._login_stop = None
+                try:
+                    self.login_button.configure(state="normal")
+                except tk.TclError:
+                    pass
+            return
+        self._login_thread = None
+        self._login_stop = None
+        try:
+            self.login_button.configure(state="normal")
+        except tk.TclError:
+            pass
+        if isinstance(payload, Exception):
+            message = f"Login failed: {payload}"
+            self.login_status_var.set(message)
+            self.status_var.set(message)
+        else:
+            message = payload.summary()
+            self.login_status_var.set(message)
+            self.status_var.set(f"User-initiated login: {message}")
+        self.refresh_session_state(silent=True)
 
     def _capture_selected(self):
         client = self._selected_client()
@@ -645,23 +849,25 @@ class TutorialIslandApp:
                 "No RuneLite window available  -  open RuneLite or use replay."
             )
             return None
-        hwnd, title, _, _ = client
         try:
-            from opencvbot import layout, win32
+            from .capture import capture_window_frame
 
-            frame = win32.capture_window(hwnd)
-            x, y, width, height = layout.frame_canvas_rect(
-                hwnd, frame.shape[1], frame.shape[0]
+            captured = capture_window_frame(
+                hwnd=client.hwnd,
+                full_client=False,
+                redact_login_identity=True,
             )
-            crop = frame[y : y + height, x : x + width]
-            mask = crop.max(axis=2) > 5
-            if mask.any():
-                ys, xs = mask.nonzero()
-                crop = crop[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]
-            self.settings["client_title"] = title
+            crop = captured["frame"]
+            self._apply_session_state(captured["session_state"])
+            self.settings["client_pid"] = client.pid
+            self.settings["client_title"] = client.title
             save_settings(self.settings)
+            redaction_note = (
+                " (login character name redacted)" if captured["redacted"] else ""
+            )
             self.status_var.set(
-                f"Captured read-only frame from {title} ({crop.shape[1]}x{crop.shape[0]})."
+                f"Captured read-only frame from {client.title} "
+                f"({crop.shape[1]}x{crop.shape[0]}){redaction_note}."
             )
             return crop
         except Exception as exc:  # noqa: BLE001 - optional live window capture
@@ -692,7 +898,7 @@ class TutorialIslandApp:
             return
         self._show_frame(frame)
         client = self._selected_client()
-        source_id = f"live:{client[1]}" if client else "live"
+        source_id = f"live:{client.title}" if client else "live"
         path = record_frame_episode(
             frame, source_id=source_id, notes="Captured from read-only Agent Lab."
         )
@@ -846,17 +1052,17 @@ class TutorialIslandApp:
 
     def run_benchmark_ui(self) -> None:
         try:
-            from .ti002 import run_and_write as run_ti002_and_write
+            from .ti003 import run_and_write as run_ti003_and_write
 
             result = run_and_write()
-            ti002 = run_ti002_and_write()
+            ti003 = run_ti003_and_write()
             self.benchmark_text.delete("1.0", "end")
             self.benchmark_text.insert(
                 "1.0",
                 json.dumps(
                     {
                         "ti001_aggregate": result["aggregate"],
-                        "ti002_aggregate": ti002["aggregate"],
+                        "ti003_aggregate": ti003["aggregate"],
                     },
                     indent=2,
                 ),
@@ -864,9 +1070,9 @@ class TutorialIslandApp:
             self.tabs.select(self.replay_tab)
             self.status_var.set(
                 f"Benchmark complete: TI-001 independent accuracy={result['aggregate']['independent_decision_accuracy']}, "
-                f"TI-002 world accuracy={ti002['aggregate']['world_real_frame_accuracy']}, "
-                f"OCR LOO={ti002['aggregate']['ocr_heldout_loo_character_accuracy']}, "
-                f"TI-001 regression={result.get('regression', {}).get('status')}"
+                f"TI-003 session accuracy={ti003['aggregate']['real_session_logged_in_accuracy']}, "
+                f"simulated transitions={ti003['aggregate']['authorized_simulated_transitions_passed']}/{ti003['aggregate']['authorized_simulated_transition_count']}, "
+                f"panel IoU={ti003['aggregate']['panel_bbox_iou']}"
             )
         except Exception as exc:  # noqa: BLE001
             messagebox.showerror(APP_NAME, f"Benchmark failed: {exc}")
@@ -887,7 +1093,10 @@ class TutorialIslandApp:
         self.status_var.set(f"Saved manual annotation to {path}")
 
     def _on_close(self) -> None:
+        if self._login_stop is not None:
+            self._login_stop.set()
         self.settings["mode"] = self.agent.mode
+        self.settings["login_background"] = bool(self.login_background_var.get())
         save_settings(self.settings)
         self.root.destroy()
 

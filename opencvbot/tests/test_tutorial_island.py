@@ -245,6 +245,39 @@ def test_ti_pixel_observation_uses_qh002_without_manual_semantics():
     assert "dialogue" not in observed["observation"]["payload"]
 
 
+def test_ti003_shared_session_infrastructure_and_continued_evaluation(tmp_path):
+    from tutorialisland.ti003 import EXPERIMENT_ID as TI003_ID
+    from tutorialisland.ti003 import run_and_write as run_ti003_and_write
+
+    result = run_ti003_and_write(output_dir=tmp_path)
+    assert result["experiment"]["id"] == TI003_ID
+    assert result["experiment"]["baseline_commit"] == "e38c89d"
+    agg = result["aggregate"]
+    assert agg["real_session_logged_in_accuracy"] == 1.0
+    assert agg["shared_world_agreement_accuracy"] == 1.0
+    assert (
+        agg["authorized_simulated_transitions_passed"]
+        == agg["authorized_simulated_transition_count"]
+    )
+    assert agg["feed_override_passed"] is True
+    assert agg["client_selection_passed"] == agg["client_selection_total"]
+    assert agg["login_identity_redaction_verified"] is True
+    assert agg["panel_bbox_iou"] == 1.0
+    assert agg["panel_bbox_exact_match"] is True
+    assert agg["login_panel_absent"] is True
+    assert agg["fixed_dialogue_ocr_abstained"] is True
+    assert agg["real_guide_stage_perception_measured"] is False
+    assert result["regression"] == {
+        "status": "passed",
+        "path": "ti003_baseline.json",
+        "mismatches": [],
+    }
+    assert (tmp_path / "ti003_latest.json").is_file()
+    assert (tmp_path / "ti003_report.md").is_file()
+    report = (tmp_path / "ti003_report.md").read_text(encoding="utf-8")
+    assert "TI-003" in report and "Shared session infrastructure" in report
+
+
 def test_ti_smoke_test_and_gui_launch_structure(tmp_path, monkeypatch):
     monkeypatch.setenv("TUTORIAL_ISLAND_DATA", str(tmp_path))
     output = tmp_path / "smoke.json"
@@ -254,6 +287,10 @@ def test_ti_smoke_test_and_gui_launch_structure(tmp_path, monkeypatch):
     assert smoke["version"] == APP_VERSION
     assert smoke["reference_optional"] is True
     assert smoke["gui_importable"] is True
+    assert smoke["ti003_experiment"] == "ti-003-shared-session-infrastructure-v1"
+    assert smoke["ti003_regression"] == "passed"
+    assert smoke["ti003_aggregate"]["authorized_simulated_transitions_passed"] == 5
+    assert smoke["ti003_aggregate"]["login_identity_redaction_verified"] is True
     tk = pytest.importorskip("tkinter")
     try:
         root = tk.Tk()
@@ -265,6 +302,9 @@ def test_ti_smoke_test_and_gui_launch_structure(tmp_path, monkeypatch):
 
         app = TutorialIslandApp(root)
         assert app.tabs.index("end") == 4
+        assert app.login_button.winfo_exists()
+        assert app.session_var.get().startswith("Session:")
+        assert app.login_background_var.get() in {True, False}
         assert app.curriculum_tree.exists("locate_gielinor_guide")
         assert app.reference.available is True
         app.mode_var.set("Independent visual reasoning")

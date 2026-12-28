@@ -1,9 +1,9 @@
 # Offline CV Knowledge Report
 
 - **Schema version:** 1
-- **Updated:** 2026-12-28T03:15:00Z
-- **Entries:** 121 (research_finding=24, algorithm_description=12, hypothesis=6, validated_finding=21, failed_approach=9, known_limitation=16, architectural_decision=14, open_question=19)
-- **Experiments referenced:** color-distance-v1, color-generalization-v1, cooks-assistant-quest-harness-v1, crosscode-environment-observations-v1, crosscode-login-handler-v1, illumination-robustness-v1, opencvbot-target-lens-targeting-v1, quest-grounding-benchmark-v1, ti-001-runescape-guide-benchmark-v1, ti-002-tutorial-island-evaluation-v1
+- **Updated:** 2026-12-28T04:20:00Z
+- **Entries:** 127 (research_finding=25, algorithm_description=12, hypothesis=6, validated_finding=23, failed_approach=9, known_limitation=17, architectural_decision=15, open_question=20)
+- **Experiments referenced:** color-distance-v1, color-generalization-v1, cooks-assistant-quest-harness-v1, crosscode-environment-observations-v1, crosscode-login-handler-v1, illumination-robustness-v1, opencvbot-target-lens-targeting-v1, quest-grounding-benchmark-v1, ti-001-runescape-guide-benchmark-v1, ti-002-tutorial-island-evaluation-v1, ti-003-shared-session-infrastructure-v1
 
 This registry separates observations from interpretations. Entries marked `validated_finding` must cite one or more persisted experiments; failed approaches and negative results are preserved.
 
@@ -228,6 +228,16 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Source refs:** `docs/research/ti-002-quest-helper-integration.md`, `docs/research/ti-001-quest-helper-discovery.md`, `tutorialisland/reference.py`
 - **Related:** `TI-RF-001`, `TI2-ADR-001`
 - **Limitations:** Jar inspection was static zip/manifest/class-name inspection; upstream code was not decompiled or executed.; GitHub tags endpoint was empty; latest commit is used as version evidence.
+
+### TI3-RF-001 — Existing OpenCVBot login/session/window infrastructure is reusable; application coupling was limited to settings/UI and humanised input backends
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Existing OpenCVBot login, client-binding and window helpers provide the needed reusable primitives; application-specific dependencies are confined to UI/settings wiring, while session detection and canvas geometry can be shared cleanly.
+- **Observation:** Static audit found opencvbot/login.py contains reusable screen classification (detect_auth_state/screen_features/detect_canvas_width), LoginHandler state machine and login_window/logout_window/is_logged_in helpers with no credential handling or RuneLite launch; win32.py provides list_game_windows/find_game_canvas/game_window_character/capture_window; gui.py adds app-specific Tk settings/client dropdown/TargetFeed filtering; tools/login.py is an explicit CLI wrapper. TutorialIsland previously duplicated some client capture selection and WorldObserver duplicated logged-in/out state sets and confidence mapping.
+- **Interpretation:** Centralize pure detection/session/client helpers in one shared module and inject app-specific input/settings from each application rather than importing GUI/settings code across apps.
+- **Source refs:** `docs/research/ti-003-shared-session.md`, `opencvbot/login.py`, `opencvbot/session.py`, `opencvbot/win32.py`, `opencvbot/gui.py`
+- **Related:** `TI3-ADR-001`, `TI2-ADR-001`
+- **Limitations:** Audit was static plus existing offline tests; live Jagex credential UI remains manually operated and was not automated.
 
 ### XC-RF-001 — OpenCVBot login handler preserves the Vision Studio auth state machine while adapting observation and input ownership
 
@@ -554,6 +564,28 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Experiment refs:** `ti-002-tutorial-island-evaluation-v1`
 - **Related:** `TI2-ADR-001`, `TI2-VAL-001`, `TI2-LIM-001`, `TI2-FAIL-001`
 - **Limitations:** Calibration/validation frames are real OpenCVBot chatbox fixtures, not Tutorial Island gameplay; they exercise the same chatbox font only at one UI scale.; Held-out metrics are character-level; word/dialogue-option semantics remain unmeasured.; The fixed-classic Tutorial Island serif dialogue font and options UI still require dedicated annotated frames.
+
+### TI3-VAL-001 — Shared session layer matched WorldObserver on real frames, passed 5/5 authorized login-transition simulations and verified login redaction in source and frozen exe
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** The shared session layer is reusable across OpenCVBot, QH-002 WorldObserver and the standalone frozen TI exe, with reproducible offline transition and privacy-redaction evidence.
+- **Observation:** TI-003 evaluation: shared session logged-in accuracy 1.0 on two bundled real SuperHehe frames and shared-session/WorldObserver agreement 1.0; authorized offline LoginHandler simulations passed 5/5 (play_now->in_game, disconnected recovery, logout-panel close, in-game logout->play_now, login_choice rejection); feed overrides passed; client selection 4/4; login identity redaction changed only its reported regions and preserved play_now classification. Frozen TutorialIsland.exe fresh smoke ok=true TI-003 regression passed 5/5; frozen --session-state returned play_now/logged_in=false; frozen capture-window recorded redacted=true to isolated workspace; GUI launched/exited cleanly.
+- **Interpretation:** Keep shared session logic as the single integration point and continue verifying frozen packaging when assets/spec change.
+- **Source refs:** `experiments/tutorial_island/benchmark/ti003_latest.json`, `experiments/tutorial_island/benchmark/ti003_report.md`, `docs/research/ti-003-shared-session.md`, `tutorialisland/ti003.py`
+- **Experiment refs:** `ti-003-shared-session-infrastructure-v1`
+- **Related:** `TI3-ADR-001`, `TI3-VAL-002`, `TI3-LIM-001`
+- **Limitations:** Real session frame count for bundled TI frames is two; additional real login fixtures are covered by source unit tests.; Simulated transitions test logic and coordinates with fake capture/mouse/feed, not live client behavior.
+
+### TI3-VAL-002 — Constraining dialogue panel search to the layout chatbox region fixed oversized world-terrain matches and achieved exact bbox match on the real SuperHehe frame
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Reusing layout chatbox bounds as a localization prior removes a real dialogue-panel geometry false-positive failure while preserving login absence and OOD OCR abstention.
+- **Observation:** Real TI-003 evaluation: on superhehe_001 detected panel rect [2,331,508,461] exactly matches manual [2,331,508,461], raising bbox IoU from TI-002 baseline 0.992366 to 1.0; login panel absence remains verified; fixed-classic Tutorial Island dialogue OCR still abstains. On real resizable fixtures woodcutting_scene/zoom_out_frame the previous huge world-terrain box [8,361,1440,1012] became plausible chatbox interior [16,882,504,1012].
+- **Interpretation:** Keep panel detection layout-constrained yet geometry-resolved; future resizable/stretched validation should annotate additional panel bboxes.
+- **Source refs:** `experiments/quest_grounding/dialogue.py`, `experiments/tutorial_island/benchmark/ti003_latest.json`, `docs/research/ti-003-shared-session.md`
+- **Experiment refs:** `ti-003-shared-session-infrastructure-v1`
+- **Related:** `TI3-VAL-001`, `TI2-VAL-001`, `TI3-LIM-001`
+- **Limitations:** Manual bbox evaluation covers one real Tutorial Island frame; resizable fixture improvement is checked as plausible containment not yet an independently annotated IoU benchmark.; No fixed-classic dialogue text recognition is claimed.
 
 ### VAL-001 — LAB gives the strongest aggregate mask accuracy; RGB is fastest
 
@@ -936,6 +968,17 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Related:** `TI2-VAL-001`, `TI2-VAL-002`, `TI2-Q-001`
 - **Limitations:** No automated gameplay/login input was used; SuperHehe login state cannot be changed by the agent under authorized read-only scope.; No Gielinor Guide entity/object class detector exists in the current player/entity grounding providers.
 
+### TI3-LIM-001 — Real Gielinor Guide frames, live authentication validation and fixed-font dialogue OCR remain blocked/manual
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** TI-003 cannot claim real Gielinor Guide interpretation or live authenticated transition behavior until a human operates the account manually and real guide frames/updated captures are available.
+- **Observation:** SuperHehe remains at the Play Now login screen; no live login/gameplay clicks were performed by the agent and real guide frames are still missing from the capture plan. The fixed-classic Tutorial Island dialogue serif OCR abstains, entity/dialogue evidence for the guide remains unknown and completion remains false. Frozen auth tests cover offline simulation and read-only probes, not live Jagex authentication or RuneLite UI changes.
+- **Interpretation:** Ask the operator to perform manual authentication/gameplay and use the explicit TI capture/check-session CLI or GUI; keep synthetic simulation evidence clearly separate from live perception.
+- **Source refs:** `docs/research/ti-003-shared-session.md`, `experiments/tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json`, `experiments/tutorial_island/benchmark/ti003_latest.json`
+- **Experiment refs:** `ti-003-shared-session-infrastructure-v1`
+- **Related:** `TI3-VAL-001`, `TI3-Q-001`, `TI2-LIM-001`
+- **Limitations:** Manual user interaction is genuinely required to log in/play; no automation of credentials or gameplay was added.; RuneLite UI/font changes could require updated login regions or OCR calibration.
+
 ### XC-LIM-001 — Live end-to-end login/logout transitions and equivalent dual-implementation environments were not fully available
 
 - **Evidence kind:** `observation` | **Status:** `supported`
@@ -1082,6 +1125,16 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Source refs:** `docs/research/ti-002-quest-helper-integration.md`, `tutorialisland/ti002.py`, `experiments/quest_grounding/world.py`, `opencvbot/chat_ocr.py`, `tutorialisland/capture.py`
 - **Related:** `TI2-RF-001`, `TI2-VAL-001`, `TI2-VAL-002`, `TI2-LIM-001`
 - **Limitations:** Frozen bundle must include new OCR/chat assets; spec was updated accordingly.; World/OCR evaluation covers real SuperHehe frames and real chatbox fixtures, not missing Gielinor Guide dialogue frames.
+
+### TI3-ADR-001 — TI-003 centralizes shared session-state/client geometry in opencvbot.session and adds explicit user-initiated login with independent TI settings and redaction
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** A shared session module plus explicit user confirmation gives TI reliable session detection and user-controlled authentication support without duplicate implementations or coupling to OpenCVBot settings/data or credentials.
+- **Observation:** Added opencvbot/session.py with SessionState, detect_session_state/classify_session_state, resolve_effective_state, shared auth screen functions/click points, canvas geometry/canvas view, GameClient/list/select, optional TargetFeed factory and login identity redaction. LoginHandler and WorldObserver/Capture/TI GUI delegate to it; TI GUI exposes Check session/Log in to game with confirmation and background-input checkbox, persists client_pid/client_title/login_background only in TUTORIAL_ISLAND_DATA/settings.json, and redacts Play Now character strip on login captures.
+- **Interpretation:** Retain this boundary: shared session code stays UI-free except explicit actions invoked by each app's controller; login credentials remain external/manual and TI completion never depends on login automation.
+- **Source refs:** `docs/research/ti-003-shared-session.md`, `opencvbot/session.py`, `tutorialisland/gui.py`, `tutorialisland/capture.py`, `opencvbot/login.py`, `experiments/quest_grounding/world.py`
+- **Related:** `TI3-RF-001`, `TI3-VAL-001`, `TI3-LIM-001`
+- **Limitations:** Login automation remains user-initiated; live clicking was verified only through authorized simulation and frozen packaging checks, not by clicking the live account screen.; Redaction covers the observed Play Now character strip fraction; new UI layouts would need updated coverage.
 
 ### XC-ADR-001 — Resolve auth canvas geometry from runtime feed/AWT child with heuristic fallback, and model legacy login choice explicitly
 
@@ -1253,6 +1306,15 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Source refs:** `experiments/tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json`, `docs/research/ti-002-quest-helper-integration.md`, `opencvbot/chat_ocr.py`
 - **Related:** `TI2-LIM-001`, `TI-Q-001`
 - **Limitations:** Cannot be resolved until real annotated Gielinor Guide frames are collected; SuperHehe is currently at the login screen.
+
+### TI3-Q-001 — Which protocol should validate future RuneLite authentication UI changes and fixed-font dialogue providers against the shared session layer?
+
+- **Evidence kind:** `interpretation` | **Status:** `proposed`
+- **Statement:** Should the project add recorded real login-screen fixture updates per RuneLite version plus a separate annotated fixed-serif dialogue-frame dataset before enabling live authentication and guide OCR progression?
+- **Interpretation:** Keep versioned real login fixtures and explicit abstention contracts; record new fixtures only from manually operated/redacted captures and never use synthetic fixtures as real perception evidence.
+- **Source refs:** `opencvbot/tests/fixtures/login_observations.json`, `experiments/tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json`, `docs/research/ti-003-shared-session.md`
+- **Related:** `TI3-LIM-001`, `TI3-VAL-001`, `TI3-VAL-002`
+- **Limitations:** Requires operator-captured real frames and RuneLite version updates; answered only with new measured evidence.
 
 ### XC-Q-001 — Should Target Lens publish a login-screen snapshot from startup/BeforeRender while staying read-only?
 
