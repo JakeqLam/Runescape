@@ -83,6 +83,7 @@ from opencvbot.hover import ANY_MONSTER, ATTACK_LABEL, HoverVerifier
 from opencvbot.layout import (
     exclusions_in_frame,
     frame_canvas_rect,
+    frame_exclusions,
     is_fixed_classic_canvas,
     resolve_layout,
 )
@@ -335,6 +336,12 @@ class GoblinBot:
             feed=self.feed,
             scanner=scanner,
         )
+        # Live bots run in logical Target Lens canvas coordinates: captured
+        # frames are normalised and the wrapped mouse scales logical screen
+        # coordinates onto the actual (possibly stretched) canvas.  Unit tests
+        # that construct GoblinBot via object.__new__ keep the physical
+        # feed_canvas_mapping path.
+        self._viewport_logical = bool(capture is not None and mouse is not None)
         self.use_plugin_feed = bool(use_plugin_feed)
         self.rotate_camera_start = bool(rotate_camera_start)
         self.occasional_camera_rotation = bool(occasional_camera_rotation)
@@ -534,14 +541,98 @@ class GoblinBot:
         return rect
 
     def _canvas_rect(self, width: int, height: int) -> tuple[int, int, int, int]:
-        """Live game-canvas ``(x, y, width, height)`` inside a client frame."""
+        """Game-canvas ``(x, y, width, height)`` inside a captured frame.
+
+        In logical mode (live bot with the viewport wrapper) a normalised
+        frame contains the logical canvas at the plugin canvas origin; in
+        physical mode the live AWT canvas child rect is used.
+        """
+        if getattr(self, "_viewport_logical", False):
+            snapshot = None
+            try:
+                snapshot = self.feed.read() if getattr(self, "feed", None) else None
+            except Exception:  # noqa: BLE001 - optional telemetry
+                snapshot = None
+            if (
+                snapshot is not None
+                and getattr(snapshot, "canvas_screen", None) is not None
+                and int(getattr(snapshot, "canvas_w", 0) or 0) > 0
+                and int(getattr(snapshot, "canvas_h", 0) or 0) > 0
+            ):
+                rect = self._refresh_offset()
+                if rect is not None:
+                    return (
+                        int(snapshot.canvas_screen[0]) - int(rect[0]),
+                        int(snapshot.canvas_screen[1]) - int(rect[1]),
+                        int(snapshot.canvas_w),
+                        int(snapshot.canvas_h),
+                    )
+            return 0, 0, max(0, int(width)), max(0, int(height))
         return frame_canvas_rect(getattr(self, "hwnd", None), width, height)
+
+    def _layout_exclusions(self, *args: Any) -> list[tuple[int, int, int, int]]:
+        """HUD exclusion rectangles in captured client-frame coordinates.
+
+        Accepts either ``(width, height)`` or
+        ``(snapshot, left, top, width, height)``.
+        """
+        snapshot: FeedSnapshot | None = None
+        left = top = 0
+        if len(args) == 5:
+            snapshot, left, top, width, height = args
+        else:
+            width, height = args[0], args[1]
+            if getattr(self, "feed", None) is not None:
+                try:
+                    snapshot = self.feed.read()
+                except Exception:  # noqa: BLE001 - optional telemetry
+                    snapshot = None
+            if getattr(self, "hwnd", None) is not None:
+                rect = self._refresh_offset()
+                if rect is not None:
+                    left, top = int(rect[0]), int(rect[1])
+        width, height = int(width), int(height)
+        if getattr(self, "_viewport_logical", False):
+            canvas_offset: tuple[int, int] | None = None
+            canvas_size: tuple[int, int] | None = None
+            if (
+                snapshot is not None
+                and snapshot.canvas_screen is not None
+                and int(getattr(snapshot, "canvas_w", 0) or 0) > 0
+                and int(getattr(snapshot, "canvas_h", 0) or 0) > 0
+            ):
+                canvas_offset = (
+                    int(snapshot.canvas_screen[0]) - int(left),
+                    int(snapshot.canvas_screen[1]) - int(top),
+                )
+                canvas_size = (int(snapshot.canvas_w), int(snapshot.canvas_h))
+            return exclusions_in_frame(
+                width,
+                height,
+                self._effective_layout(snapshot),
+                canvas_offset=canvas_offset,
+                canvas_size=canvas_size,
+            )
+        layout_name = (
+            self._effective_layout(snapshot) if snapshot is not None else self.layout
+        )
+        return list(
+            frame_exclusions(
+                getattr(self, "hwnd", None),
+                width,
+                height,
+                layout_name,
+            )
+        )
 
     def _canvas_view(
         self, frame: np.ndarray, width: int, height: int
     ) -> tuple[np.ndarray, int, int, int, int]:
-        """Crop a captured frame to the game canvas and return its offset/size."""
+        """Crop a captured frame to the game canvas and return offset/size."""
         x, y, cw, ch = self._canvas_rect(width, height)
+        if getattr(self, "_viewport_logical", False):
+            # Frames are already normalised to the logical canvas placement.
+            return frame, x, y, cw, ch
         if x == 0 and y == 0 and cw == frame.shape[1] and ch == frame.shape[0]:
             return frame, x, y, cw, ch
         return frame[y : y + ch, x : x + cw], x, y, cw, ch
@@ -1098,7 +1189,14 @@ class GoblinBot:
         return True
 
     def _bank_layout_supported(self, snapshot: FeedSnapshot | None = None) -> bool:
-        """Auto-banking only supports the resizable minimap layout."""
+        """Auto-banking layout check.
+
+        Live bots use the logical viewport mapping and support both resizable
+        and Fixed-classic/stretched canvases; object.__new__ unit bots without
+        that mapping keep the resizable-only guard.
+        """
+        if getattr(self, "_viewport_logical", False):
+            return True
         refresh = getattr(self, "_refresh_offset", None)
         if not callable(refresh) or getattr(self, "hwnd", None) is None:
             return True
@@ -1134,6 +1232,8 @@ class GoblinBot:
 
     def _try_bank(self) -> bool:
         """Bank after enough kills or when the inventory is full."""
+        if getattr(self, "_bank_disabled", False):
+            return False
         if time.monotonic() < getattr(self, "_bank_retry_at", 0.0):
             return False
         if not self._focus_ok():
@@ -1216,36 +1316,6 @@ class GoblinBot:
                 else "resizable"
             )
         return "auto"
-
-    def _layout_exclusions(
-        self,
-        snapshot: FeedSnapshot | None,
-        left: int,
-        top: int,
-        width: int,
-        height: int,
-    ) -> list[tuple[int, int, int, int]]:
-        """HUD exclusion rectangles in client-frame pixels for this snapshot."""
-        canvas_offset: tuple[int, int] | None = None
-        canvas_size: tuple[int, int] | None = None
-        if (
-            snapshot is not None
-            and snapshot.canvas_screen is not None
-            and int(snapshot.canvas_w) > 0
-            and int(snapshot.canvas_h) > 0
-        ):
-            canvas_offset = (
-                int(snapshot.canvas_screen[0]) - int(left),
-                int(snapshot.canvas_screen[1]) - int(top),
-            )
-            canvas_size = (int(snapshot.canvas_w), int(snapshot.canvas_h))
-        return exclusions_in_frame(
-            width,
-            height,
-            self._effective_layout(snapshot),
-            canvas_offset=canvas_offset,
-            canvas_size=canvas_size,
-        )
 
     def _bank_box(
         self,
@@ -1678,7 +1748,16 @@ class GoblinBot:
         return _filter
 
     def _feed_mapping(self, snapshot: FeedSnapshot, left: int, top: int):
-        """Logical Target Lens canvas -> physical screen/client transform."""
+        """Logical Target Lens canvas -> screen/client coordinate transform.
+
+        The live viewport wrapper keeps the bot in logical canvas coordinates
+        (frames normalised; mouse scaled on input), so feed points already map
+        identity onto logical screen/frame coordinates.  Unit bots without the
+        wrapper (and direct feed_canvas_mapping tests) use the physical AWT
+        canvas scale from ``win32.find_game_canvas``.
+        """
+        if getattr(self, "_viewport_logical", False):
+            return feed_canvas_mapping(snapshot, client_rect=(left, top))
         hwnd = getattr(self, "hwnd", None)
         canvas_rect = None
         if hwnd:
@@ -2826,28 +2905,32 @@ class GoblinBot:
                 loot_frame = self.capture.grab()
             except RuntimeError:
                 return
-            dot_canvas: dict[str, object] = {}
-            if (
-                fallback_snapshot is not None
-                and fallback_snapshot.canvas_screen is not None
-                and int(fallback_snapshot.canvas_w) > 0
-                and int(fallback_snapshot.canvas_h) > 0
-            ):
-                dot_canvas = {
-                    "canvas_offset": (
-                        int(fallback_snapshot.canvas_screen[0]) - int(left),
-                        int(fallback_snapshot.canvas_screen[1]) - int(top),
-                    ),
-                    "canvas_size": (
-                        int(fallback_snapshot.canvas_w),
-                        int(fallback_snapshot.canvas_h),
-                    ),
-                }
-            item_dots = detect_item_dots(
-                loot_frame,
-                self._effective_layout(fallback_snapshot),
-                **dot_canvas,
-            )
+            if getattr(self, "_viewport_logical", False):
+                dot_canvas: dict[str, object] = {}
+                if (
+                    fallback_snapshot is not None
+                    and fallback_snapshot.canvas_screen is not None
+                    and int(fallback_snapshot.canvas_w) > 0
+                    and int(fallback_snapshot.canvas_h) > 0
+                ):
+                    dot_canvas = {
+                        "canvas_offset": (
+                            int(fallback_snapshot.canvas_screen[0]) - int(left),
+                            int(fallback_snapshot.canvas_screen[1]) - int(top),
+                        ),
+                        "canvas_size": (
+                            int(fallback_snapshot.canvas_w),
+                            int(fallback_snapshot.canvas_h),
+                        ),
+                    }
+                item_dots = detect_item_dots(
+                    loot_frame,
+                    self._effective_layout(fallback_snapshot),
+                    **dot_canvas,
+                )
+            else:
+                view, _cx, _cy, _cw, _ch = self._canvas_view(loot_frame, width, height)
+                item_dots = detect_item_dots(view, self.layout)
             if not any(dot.distance <= self.minimap_item_radius for dot in item_dots):
                 if self._loot_gate_logged < 3:
                     self._loot_gate_logged += 1
@@ -3327,9 +3410,12 @@ class GoblinBot:
             exclusions = self._layout_exclusions(
                 fresh_snapshot, left, top, width, height
             )
-            if not (0 <= point[0] < width and 0 <= point[1] < height) or in_zones(
-                point[0], point[1], exclusions
-            ):
+            if getattr(self, "_viewport_logical", False):
+                in_bounds = 0 <= point[0] < width and 0 <= point[1] < height
+            else:
+                cx, cy, cw, ch = self._canvas_rect(width, height)
+                in_bounds = cx <= point[0] < cx + cw and cy <= point[1] < cy + ch
+            if not in_bounds or in_zones(point[0], point[1], exclusions):
                 self.log(
                     f"target #{target.npc_index} moved before click - re-acquiring"
                 )
@@ -3768,7 +3854,6 @@ class GoblinBot:
                         self._effective_layout(feed_snapshot),
                         **dot_canvas,
                     )
-                    anchor = player_anchor(frame, width, height)
                     nearest_npc, npc_in_front = choose_npc_dot(
                         npc_dots,
                         self.minimap_near_radius,
