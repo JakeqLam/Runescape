@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "reference_id": "quest_helper_tutorial_island_optional_reference_v1",
+  "version": "1.0.0",
+  "kind": "recorded_reference_guidance",
+  "provider_model": "optional_reference_provider_not_mandatory",
+  "quest_helper_upstream": {
+    "repository": "https://github.com/Zoinkwiz/quest-helper",
+    "reviewed_commit": "b7cd9948b4c8ecadaa6856e5b9df5c089f75bc33",
+    "version": "4.19.0",
+    "license": "BSD-2-Clause",
+    "tutorial_island_helper_supported": false,
+    "finding": "Upstream QuestHelperQuest enum and helpers contain Cook's Assistant but no Tutorial Island helper; tutorial island is not an upstream Java quest route."
+  },
+  "tsps_bridge_reference": {
+    "repository": "https://github.com/RSPSApp/tsps/tree/main/tools/quest-helper-bridge",
+    "license_note": "Bridge/RSPSApp code not copied; architectural reference only. Upstream Quest Helper BSD-2-Clause notices retained by bridge implementers.",
+    "finding": "Bridge README states 199 Java routes plus a native Tutorial Island route supplied by the server, not upstream Quest Helper. Protocol 1 loopback POST /evaluate with read-only snapshots is an architectural example.",
+    "artifact_catalog_note": "catalog.json in the reviewed tsps bridge lists cook's assistant native=false; no tutorial_island row found in that file."
+  },
+  "source_attribution": [
+    {
+      "title": "OSRS Wiki Tutorial Island",
+      "url": "https://oldschool.runescape.wiki/w/Tutorial_Island",
+      "accessed": "2026-12-28"
+    },
+    {
+      "title": "OSRS Wiki Gielinor Guide",
+      "url": "https://oldschool.runescape.wiki/w/Gielinor_Guide",
+      "accessed": "2026-12-28"
+    },
+    {
+      "title": "OSRS Wiki Learning the Ropes",
+      "url": "https://oldschool.runescape.wiki/w/Learning_the_Ropes",
+      "accessed": "2026-12-28"
+    }
+  ],
+  "steps": [
+    {
+      "step_id": "locate_gielinor_guide",
+      "guidance": "Find the Gielinor Guide inside the starting house on Tutorial Island.",
+      "expected_observation": {
+        "type": "entity_present",
+        "name": "Gielinor Guide",
+        "min_confidence": 0.6
+      },
+      "confidence": 0.85,
+      "source": "wiki_summary"
+    },
+    {
+      "step_id": "talk_to_gielinor_guide",
+      "guidance": "Talk to the Gielinor Guide; he welcomes new arrivals to Gielinor and teaches dialogue.",
+      "expected_observation": {
+        "type": "dialogue_topic",
+        "topic": "guide_welcome"
+      },
+      "confidence": 0.85,
+      "source": "wiki_summary"
+    },
+    {
+      "step_id": "choose_experience_path",
+      "guidance": "The guide asks the player's experience level; options include brand new or played in the past (exact wording must be verified from real frames).",
+      "expected_observation": {
+        "type": "dialogue_topic",
+        "topic": "guide_experience_question"
+      },
+      "confidence": 0.7,
+      "source": "wiki_summary_unverified_exact_wording"
+    },
+    {
+      "step_id": "review_settings_briefing",
+      "guidance": "The guide explains the settings/options menu; continue through the door outside to meet the next instructor.",
+      "expected_observation": {
+        "type": "dialogue_topic",
+        "topic": "guide_settings_briefing"
+      },
+      "confidence": 0.7,
+      "source": "wiki_summary_unverified_exact_wording"
+    }
+  ],
+  "limitations": [
+    "Not obtained through a supported Quest Helper plugin API; no supported external API was verified. This is an optional locally recorded reference provider populated from public wiki facts.",
+    "Exact in-game dialogue wording and option strings for the current game revision are not verified; real SuperHehe captures are required before promoting them."
+  ]
+}

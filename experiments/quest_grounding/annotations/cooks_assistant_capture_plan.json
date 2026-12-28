@@ -1,0 +1,170 @@
+{
+  "schema_version": 1,
+  "plan_id": "cooks_assistant_visual_capture_v1",
+  "status": "required_missing_dataset",
+  "purpose": "Minimum independently annotated real visual episodes needed to evaluate end-to-end Cook's Assistant progression without manual semantic input or synthetic substitution.",
+  "collection_constraints": [
+    "Manually operated or recorded gameplay only; no automated live-game control.",
+    "Capture full RuneLite client frame at native resolution plus UI layout/interface scale metadata.",
+    "Redact player name/account/private chat before committing any image; keep raw captures local/git-ignored.",
+    "Do not overwrite or tune against POC frozen v0.5 artifacts.",
+    "Each frame/sequence needs timestamp, SHA-256, resolution, layout, and independent manual annotations made without using model predictions."
+  ],
+  "required_episode_templates": [
+    {
+      "episode_id": "cooks_partial_inventory_full_flow",
+      "split": "held_out_real_episode",
+      "description": "Start with no ingredients, talk to Cook, gather/convert milk/egg/flour, return, deliver, quest complete.",
+      "minimum_frames": 14,
+      "required_states": [
+        {
+          "state": "talk_to_cook_intro",
+          "must_show": [
+            "NPC dialogue modal with Cook lines",
+            "available dialogue options"
+          ],
+          "annotations": [
+            "speaker",
+            "line text",
+            "exact options",
+            "inventory occupancy/item IDs",
+            "quest journal/status if visible"
+          ]
+        },
+        {
+          "state": "quest_accepted",
+          "must_show": [
+            "dialogue modal acceptance/options"
+          ],
+          "annotations": [
+            "text",
+            "options"
+          ]
+        },
+        {
+          "state": "inventory_empty_then_items",
+          "must_show": [
+            "open inventory tab with empty slots and then egg/bucket of milk/pot of flour/grain/pot/bucket"
+          ],
+          "annotations": [
+            "panel bounds",
+            "slot occupancy",
+            "item display name/ID",
+            "quantity",
+            "focused/hover state"
+          ]
+        },
+        {
+          "state": "dairy_cow_milking",
+          "must_show": [
+            "dairy cow entity visible with hover/context if applicable"
+          ],
+          "annotations": [
+            "entity name/kind",
+            "canvas bbox/tile or position if available",
+            "minimap dot/location"
+          ]
+        },
+        {
+          "state": "wheat_field_grain",
+          "must_show": [
+            "wheat field objects/ground items"
+          ],
+          "annotations": [
+            "object/item labels",
+            "bboxes",
+            "interaction target"
+          ]
+        },
+        {
+          "state": "windmill_pot_flour",
+          "must_show": [
+            "flour bin/hopper objects and transformed inventory"
+          ],
+          "annotations": [
+            "object labels",
+            "bboxes",
+            "inventory before/after"
+          ]
+        },
+        {
+          "state": "cook_delivery_and_completion",
+          "must_show": [
+            "dialogue delivery lines/options",
+            "quest completed state/journal"
+          ],
+          "annotations": [
+            "text",
+            "options",
+            "quest status",
+            "completed step ground truth"
+          ]
+        }
+      ]
+    },
+    {
+      "episode_id": "cooks_interrupted_ambiguous_partial",
+      "split": "held_out_real_episode",
+      "description": "Already holds one or two ingredients, or stops mid-dialogue/mid-pickup, with an ambiguous/blurred/occluded frame included deliberately or captured naturally.",
+      "minimum_frames": 8,
+      "required_states": [
+        {
+          "state": "partial_inventory_resume",
+          "must_show": [
+            "inventory containing subset of ingredients"
+          ],
+          "annotations": [
+            "slot occupancy",
+            "item IDs/quantities"
+          ]
+        },
+        {
+          "state": "ambiguous_dialogue_or_occlusion",
+          "must_show": [
+            "partial/occluded dialogue text or choice list"
+          ],
+          "annotations": [
+            "what is legible",
+            "expected abstention flag",
+            "true underlying state if known from adjacent frame"
+          ]
+        },
+        {
+          "state": "interrupted_quest_progress",
+          "must_show": [
+            "quest journal in-progress state or inventory after logout/relogin"
+          ],
+          "annotations": [
+            "expected quest status/active step/completed steps"
+          ]
+        }
+      ]
+    }
+  ],
+  "capture_matrix": {
+    "minimum_unique_frames": 22,
+    "minimum_episodes": 2,
+    "layouts": [
+      "resizable",
+      "fixed_765x503"
+    ],
+    "ui_scales": [
+      "default",
+      "at least one alternate scale if available"
+    ],
+    "required_annotation_domains": [
+      "inventory slots/items/quantities",
+      "NPC/object entities",
+      "dialogue lines/options/abstention",
+      "world/minimap location where visible",
+      "quest status/active step/completed steps/completion ground truth"
+    ],
+    "negative_frames": [
+      "closed inventory panel",
+      "normal chatbox with no dialogue modal",
+      "dialogue modal with non-matching/ambiguous text"
+    ]
+  },
+  "blocking_reason": "The repository contains real screenshots for goblin/woodcutting/chat/minimap verification only; it has no real annotated NPC dialogue-choice or Cook's Assistant quest progression screenshots.",
+  "unblock_metric": "Run the same grounded adapter and QH-001 session replay once these episodes plus independent annotations are provided; report per-subdomain accuracy/false-positive/abstention/latency and quest progression accuracy including interrupted/ambiguous/partial states."
+}

@@ -7,14 +7,11 @@ import pytest
 from opencvbot.layout import (
     FIXED,
     RESIZABLE,
-<<<<<<< Updated upstream
+    exclusions_in_frame,
     frame_canvas_rect,
     frame_exclusions,
-=======
-    exclusions_in_frame,
     is_fixed_classic_canvas,
     is_fixed_classic_snapshot,
->>>>>>> Stashed changes
     resolve_layout,
 )
 
@@ -168,7 +165,7 @@ def test_classic_fixed_frame_exclusions_shift_to_canvas(
     rects = frame_exclusions(8194568, 1046, 534, "auto")
     # Auto picks the fixed layout from the 765x503 canvas, not the 1046-wide
     # client frame; zones are shifted by the canvas origin (4, 27).
-    assert _contains(rects, 30, 150)  # fixed minimap zone
+    assert _contains(rects, 650, 100)  # fixed minimap zone (right side)
     assert _contains(rects, 30, 400)  # fixed chatbox shifted down by 27 px
     assert _contains(rects, 600, 250)  # fixed right-hand side panel
     assert _contains(rects, 800, 100)  # RuneLite sidebar outside the canvas

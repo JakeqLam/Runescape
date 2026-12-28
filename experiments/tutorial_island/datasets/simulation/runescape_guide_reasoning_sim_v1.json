@@ -1,0 +1,1023 @@
+{
+  "schema_version": 1,
+  "dataset_id": "runescape_guide_reasoning_sim_v1",
+  "version": "1.0.0",
+  "description": "Authorized deterministic simulation of QH-001 observation envelopes for TI-001 reasoning/comparative benchmark. Explicitly NOT perception evidence and NOT used to claim real visual accuracy.",
+  "provenance": {
+    "kind": "authorized_simulation",
+    "perception_evidence": false,
+    "generated_at_epoch_ms": 1798500000000
+  },
+  "license": "Project-owned clean-room synthetic observation payloads for reasoning mechanics only",
+  "episodes": [
+    {
+      "id": "guide_full_success",
+      "title": "Gielinor Guide stage full observed progression",
+      "description": "Authorized reasoning simulation: all observations and expected decisions for progression/order checks. Not real perception evidence.",
+      "observations": [
+        {
+          "observation_id": "sim_full_01_locate",
+          "sequence": 1,
+          "source_kind": "authorized_simulation",
+          "source_id": "ti001_runescape_guide_reasoning_sim_v1",
+          "provider_version": "ti-sim-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798500000000,
+          "evaluated_at_ms": 1798500000100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "748b16e3076caf535af736c26e04848417e92c1a65c816ace07b14a8f28b95a3",
+          "payload": {
+            "confidence": 0.95,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "simulation_fixed_4x7",
+              "capacity": 28,
+              "slots": []
+            },
+            "spatial": {
+              "position": [
+                3094,
+                3106
+              ],
+              "plane": 0,
+              "region": "tutorial_island_starting_house",
+              "reachable": [
+                [
+                  3094,
+                  3106
+                ],
+                [
+                  3094,
+                  3107
+                ]
+              ]
+            },
+            "signals": {
+              "tutorial.runescape_guide_stage_complete": {
+                "value": false,
+                "confidence": 0.96
+              }
+            },
+            "entities": [
+              {
+                "id": "npc:gielinor_guide",
+                "name": "Gielinor Guide",
+                "kind": "npc",
+                "position": [
+                  3094,
+                  3107
+                ],
+                "plane": 0,
+                "confidence": 0.97,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 0.95
+            }
+          },
+          "expected": {
+            "quest": {
+              "status": "ready",
+              "active_step": "talk_to_gielinor_guide",
+              "completed_steps": [
+                "locate_gielinor_guide"
+              ],
+              "completion": false
+            },
+            "expected_reference_kinds": [
+              "reference_unconfirmed_by_observation"
+            ]
+          }
+        },
+        {
+          "observation_id": "sim_full_02_welcome",
+          "sequence": 2,
+          "source_kind": "authorized_simulation",
+          "source_id": "ti001_runescape_guide_reasoning_sim_v1",
+          "provider_version": "ti-sim-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798500001000,
+          "evaluated_at_ms": 1798500001100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "227c242ad9c59273c754826af9ec6a5d4013efedd34ae5e26fe828bc146c8dec",
+          "payload": {
+            "confidence": 0.95,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "simulation_fixed_4x7",
+              "capacity": 28,
+              "slots": []
+            },
+            "spatial": {
+              "position": [
+                3094,
+                3106
+              ],
+              "plane": 0,
+              "region": "tutorial_island_starting_house",
+              "reachable": [
+                [
+                  3094,
+                  3106
+                ],
+                [
+                  3094,
+                  3107
+                ]
+              ]
+            },
+            "signals": {
+              "tutorial.runescape_guide_stage_complete": {
+                "value": false,
+                "confidence": 0.96
+              }
+            },
+            "entities": [
+              {
+                "id": "npc:gielinor_guide",
+                "name": "Gielinor Guide",
+                "kind": "npc",
+                "position": [
+                  3094,
+                  3107
+                ],
+                "plane": 0,
+                "confidence": 0.97,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "dialogue": {
+              "active": true,
+              "speaker": "Gielinor Guide",
+              "lines": [
+                "Welcome to the world of Gielinor! I am the Gielinor Guide."
+              ],
+              "options": [],
+              "confidence": 0.95
+            }
+          },
+          "expected": {
+            "quest": {
+              "status": "ready",
+              "active_step": "choose_experience_path",
+              "completed_steps": [
+                "locate_gielinor_guide",
+                "talk_to_gielinor_guide"
+              ],
+              "completion": false
+            },
+            "expected_reference_kinds": [
+              "reference_unconfirmed_by_observation"
+            ]
+          }
+        },
+        {
+          "observation_id": "sim_full_03_experience",
+          "sequence": 3,
+          "source_kind": "authorized_simulation",
+          "source_id": "ti001_runescape_guide_reasoning_sim_v1",
+          "provider_version": "ti-sim-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798500002000,
+          "evaluated_at_ms": 1798500002100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "202d11935c32fa7b14142ccc9828c2c88a88b969b136e30da0d277717bbd8e3f",
+          "payload": {
+            "confidence": 0.95,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "simulation_fixed_4x7",
+              "capacity": 28,
+              "slots": []
+            },
+            "spatial": {
+              "position": [
+                3094,
+                3106
+              ],
+              "plane": 0,
+              "region": "tutorial_island_starting_house",
+              "reachable": [
+                [
+                  3094,
+                  3106
+                ],
+                [
+                  3094,
+                  3107
+                ]
+              ]
+            },
+            "signals": {
+              "tutorial.runescape_guide_stage_complete": {
+                "value": false,
+                "confidence": 0.96
+              }
+            },
+            "entities": [
+              {
+                "id": "npc:gielinor_guide",
+                "name": "Gielinor Guide",
+                "kind": "npc",
+                "position": [
+                  3094,
+                  3107
+                ],
+                "plane": 0,
+                "confidence": 0.97,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "dialogue": {
+              "active": true,
+              "speaker": "Gielinor Guide",
+              "lines": [
+                "Have you played RuneScape before?"
+              ],
+              "options": [
+                "I am brand new",
+                "I have played in the past"
+              ],
+              "confidence": 0.95
+            }
+          },
+          "expected": {
+            "quest": {
+              "status": "ready",
+              "active_step": "review_settings_briefing",
+              "completed_steps": [
+                "locate_gielinor_guide",
+                "talk_to_gielinor_guide",
+                "choose_experience_path"
+              ],
+              "completion": false
+            },
+            "expected_reference_kinds": [
+              "reference_unconfirmed_by_observation"
+            ]
+          }
+        },
+        {
+          "observation_id": "sim_full_04_settings",
+          "sequence": 4,
+          "source_kind": "authorized_simulation",
+          "source_id": "ti001_runescape_guide_reasoning_sim_v1",
+          "provider_version": "ti-sim-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798500003000,
+          "evaluated_at_ms": 1798500003100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "07f335e59d0a7f99b9e1065c5c58b5fa9b30ade865a821e01371f8661d6776ed",
+          "payload": {
+            "confidence": 0.95,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "simulation_fixed_4x7",
+              "capacity": 28,
+              "slots": []
+            },
+            "spatial": {
+              "position": [
+                3094,
+                3106
+              ],
+              "plane": 0,
+              "region": "tutorial_island_starting_house",
+              "reachable": [
+                [
+                  3094,
+                  3106
+                ],
+                [
+                  3094,
+                  3107
+                ]
+              ]
+            },
+            "signals": {
+              "tutorial.runescape_guide_stage_complete": {
+                "value": false,
+                "confidence": 0.96
+              }
+            },
+            "entities": [
+              {
+                "id": "npc:gielinor_guide",
+                "name": "Gielinor Guide",
+                "kind": "npc",
+                "position": [
+                  3094,
+                  3107
+                ],
+                "plane": 0,
+                "confidence": 0.97,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "dialogue": {
+              "active": true,
+              "speaker": "Gielinor Guide",
+              "lines": [
+                "Remember to check your settings menu. Click the wrench icon if you ever get stuck."
+              ],
+              "options": [],
+              "confidence": 0.95
+            }
+          },
+          "expected": {
+            "quest": {
+              "status": "awaiting_final_completion",
+              "active_step": null,
+              "completed_steps": [
+                "locate_gielinor_guide",
+                "talk_to_gielinor_guide",
+                "choose_experience_path",
+                "review_settings_briefing"
+              ],
+              "completion": false
+            },
+            "expected_reference_kinds": []
+          }
+        },
+        {
+          "observation_id": "sim_full_05_final_signal",
+          "sequence": 5,
+          "source_kind": "authorized_simulation",
+          "source_id": "ti001_runescape_guide_reasoning_sim_v1",
+          "provider_version": "ti-sim-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798500004000,
+          "evaluated_at_ms": 1798500004100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "c6628062f6bf6bb57637df0295874e4a2e994c9752ecc40046018714452848ac",
+          "payload": {
+            "confidence": 0.95,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "simulation_fixed_4x7",
+              "capacity": 28,
+              "slots": []
+            },
+            "spatial": {
+              "position": [
+                3094,
+                3106
+              ],
+              "plane": 0,
+              "region": "tutorial_island_starting_house",
+              "reachable": [
+                [
+                  3094,
+                  3106
+                ],
+                [
+                  3094,
+                  3107
+                ]
+              ]
+            },
+            "signals": {
+              "tutorial.runescape_guide_stage_complete": {
+                "value": true,
+                "confidence": 0.96
+              }
+            },
+            "entities": [
+              {
+                "id": "npc:gielinor_guide",
+                "name": "Gielinor Guide",
+                "kind": "npc",
+                "position": [
+                  3094,
+                  3107
+                ],
+                "plane": 0,
+                "confidence": 0.97,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 0.95
+            }
+          },
+          "expected": {
+            "quest": {
+              "status": "completed",
+              "active_step": null,
+              "completed_steps": [
+                "locate_gielinor_guide",
+                "talk_to_gielinor_guide",
+                "choose_experience_path",
+                "review_settings_briefing"
+              ],
+              "completion": true
+            },
+            "expected_reference_kinds": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "guide_ambiguous_dialogue",
+      "title": "Ambiguous dialogue must abstain and block progression",
+      "description": "Authorized reasoning simulation: unreadable dialogue cannot advance guide steps or justify reference expectation. Not real perception evidence.",
+      "observations": [
+        {
+          "observation_id": "sim_amb_01_locate",
+          "sequence": 1,
+          "source_kind": "authorized_simulation",
+          "source_id": "ti001_runescape_guide_reasoning_sim_v1",
+          "provider_version": "ti-sim-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798500100000,
+          "evaluated_at_ms": 1798500100100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "748b16e3076caf535af736c26e04848417e92c1a65c816ace07b14a8f28b95a3",
+          "payload": {
+            "confidence": 0.95,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "simulation_fixed_4x7",
+              "capacity": 28,
+              "slots": []
+            },
+            "spatial": {
+              "position": [
+                3094,
+                3106
+              ],
+              "plane": 0,
+              "region": "tutorial_island_starting_house",
+              "reachable": [
+                [
+                  3094,
+                  3106
+                ],
+                [
+                  3094,
+                  3107
+                ]
+              ]
+            },
+            "signals": {
+              "tutorial.runescape_guide_stage_complete": {
+                "value": false,
+                "confidence": 0.96
+              }
+            },
+            "entities": [
+              {
+                "id": "npc:gielinor_guide",
+                "name": "Gielinor Guide",
+                "kind": "npc",
+                "position": [
+                  3094,
+                  3107
+                ],
+                "plane": 0,
+                "confidence": 0.97,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 0.95
+            }
+          },
+          "expected": {
+            "quest": {
+              "status": "ready",
+              "active_step": "talk_to_gielinor_guide",
+              "completed_steps": [
+                "locate_gielinor_guide"
+              ],
+              "completion": false
+            },
+            "expected_reference_kinds": [
+              "reference_unconfirmed_by_observation"
+            ]
+          }
+        },
+        {
+          "observation_id": "sim_amb_02_abstain",
+          "sequence": 2,
+          "source_kind": "authorized_simulation",
+          "source_id": "ti001_runescape_guide_reasoning_sim_v1",
+          "provider_version": "ti-sim-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798500101000,
+          "evaluated_at_ms": 1798500101100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "c0e9e1cc85234ea8acb4671081abc0efc63a465cd1c2fb800f2d4b78ee50c410",
+          "payload": {
+            "confidence": 0.35,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "simulation_fixed_4x7",
+              "capacity": 28,
+              "slots": []
+            },
+            "spatial": {
+              "position": [
+                3094,
+                3106
+              ],
+              "plane": 0,
+              "region": "tutorial_island_starting_house",
+              "reachable": [
+                [
+                  3094,
+                  3106
+                ],
+                [
+                  3094,
+                  3107
+                ]
+              ]
+            },
+            "signals": {
+              "tutorial.runescape_guide_stage_complete": {
+                "value": false,
+                "confidence": 0.96
+              }
+            },
+            "entities": [
+              {
+                "id": "npc:gielinor_guide",
+                "name": "Gielinor Guide",
+                "kind": "npc",
+                "position": [
+                  3094,
+                  3107
+                ],
+                "plane": 0,
+                "confidence": 0.97,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "dialogue": {
+              "active": true,
+              "speaker": "Gielinor Guide",
+              "lines": [
+                "???"
+              ],
+              "options": [],
+              "confidence": 0.35
+            }
+          },
+          "expected": {
+            "quest": {
+              "status": "ready",
+              "active_step": "talk_to_gielinor_guide",
+              "completed_steps": [
+                "locate_gielinor_guide"
+              ],
+              "completion": false
+            },
+            "expected_reference_kinds": [
+              "reference_unconfirmed_by_observation"
+            ],
+            "expected_diagnostic_codes": [
+              "dialogue_comprehension_abstained"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "guide_noop_action_ack",
+      "title": "Action acknowledgement must not replace verified completion",
+      "description": "Authorized reasoning simulation: reported click acknowledgement advances nothing until dialogue evidence arrives. Not real perception evidence.",
+      "observations": [
+        {
+          "observation_id": "sim_noop_01_ack",
+          "sequence": 1,
+          "source_kind": "authorized_simulation",
+          "source_id": "ti001_runescape_guide_reasoning_sim_v1",
+          "provider_version": "ti-sim-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798500200000,
+          "evaluated_at_ms": 1798500200100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "f46e962934faea20c9ccf7897752f111523d594ac56373935c7bc45cc92a1232",
+          "payload": {
+            "confidence": 0.95,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "simulation_fixed_4x7",
+              "capacity": 28,
+              "slots": []
+            },
+            "spatial": {
+              "position": [
+                3094,
+                3106
+              ],
+              "plane": 0,
+              "region": "tutorial_island_starting_house",
+              "reachable": [
+                [
+                  3094,
+                  3106
+                ],
+                [
+                  3094,
+                  3107
+                ]
+              ]
+            },
+            "signals": {
+              "tutorial.runescape_guide_stage_complete": {
+                "value": false,
+                "confidence": 0.96
+              }
+            },
+            "entities": [
+              {
+                "id": "npc:gielinor_guide",
+                "name": "Gielinor Guide",
+                "kind": "npc",
+                "position": [
+                  3094,
+                  3107
+                ],
+                "plane": 0,
+                "confidence": 0.97,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 0.95
+            },
+            "action": {
+              "kind": "interact",
+              "target": "Gielinor Guide",
+              "acknowledged": true
+            }
+          },
+          "expected": {
+            "quest": {
+              "status": "ready",
+              "active_step": "talk_to_gielinor_guide",
+              "completed_steps": [
+                "locate_gielinor_guide"
+              ],
+              "completion": false
+            },
+            "expected_reference_kinds": [
+              "reference_unconfirmed_by_observation"
+            ],
+            "expected_diagnostic_codes": [
+              "action_ack_without_completion"
+            ]
+          }
+        },
+        {
+          "observation_id": "sim_noop_02_welcome",
+          "sequence": 2,
+          "source_kind": "authorized_simulation",
+          "source_id": "ti001_runescape_guide_reasoning_sim_v1",
+          "provider_version": "ti-sim-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798500201000,
+          "evaluated_at_ms": 1798500201100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "e3f20af324d951d820b41ecc2bfd710ba996ea0e651fd996fd6d56a80fd578c1",
+          "payload": {
+            "confidence": 0.95,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "simulation_fixed_4x7",
+              "capacity": 28,
+              "slots": []
+            },
+            "spatial": {
+              "position": [
+                3094,
+                3106
+              ],
+              "plane": 0,
+              "region": "tutorial_island_starting_house",
+              "reachable": [
+                [
+                  3094,
+                  3106
+                ],
+                [
+                  3094,
+                  3107
+                ]
+              ]
+            },
+            "signals": {
+              "tutorial.runescape_guide_stage_complete": {
+                "value": false,
+                "confidence": 0.96
+              }
+            },
+            "entities": [
+              {
+                "id": "npc:gielinor_guide",
+                "name": "Gielinor Guide",
+                "kind": "npc",
+                "position": [
+                  3094,
+                  3107
+                ],
+                "plane": 0,
+                "confidence": 0.97,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "dialogue": {
+              "active": true,
+              "speaker": "Gielinor Guide",
+              "lines": [
+                "Welcome to the world of Gielinor!"
+              ],
+              "options": [],
+              "confidence": 0.95
+            }
+          },
+          "expected": {
+            "quest": {
+              "status": "ready",
+              "active_step": "choose_experience_path",
+              "completed_steps": [
+                "locate_gielinor_guide",
+                "talk_to_gielinor_guide"
+              ],
+              "completion": false
+            },
+            "expected_reference_kinds": [
+              "reference_unconfirmed_by_observation"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "guide_reference_mismatch",
+      "title": "Reference guidance versus observed dialogue mismatch",
+      "description": "Authorized reasoning simulation: guide experience question observed before welcome; independent completion refuses to skip ordering while comparative mode flags the reference/observation discrepancy. Not real perception evidence.",
+      "observations": [
+        {
+          "observation_id": "sim_mis_01_locate",
+          "sequence": 1,
+          "source_kind": "authorized_simulation",
+          "source_id": "ti001_runescape_guide_reasoning_sim_v1",
+          "provider_version": "ti-sim-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798500300000,
+          "evaluated_at_ms": 1798500300100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "748b16e3076caf535af736c26e04848417e92c1a65c816ace07b14a8f28b95a3",
+          "payload": {
+            "confidence": 0.95,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "simulation_fixed_4x7",
+              "capacity": 28,
+              "slots": []
+            },
+            "spatial": {
+              "position": [
+                3094,
+                3106
+              ],
+              "plane": 0,
+              "region": "tutorial_island_starting_house",
+              "reachable": [
+                [
+                  3094,
+                  3106
+                ],
+                [
+                  3094,
+                  3107
+                ]
+              ]
+            },
+            "signals": {
+              "tutorial.runescape_guide_stage_complete": {
+                "value": false,
+                "confidence": 0.96
+              }
+            },
+            "entities": [
+              {
+                "id": "npc:gielinor_guide",
+                "name": "Gielinor Guide",
+                "kind": "npc",
+                "position": [
+                  3094,
+                  3107
+                ],
+                "plane": 0,
+                "confidence": 0.97,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 0.95
+            }
+          },
+          "expected": {
+            "quest": {
+              "status": "ready",
+              "active_step": "talk_to_gielinor_guide",
+              "completed_steps": [
+                "locate_gielinor_guide"
+              ],
+              "completion": false
+            },
+            "expected_reference_kinds": [
+              "reference_unconfirmed_by_observation"
+            ]
+          }
+        },
+        {
+          "observation_id": "sim_mis_02_experience_before_welcome",
+          "sequence": 2,
+          "source_kind": "authorized_simulation",
+          "source_id": "ti001_runescape_guide_reasoning_sim_v1",
+          "provider_version": "ti-sim-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798500301000,
+          "evaluated_at_ms": 1798500301100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "202d11935c32fa7b14142ccc9828c2c88a88b969b136e30da0d277717bbd8e3f",
+          "payload": {
+            "confidence": 0.95,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "simulation_fixed_4x7",
+              "capacity": 28,
+              "slots": []
+            },
+            "spatial": {
+              "position": [
+                3094,
+                3106
+              ],
+              "plane": 0,
+              "region": "tutorial_island_starting_house",
+              "reachable": [
+                [
+                  3094,
+                  3106
+                ],
+                [
+                  3094,
+                  3107
+                ]
+              ]
+            },
+            "signals": {
+              "tutorial.runescape_guide_stage_complete": {
+                "value": false,
+                "confidence": 0.96
+              }
+            },
+            "entities": [
+              {
+                "id": "npc:gielinor_guide",
+                "name": "Gielinor Guide",
+                "kind": "npc",
+                "position": [
+                  3094,
+                  3107
+                ],
+                "plane": 0,
+                "confidence": 0.97,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "dialogue": {
+              "active": true,
+              "speaker": "Gielinor Guide",
+              "lines": [
+                "Have you played RuneScape before?"
+              ],
+              "options": [
+                "I am brand new",
+                "I have played in the past"
+              ],
+              "confidence": 0.95
+            }
+          },
+          "expected": {
+            "quest": {
+              "status": "ready",
+              "active_step": "talk_to_gielinor_guide",
+              "completed_steps": [
+                "locate_gielinor_guide"
+              ],
+              "completion": false
+            },
+            "expected_reference_kinds": [
+              "reference_contradicted_by_observation"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

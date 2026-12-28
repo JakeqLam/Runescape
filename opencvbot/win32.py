@@ -356,11 +356,14 @@ def is_cursor_in_window(hwnd: int) -> bool:
 
 def foreground_window() -> int:
     _require_windows()
-    return int(user32.GetForegroundWindow())
+    hwnd = user32.GetForegroundWindow()
+    return int(hwnd) if hwnd else 0
 
 
 def is_foreground(hwnd: int) -> bool:
     _require_windows()
+    if not hwnd:
+        return False
     return foreground_window() == int(hwnd)
 
 
