@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "dataset_id": "ti001_tutorial_island_v1",
-  "version": "1.0.0",
-  "description": "TI-001 standalone Tutorial Island datasets: curriculum, optional reference guidance, authorized reasoning simulation, real SuperHehe capture annotation and capture plan.",
+  "version": "1.2.0",
+  "description": "TI-001/TI-002 standalone Tutorial Island datasets: curriculum, optional reference guidance, authorized reasoning simulation, real SuperHehe captured frames/annotations (post-guide chatbox + redacted login negative), chatbox OCR calibration and capture plan.",
   "provenance": "Project-owned clean-room data; upstream Quest Helper/tsps only inspected statically, not copied; real frame captured read-only from RuneLite - SuperHehe.",
   "license": "Project-owned clean-room datasets; wiki facts attributed; no upstream code/assets copied.",
   "files": [
@@ -34,13 +34,43 @@
       "id": "superhehe_001.annotations",
       "kind": "real_recorded_annotations",
       "path": "datasets/recorded/superhehe_001.annotations.json",
-      "sha256": "8ce9f8890e876d5db767e9a7fd413a0c596ff6f724f8b65c478bfd7674ced490"
+      "sha256": "b0d23bf6f03db0151389d32d73ad3d318bdff0ba99c7bc2c51ba5335c07c49b5"
     },
     {
       "id": "runescape_guide_capture_plan_v1",
       "kind": "capture_plan",
       "path": "datasets/capture_plan/runescape_guide_capture_plan_v1.json",
       "sha256": "f5d5ba53bbdbd6b8f80875c54aff2a70ce6614e6fac470dcee8661c6e4bee515"
+    },
+    {
+      "id": "superhehe_login_001",
+      "kind": "real_recorded_frame",
+      "path": "datasets/recorded/superhehe_login_001.png",
+      "sha256": "d85c3531c2dcc127de105d92c905b446e88bd1d4ba5f57d2eb5c0d1ba4912861"
+    },
+    {
+      "id": "superhehe_login_001.annotations",
+      "kind": "real_recorded_annotations",
+      "path": "datasets/recorded/superhehe_login_001.annotations.json",
+      "sha256": "7d775d8b6ca3666d8ac99558224243426f509acd6e6a9bfe5d86017ad86eafe2"
+    },
+    {
+      "id": "chat_font_calibration_v1",
+      "kind": "ocr_calibration_annotations",
+      "path": "datasets/ocr/chat_font_calibration_v1.json",
+      "sha256": "ef7d8feb2d5bc8d4245cbdff29c0890ee724dde33921bb806f1d42a673aca903"
+    },
+    {
+      "id": "chat_ocr_frame_no_fail",
+      "kind": "real_chatbox_ocr_frame",
+      "path": "datasets/ocr/frames/chat_no_fail.png",
+      "sha256": "95f8192651fa16eaec0a3e33e187efc92aa8695497ea0469b99a2923e5e36fe9"
+    },
+    {
+      "id": "chat_ocr_frame_reach_fail",
+      "kind": "real_chatbox_ocr_frame",
+      "path": "datasets/ocr/frames/chat_reach_fail.png",
+      "sha256": "d07147a8566e0008a00bd4c38a3bb754a63d4ea252ad3b8f4b8c0675e75ebf16"
     }
   ],
   "models": [],

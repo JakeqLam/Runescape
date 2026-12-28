@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "dataset_id": "ti002_chatbox_font_calibration_v1",
+  "version": "1.0.0",
+  "description": "Manually transcribed real OSRS chatbox screenshots used to calibrate a clean-room pixel-font glyph atlas and evaluate cross-frame OCR.",
+  "provenance": {
+    "kind": "real_annotated_chatbox_frames",
+    "validation_evidence_not_synthetic": true,
+    "manual_transcription": true,
+    "source": "Existing repository OpenCVBot chatbox fixtures; no new gameplay input was generated.",
+    "scope_note": "Calibrates the resizable chatbox pixel font at the observed UI scale; does not cover the larger fixed-classic Tutorial Island dialogue serif font.",
+    "source_note": "Frames are byte-identical copies of existing real OpenCVBot chatbox fixtures, bundled inside the TI dataset for self-contained frozen evaluation."
+  },
+  "frames": [
+    {
+      "id": "chat_no_fail",
+      "path": "datasets/ocr/frames/chat_no_fail.png",
+      "source": "real OpenCVBot chatbox fixture",
+      "crop_mode": true,
+      "lines": [
+        "Welcome to Old School RuneScape.",
+        "GP Per Hour 1.22:",
+        "* Fix lag with long sessions, value camphor, ironwood and rosewood seedlings, and",
+        "group doses of Sailing potions and barbarian mixes.",
+        "Qwilogo: Fe",
+        "ShimaRyu: Hi",
+        "Did you know? You can put two halves of a pizza together to make a whole pizza!"
+      ],
+      "sha256": "95f8192651fa16eaec0a3e33e187efc92aa8695497ea0469b99a2923e5e36fe9",
+      "width": 535,
+      "height": 184
+    },
+    {
+      "id": "chat_reach_fail",
+      "path": "datasets/ocr/frames/chat_reach_fail.png",
+      "source": "real OpenCVBot chatbox fixture",
+      "crop_mode": true,
+      "lines": [
+        "Congratulations, you've just advanced your Combat level. You are now level 6.",
+        "You need an axe to chop down this tree.",
+        "You do not have an axe which you have the woodcutting level to use.",
+        "I can't reach that!",
+        "You need an axe to chop down this tree.",
+        "You do not have an axe which you have the woodcutting level to use.",
+        "You need an axe to chop down this tree.",
+        "You do not have an axe which you have the woodcutting level to use."
+      ],
+      "sha256": "d07147a8566e0008a00bd4c38a3bb754a63d4ea252ad3b8f4b8c0675e75ebf16",
+      "width": 535,
+      "height": 184
+    }
+  ]
+}

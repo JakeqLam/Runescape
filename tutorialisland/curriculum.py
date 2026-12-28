@@ -104,3 +104,20 @@ def load_capture_plan(root: Path | str | None = None) -> dict[str, Any]:
     manifest = load_manifest(root)
     path = manifest.files["runescape_guide_capture_plan_v1"]
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def load_login_annotations(root: Path | str | None = None) -> dict[str, Any]:
+    manifest = load_manifest(root)
+    path = manifest.files["superhehe_login_001.annotations"]
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def load_login_frame_path(root: Path | str | None = None) -> Path:
+    manifest = load_manifest(root)
+    return manifest.files["superhehe_login_001"]
+
+
+def load_chat_ocr_calibration(root: Path | str | None = None) -> dict[str, Any]:
+    manifest = load_manifest(root)
+    path = manifest.files["chat_font_calibration_v1"]
+    return json.loads(path.read_text(encoding="utf-8"))

@@ -21,10 +21,20 @@ from experiments.quest_grounding.dialogue import DialogueObserver
 from experiments.quest_grounding.entities import FrozenGoblinEntityObserver
 from experiments.quest_grounding.inventory import InventoryObserver
 from experiments.quest_grounding.spatial import SpatialObserver
+from experiments.quest_grounding.world import WorldObserver
+from opencvbot.chat_ocr import ChatOcr
 
 from .storage import annotations_dir, recordings_dir
 
 RECORDING_SCHEMA_VERSION = 1
+_DEFAULT_CHAT_OCR: ChatOcr | None = None
+
+
+def _default_chat_ocr() -> ChatOcr:
+    global _DEFAULT_CHAT_OCR
+    if _DEFAULT_CHAT_OCR is None:
+        _DEFAULT_CHAT_OCR = ChatOcr()
+    return _DEFAULT_CHAT_OCR
 
 
 def sha256_file(path: Path) -> str:
@@ -44,6 +54,7 @@ def observe_pixel_frame(
     captured_at_ms: int,
     source_kind: str = "recorded_pixel_frame",
     freshness_ttl_ms: int = 5000,
+    include_world: bool = True,
 ) -> dict[str, Any]:
     """Convert one real BGR frame into QH-002 perceptions + QH-001 envelope."""
     started = time.perf_counter()
@@ -61,9 +72,16 @@ def observe_pixel_frame(
         )
     grounded = GroundedFrameObservation(
         inventory=InventoryObserver().observe(frame, captured_at_ms=captured_at_ms),
-        dialogue=DialogueObserver().observe(frame, captured_at_ms=captured_at_ms),
+        dialogue=DialogueObserver(ocr=_default_chat_ocr()).observe(
+            frame, captured_at_ms=captured_at_ms
+        ),
         entities=entities,
         spatial=SpatialObserver().observe(frame, captured_at_ms=captured_at_ms),
+        world=(
+            WorldObserver().observe(frame, captured_at_ms=captured_at_ms)
+            if include_world
+            else None
+        ),
     )
     observation = build_qh_observation(
         grounded,
@@ -79,6 +97,7 @@ def observe_pixel_frame(
     return {
         "observation": observation,
         "perception": {
+            "world": grounded.world.to_dict() if grounded.world else None,
             "inventory": grounded.inventory.to_dict() if grounded.inventory else None,
             "dialogue": grounded.dialogue.to_dict() if grounded.dialogue else None,
             "entities": grounded.entities.to_dict() if grounded.entities else None,

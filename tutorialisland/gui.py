@@ -58,7 +58,7 @@ class TutorialIslandApp:
         self.mode_var = tk.StringVar(value=MODE_COMPARATIVE)
         self.client_var = tk.StringVar(value="")
         self.status_var = tk.StringVar(
-            value="Ready — read-only observation; no automated input."
+            value="Ready  -  read-only observation; no automated input."
         )
         self.agent = TutorialIslandAgent(
             self.objective, mode=self.mode_var.get(), reference_provider=self.reference
@@ -305,7 +305,7 @@ class TutorialIslandApp:
         container.pack(fill="both", expand=True, padx=8, pady=8)
         tk.Label(
             container,
-            text="Semantic environment inspector — directly observed facts, confidence, evidence, uncertainty",
+            text="Semantic environment inspector  -  directly observed facts, confidence, evidence, uncertainty",
             bg=BG,
             fg=FG,
         ).pack(anchor="w")
@@ -527,7 +527,7 @@ class TutorialIslandApp:
         for item in result.discrepancies:
             self.discrepancy_list.insert(
                 "end",
-                f"{item['kind']} — {item['step_id']} (observed predicate: {item['observed_predicate_status']})",
+                f"{item['kind']}  -  {item['step_id']} (observed predicate: {item['observed_predicate_status']})",
             )
         self.reasoning_text.delete("1.0", "end")
         self.reasoning_text.insert(
@@ -612,7 +612,7 @@ class TutorialIslandApp:
         preferred_index = 0
         saved_title = self.settings.get("client_title", "")
         for index, (hwnd, title, pid, rect) in enumerate(self._clients):
-            label = f"PID {pid} · {title} · {rect[2]}x{rect[3]}"
+            label = f"PID {pid}  |  {title}  |  {rect[2]}x{rect[3]}"
             labels.append(label)
             if saved_title and title == saved_title:
                 preferred_index = index
@@ -634,7 +634,7 @@ class TutorialIslandApp:
         selected = self.client_var.get()
         for item in self._clients:
             _, title, pid, rect = item
-            if selected == f"PID {pid} · {title} · {rect[2]}x{rect[3]}":
+            if selected == f"PID {pid}  |  {title}  |  {rect[2]}x{rect[3]}":
                 return item
         return self._clients[0] if self._clients else None
 
@@ -642,7 +642,7 @@ class TutorialIslandApp:
         client = self._selected_client()
         if client is None:
             self.status_var.set(
-                "No RuneLite window available — open RuneLite or use replay."
+                "No RuneLite window available  -  open RuneLite or use replay."
             )
             return None
         hwnd, title, _, _ = client
@@ -736,7 +736,7 @@ class TutorialIslandApp:
             self._last_result = None
             self._refresh_curriculum()
             self.replay_status_var.set(
-                f"Loaded AUTHORIZED SIMULATION episode {episode_id} ({len(episode['observations'])} observations) — not real perception evidence."
+                f"Loaded AUTHORIZED SIMULATION episode {episode_id} ({len(episode['observations'])} observations)  -  not real perception evidence."
             )
             self.benchmark_text.delete("1.0", "end")
             self.benchmark_text.insert(
@@ -846,14 +846,27 @@ class TutorialIslandApp:
 
     def run_benchmark_ui(self) -> None:
         try:
+            from .ti002 import run_and_write as run_ti002_and_write
+
             result = run_and_write()
+            ti002 = run_ti002_and_write()
             self.benchmark_text.delete("1.0", "end")
-            self.benchmark_text.insert("1.0", json.dumps(result["aggregate"], indent=2))
+            self.benchmark_text.insert(
+                "1.0",
+                json.dumps(
+                    {
+                        "ti001_aggregate": result["aggregate"],
+                        "ti002_aggregate": ti002["aggregate"],
+                    },
+                    indent=2,
+                ),
+            )
             self.tabs.select(self.replay_tab)
             self.status_var.set(
-                f"Benchmark complete: independent accuracy={result['aggregate']['independent_decision_accuracy']}, "
-                f"comparative discrepancy accuracy={result['aggregate']['comparative_discrepancy_accuracy']}, "
-                f"regression={result.get('regression', {}).get('status')}"
+                f"Benchmark complete: TI-001 independent accuracy={result['aggregate']['independent_decision_accuracy']}, "
+                f"TI-002 world accuracy={ti002['aggregate']['world_real_frame_accuracy']}, "
+                f"OCR LOO={ti002['aggregate']['ocr_heldout_loo_character_accuracy']}, "
+                f"TI-001 regression={result.get('regression', {}).get('status')}"
             )
         except Exception as exc:  # noqa: BLE001
             messagebox.showerror(APP_NAME, f"Benchmark failed: {exc}")

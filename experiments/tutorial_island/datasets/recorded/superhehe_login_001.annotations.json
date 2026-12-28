@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "dataset_id": "ti002_superhehe_login_v1",
+  "version": "1.0.0",
+  "description": "Real read-only RuneLite - SuperHehe login screen capture with manually verified negative/absent-interface annotations. Redacted; not synthetic.",
+  "provenance": {
+    "source_window": "RuneLite - SuperHehe",
+    "window_pid": 40096,
+    "capture_method": "opencvbot.win32.capture_window read-only PrintWindow; cropped title bar (x4..1046, y27..530); redacted character name under Play Now with sampled button background",
+    "captured_local_date": "2026-12-28",
+    "redacted": true,
+    "notes": "Real login screen while SuperHehe is logged out; retained as a real negative frame for world-state and dialogue-panel perception. Does not satisfy the Gielinor Guide stage capture plan."
+  },
+  "frames": [
+    {
+      "id": "superhehe_login_001",
+      "path": "superhehe_login_001.png",
+      "sha256": "d85c3531c2dcc127de105d92c905b446e88bd1d4ba5f57d2eb5c0d1ba4912861",
+      "width": 1042,
+      "height": 503,
+      "annotations": {
+        "screen_state": "login_play_now",
+        "logged_in_manual": false,
+        "world_visual_state_manual": "play_now",
+        "dialogue_panel_present": false,
+        "inventory_panel_open": false,
+        "quest_helper_sidebar_present": true,
+        "notes": "Manually verified login screen: no gameplay dialogue panel, no inventory panel, logged out."
+      }
+    }
+  ]
+}

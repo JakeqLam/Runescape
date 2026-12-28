@@ -110,6 +110,43 @@ class ProviderEvidence:
 
 
 @dataclass(frozen=True)
+class WorldObservation:
+    """Pixel-only login/world screen classification (fail-closed on unknown)."""
+
+    available: bool
+    logged_in: bool | None
+    game_state: str | None
+    visual_state: str = "unknown"
+    confidence: float = 0.0
+    evidence: ProviderEvidence | None = None
+    latency_ms: float = 0.0
+    diagnostics: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "confidence", clamp_confidence(self.confidence))
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "available": self.available,
+            "logged_in": self.logged_in,
+            "game_state": self.game_state,
+            "visual_state": self.visual_state,
+            "confidence": round(self.confidence, 6),
+            "evidence": self.evidence.to_dict() if self.evidence else None,
+            "latency_ms": round(self.latency_ms, 3),
+            "diagnostics": list(self.diagnostics),
+        }
+
+    def to_semantic_payload(self) -> dict[str, Any] | None:
+        if not self.available or self.logged_in is None:
+            return None
+        return {
+            "logged_in": bool(self.logged_in),
+            "game_state": self.game_state or self.visual_state,
+        }
+
+
+@dataclass(frozen=True)
 class InventorySlotObservation:
     slot: int
     bbox: Rect
@@ -232,6 +269,7 @@ class DialogueObservation:
     abstained: bool = True
     abstention_reason: str | None = None
     confidence: float = 0.0
+    panel_rect: Rect | None = None
     evidence: ProviderEvidence | None = None
     latency_ms: float = 0.0
     diagnostics: tuple[str, ...] = ()
@@ -240,6 +278,7 @@ class DialogueObservation:
         return {
             "available": self.available,
             "panel_present": self.panel_present,
+            "panel_rect": self.panel_rect.to_dict() if self.panel_rect else None,
             "is_dialogue_modal": self.is_dialogue_modal,
             "text_available": self.text_available,
             "recognized_messages": list(self.recognized_messages),

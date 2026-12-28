@@ -32,6 +32,10 @@ Experiment ledger records QH experiments live locally in `logs/experiments.jsonl
   repo/exe (`TUTORIAL_ISLAND_DATA`, `%LOCALAPPDATA%\Tutorial Island Agent Lab\data` when frozen).
 - Real guide-stage perception is unmeasured (`real_guide_stage_perception_measured=false`);
   see `tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json`.
+- TI-002 additions: real redacted SuperHehe login negative frame, real chatbox OCR
+  calibration frames/annotations and bundled glyph atlas, TI-002 before/after benchmark
+  (`benchmark/ti002_{latest,baseline}.json`, `ti002_report.md`), and updated
+  `../docs/research/ti-002-quest-helper-integration.md`.
 - Tests: `../opencvbot/tests/test_tutorial_island.py`. See `../tutorialisland/README.md` and
   `../docs/research/ti-001-quest-helper-discovery.md`.
 

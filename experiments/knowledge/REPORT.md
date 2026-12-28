@@ -1,9 +1,9 @@
 # Offline CV Knowledge Report
 
 - **Schema version:** 1
-- **Updated:** 2026-12-28T00:35:00Z
-- **Entries:** 114 (research_finding=23, algorithm_description=12, hypothesis=6, validated_finding=19, failed_approach=8, known_limitation=15, architectural_decision=13, open_question=18)
-- **Experiments referenced:** color-distance-v1, color-generalization-v1, cooks-assistant-quest-harness-v1, crosscode-environment-observations-v1, crosscode-login-handler-v1, illumination-robustness-v1, opencvbot-target-lens-targeting-v1, quest-grounding-benchmark-v1, ti-001-runescape-guide-benchmark-v1
+- **Updated:** 2026-12-28T03:15:00Z
+- **Entries:** 121 (research_finding=24, algorithm_description=12, hypothesis=6, validated_finding=21, failed_approach=9, known_limitation=16, architectural_decision=14, open_question=19)
+- **Experiments referenced:** color-distance-v1, color-generalization-v1, cooks-assistant-quest-harness-v1, crosscode-environment-observations-v1, crosscode-login-handler-v1, illumination-robustness-v1, opencvbot-target-lens-targeting-v1, quest-grounding-benchmark-v1, ti-001-runescape-guide-benchmark-v1, ti-002-tutorial-island-evaluation-v1
 
 This registry separates observations from interpretations. Entries marked `validated_finding` must cite one or more persisted experiments; failed approaches and negative results are preserved.
 
@@ -218,6 +218,16 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Source refs:** `docs/research/ti-001-quest-helper-discovery.md`, `experiments/tutorial_island/reference/quest_helper_tutorial_island_reference_v1.json`, `tutorialisland/reference.py`
 - **Related:** `TI-ADR-001`, `TI-FAIL-001`
 - **Limitations:** Upstream inspection was static; the Plugin Hub jar was not decompiled or invoked.; The bridge coverage finding is reported from its README/catalog and was not executed live.
+
+### TI2-RF-001 — Quest Helper latest upstream remains v4.19.0 with no Tutorial Island helper or exported service API; local Plugin Hub jar matches no-tutorial finding
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Upstream Quest Helper still provides no Tutorial Island route and no supported headless/external interface; TI must keep using a locally recorded optional reference artifact.
+- **Observation:** GitHub API showed Zoinkwiz/quest-helper default branch master at b7cd9948b4c8ecadaa6856e5b9df5c089f75bc33 (4.19.0, 2026-12-13, BSD-2-Clause) with no releases/tags; the local quest-helper Plugin Hub jar (1,163 entries, minimal manifest) has no META-INF/services entries, no properties metadata, and no class/path containing tutorial; classes are com/questhelper QuestHelperPlugin and helpers coupled to RuneLite APIs.
+- **Interpretation:** Do not couple TI completion or perception to Quest Helper internals or the unverified Plugin Hub jar; a separate reviewed bridge would be needed for any live integration.
+- **Source refs:** `docs/research/ti-002-quest-helper-integration.md`, `docs/research/ti-001-quest-helper-discovery.md`, `tutorialisland/reference.py`
+- **Related:** `TI-RF-001`, `TI2-ADR-001`
+- **Limitations:** Jar inspection was static zip/manifest/class-name inspection; upstream code was not decompiled or executed.; GitHub tags endpoint was empty; latest commit is used as version evidence.
 
 ### XC-RF-001 — OpenCVBot login handler preserves the Vision Studio auth state machine while adapting observation and input ownership
 
@@ -523,6 +533,28 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Related:** `TI-VAL-001`, `TI-LIM-001`, `QH2-VAL-003`
 - **Limitations:** Only one real post-guide frame is annotated; no Gielinor Guide welcome/experience/settings dialogue frames are measured.; Dialogue text recall is 0.0 because no general dialogue transcription is available; the observer abstains rather than fabricating text.; Real guide-stage perception remains unmeasured and is blocked on the capture plan.
 
+### TI2-VAL-001 — Pixel world observer and dialogue panel geometry achieved 1.0 real-frame accuracy with high panel bbox IoU on bundled SuperHehe frames
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Adding read-only pixel world-state classification and dialogue panel geometry removes an avoidable world-block gap on available real frames without claiming guide completion or entity evidence.
+- **Observation:** On two bundled real SuperHehe frames (in-game logout panel frame superhehe_001 and redacted login negative superhehe_login_001), WorldObserver achieved 1.0 accuracy with 0 false logged-in claims; DialogueObserver panel presence accuracy was 1.0 and mean bbox IoU was 0.992366 (detected [2,331,508,462] vs manual [2,331,508,461]). Replaying superhehe_001 changed world block unknown -> known (logged_in true) and QH decision blocked_unknown -> ready active locate_gielinor_guide with completion still false.
+- **Interpretation:** Supports the reusable observer/adapter contract and preserves fail-closed completion while making the next unverified step visible to the operator.
+- **Source refs:** `experiments/tutorial_island/benchmark/ti002_latest.json`, `experiments/tutorial_island/benchmark/ti002_report.md`, `experiments/quest_grounding/world.py`, `experiments/quest_grounding/dialogue.py`
+- **Experiment refs:** `ti-002-tutorial-island-evaluation-v1`
+- **Related:** `TI2-ADR-001`, `TI2-VAL-002`, `TI2-LIM-001`
+- **Limitations:** Only two bundled real SuperHehe frames were evaluated for this metric; existing login fixtures are unit-tested but not included in the TI-002 bundle metric.; Panel bbox manual label comes from the tracked real frame; scaling/generalization to arbitrary stretched layouts remains unmeasured.
+
+### TI2-VAL-002 — Clean-room real chatbox OCR improved held-out character accuracy from 0.0 baseline abstention to 0.932 LOO while fixed Tutorial Island serif font abstained OOD
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** A bundled clean-room glyph atlas with low-confidence abstention provides a measured real chatbox OCR improvement, while explicitly declining OOD fixed-classic Tutorial Island dialogue font recognition.
+- **Observation:** On real manually transcribed OSRS chatbox frames (chat_no_fail, chat_reach_fail; 576 char glyphs across 15 lines), the baseline DialogueObserver without OCR emitted 0 characters and abstained on all frames. The optional ChatOcr atlas achieved 0.932292 held-out LOO char accuracy (537/576, 11 unknown, 0.733333 line exact), 0.940653 cross-frame no_fail->reach and 0.849372 reach->no_fail; on the fixed-classic Tutorial Island superhehe_001 serif dialogue frame it abstained (confidence 0.463, 26/159 unknown, mean distance 5.918) instead of emitting transcript lines.
+- **Interpretation:** Retain the OCR seam and atlas for resizable chatbox observations; do not claim Tutorial Island guide dialogue text/option extraction until a validated fixed-font atlas and annotated guide frames exist.
+- **Source refs:** `experiments/tutorial_island/datasets/ocr/chat_font_calibration_v1.json`, `experiments/tutorial_island/benchmark/ti002_latest.json`, `opencvbot/chat_ocr.py`, `opencvbot/assets/chat_ocr/font_atlas_v1.npz`
+- **Experiment refs:** `ti-002-tutorial-island-evaluation-v1`
+- **Related:** `TI2-ADR-001`, `TI2-VAL-001`, `TI2-LIM-001`, `TI2-FAIL-001`
+- **Limitations:** Calibration/validation frames are real OpenCVBot chatbox fixtures, not Tutorial Island gameplay; they exercise the same chatbox font only at one UI scale.; Held-out metrics are character-level; word/dialogue-option semantics remain unmeasured.; The fixed-classic Tutorial Island serif dialogue font and options UI still require dedicated annotated frames.
+
 ### VAL-001 — LAB gives the strongest aggregate mask accuracy; RGB is fastest
 
 - **Evidence kind:** `observation` | **Status:** `supported`
@@ -723,6 +755,17 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Related:** `TI-VAL-001`, `TI-RF-001`, `TI-LIM-001`
 - **Limitations:** The negative result records why real capture is still required; it does not measure or refute any specific OCR implementation.
 
+### TI2-FAIL-001 — Rejected: applying the resizable chatbox OCR atlas to fixed-classic Tutorial Island dialogue as if it were validated recognition
+
+- **Evidence kind:** `observation` | **Status:** `recorded`
+- **Statement:** A glyph atlas calibrated on one real chatbox scale/font cannot be treated as validated OCR for the different fixed-classic Tutorial Island serif dialogue font.
+- **Observation:** Running the bundled chatbox atlas on the real fixed-classic superhehe_001 dialogue frame produced low-confidence/unknown garbage (confidence 0.463, 26/159 unknown glyphs, mean distance 5.918); raising confidence/OOD thresholds caused the provider to abstain instead of emitting text.
+- **Interpretation:** Keep the OCR provider optional and fail-closed; create a separately calibrated/annotated fixed-font dataset before enabling fixed-font transcript claims.
+- **Source refs:** `experiments/tutorial_island/benchmark/ti002_latest.json`, `experiments/tutorial_island/datasets/ocr/chat_font_calibration_v1.json`, `opencvbot/chat_ocr.py`
+- **Experiment refs:** `ti-002-tutorial-island-evaluation-v1`
+- **Related:** `TI2-VAL-002`, `TI2-LIM-001`
+- **Limitations:** Records a negative OOD result; it does not measure the upper bound of a dedicated fixed-font OCR implementation.
+
 ### XC-FAIL-001 — Synthetic auth frames and frame-width sidebar heuristic did not transfer to live RuneLite login screens
 
 - **Evidence kind:** `observation` | **Status:** `recorded`
@@ -882,6 +925,17 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Related:** `TI-VAL-002`, `TI-Q-001`
 - **Limitations:** The required Gielinor Guide dialogue frames are not present locally; no fabricated or synthetic frames were substituted.; Dialogue OCR/option extraction capability gap also blocks full real dialogue semantics.
 
+### TI2-LIM-001 — Real Gielinor Guide stage perception and dialogue OCR remain blocked by missing manually operated frames and fixed-font coverage
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** TI-002 cannot claim measured Gielinor Guide stage perception, topic matching or subsequent tutorial progression until real manually operated guide frames and valid dialogue/entity evidence exist.
+- **Observation:** SuperHehe was observed at the RuneLite play_now login screen (logged_in=false) with no guide dialogue frames available; the real guide capture plan still requires missing welcome/experience/settings frames. On superhehe_001, ChatOcr abstains for fixed-classic serif font, entities remain unknown (goblin-only provider), dialogue topics remain unknown, and completion remains false despite world known=true.
+- **Interpretation:** Next blocked step requires operator gameplay or an authorized manual capture session with the new read-only capture CLI; do not substitute login frames, chatbox fixtures or simulation for guide evidence.
+- **Source refs:** `experiments/tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json`, `experiments/tutorial_island/benchmark/ti002_latest.json`, `docs/research/ti-002-quest-helper-integration.md`
+- **Experiment refs:** `ti-002-tutorial-island-evaluation-v1`
+- **Related:** `TI2-VAL-001`, `TI2-VAL-002`, `TI2-Q-001`
+- **Limitations:** No automated gameplay/login input was used; SuperHehe login state cannot be changed by the agent under authorized read-only scope.; No Gielinor Guide entity/object class detector exists in the current player/entity grounding providers.
+
 ### XC-LIM-001 — Live end-to-end login/logout transitions and equivalent dual-implementation environments were not fully available
 
 - **Evidence kind:** `observation` | **Status:** `supported`
@@ -1018,6 +1072,16 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Source refs:** `tutorialisland/README.md`, `tutorialisland/paths.py`, `tutorialisland/reasoning.py`, `tutorialisland/tutorialisland.spec`, `experiments/tutorial_island/manifest.json`
 - **Related:** `TI-RF-001`, `TI-VAL-001`, `TI-VAL-002`, `TI-LIM-001`
 - **Limitations:** The standalone exe does not bundle the archived POC detector, so the frozen entity observer degrades to an explicitly unavailable block in the frozen build.; Live capture remains a read-only human-operated RuneLite window workflow; no automated gameplay input was implemented.
+
+### TI2-ADR-001 — TI-002 adds pixel world-state, dialogue panel geometry, optional OCR seam and capture CLI while freezing TI-001 benchmark regression
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Reusable perception and capture improvements can be added without invalidating TI-001 regression baselines or allowing unvalidated OCR/reference guidance to claim completion.
+- **Observation:** experiments/quest_grounding/world.py maps explicit login visual states into QH-001 world payload with abstention; DialogueObserver reports panel_rect and accepts an optional OCR provider; opencvbot/chat_ocr.py loads a bundled real-chatbox atlas calibrated from hash-verified real frames; tutorialisland/capture.py and CLI capture-window record read-only frames into the independent data workspace. tutorialisland/benchmark.py keeps include_world=False for the frozen TI-001 real-capture metric while tutorialisland/ti002.py evaluates before/after on the same real dataset.
+- **Interpretation:** Keep TI-001 benchmark artifacts frozen and evaluate improvements in a separate TI-002 report; make new perception fail-closed and explicit about domain coverage.
+- **Source refs:** `docs/research/ti-002-quest-helper-integration.md`, `tutorialisland/ti002.py`, `experiments/quest_grounding/world.py`, `opencvbot/chat_ocr.py`, `tutorialisland/capture.py`
+- **Related:** `TI2-RF-001`, `TI2-VAL-001`, `TI2-VAL-002`, `TI2-LIM-001`
+- **Limitations:** Frozen bundle must include new OCR/chat assets; spec was updated accordingly.; World/OCR evaluation covers real SuperHehe frames and real chatbox fixtures, not missing Gielinor Guide dialogue frames.
 
 ### XC-ADR-001 — Resolve auth canvas geometry from runtime feed/AWT child with heuristic fallback, and model legacy login choice explicitly
 
@@ -1180,6 +1244,15 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Source refs:** `experiments/tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json`, `tutorialisland/observations.py`, `experiments/quest_grounding/dialogue.py`
 - **Related:** `TI-LIM-001`, `QH2-Q-001`
 - **Limitations:** Cannot be resolved until annotated real Gielinor Guide frames exist and the capture plan is executed.
+
+### TI2-Q-001 — What fixed-font Dialogue OCR and option extraction approach best grounds Gielinor Guide conversation semantics?
+
+- **Evidence kind:** `interpretation` | **Status:** `proposed`
+- **Statement:** Should TI build a dedicated clean-room serif glyph atlas with multi-scale segmentation from annotated Gielinor Guide frames, or evaluate an optional recorded read-only widget/dialogue snapshot provider as a separate oracle?
+- **Interpretation:** Evaluate candidate providers on annotated real guide frames with abstention/confidence and separate pixel-only from provider-assisted metrics; never let reference guidance supply dialogue facts.
+- **Source refs:** `experiments/tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json`, `docs/research/ti-002-quest-helper-integration.md`, `opencvbot/chat_ocr.py`
+- **Related:** `TI2-LIM-001`, `TI-Q-001`
+- **Limitations:** Cannot be resolved until real annotated Gielinor Guide frames are collected; SuperHehe is currently at the login screen.
 
 ### XC-Q-001 — Should Target Lens publish a login-screen snapshot from startup/BeforeRender while staying read-only?
 

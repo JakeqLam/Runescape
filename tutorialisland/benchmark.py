@@ -184,6 +184,7 @@ def _evaluate_real_capture() -> dict[str, Any]:
         source_id="ti001_superhehe_recorded_frame",
         captured_at_ms=captured_ms,
         source_kind="recorded_real_pixel_frame",
+        include_world=False,
     )
     objective = load_curriculum()
     agent = TutorialIslandAgent(objective, mode=MODE_INDEPENDENT_VISUAL)

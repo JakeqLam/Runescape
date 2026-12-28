@@ -9,6 +9,25 @@ Standalone read-only Tutorial Island application. It **does not perform automate
 - Independent writable workspace: `%TUTORIAL_ISLAND_DATA%`, else `%LOCALAPPDATA%\Tutorial Island Agent Lab\data` for the frozen exe, else repo `tutorial_island_data/` from source (ignored). Do not store user data in the exe bundle.
 - Shared reused components: `experiments/quest_harness/` (QH-001 reasoning), `experiments/quest_grounding/` (QH-002 read-only observers/adapter), `opencvbot/layout.py` / `chat.py` / `minimap.py` / `win32.py` (window/capture/UI sensing). No models/OCR baselines were changed.
 
+## TI-002 additions (2026-12-28)
+
+- Pixel world-state observer (`WorldObserver`) supplies QH-001 `world.logged_in`
+  from real login/game frames with abstention on indeterminate screens.
+- `DialogueObserver` reports the dialogue/chat panel rectangle; an optional
+  clean-room chatbox OCR (`opencvbot/chat_ocr.py`) is calibrated from real
+  chatbox fixtures and abstains on the fixed-classic Tutorial Island serif
+  font until dedicated validated data exists.
+- Read-only live capture CLI writes into the independent data workspace:
+  `python -m tutorialisland --capture-window --title SuperHehe --full-client --result-output capture.json`
+  (also `--run-ti002`, `--smoke-test`).
+- TI-002 evaluation metrics live in
+  `experiments/tutorial_island/benchmark/ti002_{latest,baseline}.json` and
+  `ti002_report.md`; see `docs/research/ti-002-quest-helper-integration.md`.
+- Real SuperHehe login negative frame and chatbox OCR calibration frames are
+  hash-verified in `experiments/tutorial_island/manifest.json` (11 files,
+  manifest v1.2.0). Real Gielinor Guide welcome/experience/settings frames are
+  still required; the capture plan remains blocked.
+
 ## Features
 
 - Gameplay observation viewport with read-only `Capture` and `Record + Observe` from a selected RuneLite window (prefers `RuneLite - SuperHehe` when present).
