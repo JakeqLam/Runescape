@@ -48,6 +48,7 @@ class RunTimer:
     antiban_seconds: float = 0.0
     _pause_depth: int = field(default=0, repr=False)
     _pause_started_at: float | None = field(default=None, repr=False)
+    _break_until: float | None = field(default=None, repr=False)
     _lock: threading.Lock = field(
         default_factory=threading.Lock, repr=False, compare=False
     )
@@ -60,6 +61,7 @@ class RunTimer:
             self.antiban_seconds = 0.0
             self._pause_depth = 0
             self._pause_started_at = None
+            self._break_until = None
             return current
 
     def begin_pause(self, now: float | None = None) -> None:
@@ -107,6 +109,26 @@ class RunTimer:
 
     def antiban(self, now: float | None = None) -> float:
         return self.times(now)[2]
+
+    def begin_break(self, seconds: float, now: float | None = None) -> None:
+        """Start a live countdown for a scheduled long break."""
+        current = time.monotonic() if now is None else float(now)
+        with self._lock:
+            self._break_until = current + max(0.0, float(seconds))
+
+    def end_break(self, now: float | None = None) -> None:
+        """Clear the scheduled-break countdown."""
+        _ = now
+        with self._lock:
+            self._break_until = None
+
+    def break_remaining(self, now: float | None = None) -> float | None:
+        """Remaining seconds in the active scheduled break, or None."""
+        current = time.monotonic() if now is None else float(now)
+        with self._lock:
+            if self._break_until is None:
+                return None
+            return max(0.0, self._break_until - current)
 
 
 #: (min, max) seconds between cursor updates in the path loop.

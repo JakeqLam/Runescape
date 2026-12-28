@@ -958,7 +958,8 @@ class BotApp:
     # --------------------------------------------------------------- main switch
     def _save_settings(self) -> None:
         """Persist run settings (input mode, break times) and bot options."""
-        run: dict[str, Any] = {}
+        saved_run = self._settings.get("run")
+        run: dict[str, Any] = dict(saved_run) if isinstance(saved_run, dict) else {}
         for key, attr in (
             ("mode", "mode_var"),
             ("break_after", "break_after_var"),
@@ -969,6 +970,9 @@ class BotApp:
         ):
             var = getattr(self, attr, None)
             if var is None:
+                # Client selection / login / close can save before a bot page
+                # has created these controls: keep the previously saved values
+                # (including scheduled break times) instead of wiping them.
                 continue
             try:
                 value = var.get()
@@ -1280,7 +1284,11 @@ class BotApp:
         self.root.after(STATUS_MS, self._status_loop)
 
     def _update_timer_label(
-        self, elapsed: float, active: float, antiban: float
+        self,
+        elapsed: float,
+        active: float,
+        antiban: float,
+        break_remaining: float | None = None,
     ) -> None:
         label = getattr(self, "timer_label", None)
         if label is None:
@@ -1290,6 +1298,8 @@ class BotApp:
             f"Antiban time {_format_duration(antiban)}  |  "
             f"Elapsed {_format_duration(elapsed)}"
         )
+        if break_remaining is not None:
+            text += f"  |  Break {_format_duration(max(0.0, break_remaining))} left"
         try:
             if label.winfo_exists():
                 label.configure(text=text)
@@ -1301,16 +1311,18 @@ class BotApp:
         if timer is None:
             return
         elapsed, active, antiban = timer.times()
-        self._update_timer_label(elapsed, active, antiban)
+        break_remaining = timer.break_remaining()
+        self._update_timer_label(elapsed, active, antiban, break_remaining)
         telemetry = getattr(self, "telemetry", None)
         if telemetry is not None:
-            telemetry.set_metrics(
-                {
-                    "elapsed_s": round(elapsed, 1),
-                    "active_s": round(active, 1),
-                    "antiban_s": round(antiban, 1),
-                }
-            )
+            metrics: dict[str, float] = {
+                "elapsed_s": round(elapsed, 1),
+                "active_s": round(active, 1),
+                "antiban_s": round(antiban, 1),
+            }
+            if break_remaining is not None:
+                metrics["break_remaining_s"] = round(break_remaining, 1)
+            telemetry.set_metrics(metrics)
 
     def _timer_loop(self) -> None:
         self._refresh_timer()
