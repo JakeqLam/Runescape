@@ -87,6 +87,24 @@ def test_break_scheduler_turns_due_and_reschedules() -> None:
     assert scheduler.due(210.0)
 
 
+def test_loot_timing_defaults_are_human_paced() -> None:
+    policy = AntibanPolicy()
+    assert policy.loot_hover_speed[1] <= 1.0
+    assert policy.loot_delay[0] >= 0.4
+    assert policy.loot_hover_settle[0] >= 0.15
+    assert policy.loot_click_dwell[0] >= 0.08
+    # Context menus auto-close quickly under posted background input, so the
+    # right-click press is a quick human tap (50-100 ms) and the Take row is
+    # clicked immediately after the menu export is seen.
+    assert policy.loot_right_click_hold[0] >= 0.05
+    assert policy.loot_right_click_hold[1] <= 0.12
+    assert policy.loot_menu_delay[0] >= 0.15
+    assert policy.loot_menu_select_delay[0] >= 0.14
+    assert policy.loot_failed_retry[0] >= 0.25
+    assert policy.post_loot[0] >= 0.5
+    assert policy.loot_pause_chance > 0.1 and policy.loot_pause[0] >= 0.8
+
+
 def test_human_mouse_accepts_policy_and_guard() -> None:
     policy = AntibanPolicy()
     mouse = HumanMouse(guard=lambda: False, rng=random.Random(1), policy=policy)

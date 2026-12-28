@@ -364,6 +364,12 @@ def is_foreground(hwnd: int) -> bool:
     return foreground_window() == int(hwnd)
 
 
+def is_minimized(hwnd: int) -> bool:
+    """True when ``hwnd`` exists and is minimised (iconic)."""
+    _require_windows()
+    return bool(user32.IsIconic(int(hwnd)))
+
+
 def get_window_pid(hwnd: int) -> int:
     """Process id owning ``hwnd`` (0 when unknown)."""
     _require_windows()

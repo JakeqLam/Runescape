@@ -46,6 +46,7 @@ F12 stops the bot at the next check; Ctrl+C also works.
 
 from __future__ import annotations
 
+import ctypes
 import math
 import os
 import random
@@ -69,17 +70,21 @@ from opencvbot.antiban import (
 )
 from opencvbot.background import BackgroundMouse
 from opencvbot.banking import (
-    BANK_CLOSE_BUTTON,
-    DEPOSIT_INVENTORY_BUTTON,
     AutoBank,
-    bank_interface_open,
+    bank_close_point,
+    bank_deposit_point,
     find_bank_booth,
+    find_bank_interior_box,
     nearest_bank,
 )
 from opencvbot.candidates import Candidate, in_zones
 from opencvbot.chat import ChatWatcher
 from opencvbot.hover import ANY_MONSTER, ATTACK_LABEL, HoverVerifier
+<<<<<<< Updated upstream
 from opencvbot.layout import frame_canvas_rect, frame_exclusions, resolve_layout
+=======
+from opencvbot.layout import exclusions_in_frame, is_fixed_classic_canvas
+>>>>>>> Stashed changes
 from opencvbot.lens import detect_enemy_boxes
 from opencvbot.loot import (
     DEFAULT_LOOT_DB,
@@ -113,6 +118,7 @@ from opencvbot.plugin_feed import (
     feed_canvas_mapping,
 )
 from opencvbot.probe import HoverScanner, VerifiedTarget
+from opencvbot.viewport import wrap_for_canvas
 from opencvbot.vision import Detection, GoblinVision, find_gold_blobs
 from opencvbot.webwalk import walk_to as webwalk_to
 
@@ -317,6 +323,17 @@ class GoblinBot:
         self.require_foreground = bool(require_foreground)
         self.use_minimap = bool(use_minimap)
         self.feed = target_feed if target_feed is not None else TargetFeed()
+        # Logical-canvas mapping for RuneLite's Stretched Mode: mouse input is
+        # scaled from plugin/feed canvas pixels to the actual stretched AWT
+        # canvas, and captured client frames are normalised back to the
+        # logical canvas grid for vision / tooltip verification / HUD zones.
+        self._transform, self.capture, self.mouse = wrap_for_canvas(
+            self.hwnd,
+            capture=capture,
+            mouse=mouse,
+            feed=self.feed,
+            scanner=scanner,
+        )
         self.use_plugin_feed = bool(use_plugin_feed)
         self.rotate_camera_start = bool(rotate_camera_start)
         self.occasional_camera_rotation = bool(occasional_camera_rotation)
@@ -357,6 +374,7 @@ class GoblinBot:
         self._kills_since_bank = 0
         self._bank_disabled = False
         self._bank_retry_at = 0.0
+        self._last_selection_clear = 0.0
         self.kill_radius = max(0.0, float(kill_radius))
         self._start_world: tuple[int, int, int] | None = None
         self.chat_watcher = chat_watcher or ChatWatcher()
@@ -462,6 +480,16 @@ class GoblinBot:
                 timer.end_pause()
 
     def _focus_ok(self) -> bool:
+        if win32.is_minimized(self.hwnd):
+            now = time.monotonic()
+            if now - self._last_focus_log > 4.0:
+                self.log(
+                    "RuneLite window is minimized - restore it so the bot can "
+                    "capture the game and verify tooltips (background mode "
+                    "still needs the game visible)"
+                )
+                self._last_focus_log = now
+            return False
         if not self.require_foreground:
             # Background input posts mouse messages to the canvas; if the real
             # cursor is over the game window the client mixes real mouse moves
@@ -504,6 +532,7 @@ class GoblinBot:
         self.scanner.set_offset((rect[0], rect[1]))
         return rect
 
+<<<<<<< Updated upstream
     def _canvas_rect(self, width: int, height: int) -> tuple[int, int, int, int]:
         """Live game-canvas ``(x, y, width, height)`` inside a client frame."""
         return frame_canvas_rect(getattr(self, "hwnd", None), width, height)
@@ -524,6 +553,38 @@ class GoblinBot:
         if x == 0 and y == 0 and cw == frame.shape[1] and ch == frame.shape[0]:
             return frame, x, y, cw, ch
         return frame[y : y + ch, x : x + cw], x, y, cw, ch
+=======
+    def _clear_selected_item(self) -> bool:
+        """Cancel an active inventory-item 'Use' selection with Escape.
+
+        If a cowhide (or any item) is selected, hovering a monster shows
+        ``Use <item> -> <monster>`` instead of the Attack tooltip, so hover
+        verification rejects every valid target.  Clearing the selection lets
+        normal attacks resume.
+        """
+        if not self._focus_ok() or self._stopping():
+            return False
+        if self.require_foreground:
+            try:
+                wininput.press_key(
+                    wininput.VK_ESCAPE, hold=self.rng.uniform(0.05, 0.09)
+                )
+                return True
+            except Exception:  # noqa: BLE001 - input failure must not crash worker
+                return False
+        # Background mode: try a posted Escape (works if the client accepts
+        # posted key events; ignored harmlessly when unfocused).
+        canvas = win32.find_game_canvas(self.hwnd)
+        if canvas is None:
+            return False
+        try:
+            _u = ctypes.windll.user32
+            _u.PostMessageW(canvas[0], 0x0100, wininput.VK_ESCAPE, 0)
+            _u.PostMessageW(canvas[0], 0x0101, wininput.VK_ESCAPE, 0)
+            return True
+        except Exception:  # noqa: BLE001 - best effort
+            return False
+>>>>>>> Stashed changes
 
     # ------------------------------------------------------------------- actions
     def _send_camera_turn(self, direction: int, hold: float) -> bool:
@@ -979,13 +1040,29 @@ class GoblinBot:
             attacks=self.stats.attacks,
         )
 
-    def _bank_due(self) -> bool:
-        return (
-            int(getattr(self, "bank_after_kills", 0)) > 0
-            and not getattr(self, "_bank_disabled", False)
-            and getattr(self, "_kills_since_bank", 0)
-            >= int(getattr(self, "bank_after_kills", 0))
+    def _inventory_full(self, snapshot: FeedSnapshot | None = None) -> bool:
+        if snapshot is None:
+            feed = getattr(self, "feed", None)
+            if feed is None:
+                return False
+            try:
+                snapshot = feed.read()
+            except Exception:  # noqa: BLE001 - optional telemetry
+                return False
+        inventory = (
+            getattr(snapshot, "inventory", None) if snapshot is not None else None
         )
+        return bool(inventory is not None and getattr(inventory, "full", False))
+
+    def _bank_due(self, snapshot: FeedSnapshot | None = None) -> bool:
+        if getattr(self, "_bank_disabled", False):
+            return False
+        threshold = int(getattr(self, "bank_after_kills", 0))
+        if threshold <= 0:
+            return False
+        if getattr(self, "_kills_since_bank", 0) >= threshold:
+            return True
+        return self._inventory_full(snapshot)
 
     def _choose_bank(
         self, snapshot: FeedSnapshot | None
@@ -1054,18 +1131,20 @@ class GoblinBot:
         return False
 
     def _try_bank(self) -> bool:
-        """Bank after enough kills: automatically walk to the nearest bank."""
-        if not self._bank_due():
-            return False
+        """Bank after enough kills or when the inventory is full."""
         if time.monotonic() < getattr(self, "_bank_retry_at", 0.0):
             return False
         if not self._focus_ok():
             return False
+<<<<<<< Updated upstream
         if not self._bank_layout_supported():
+=======
+        snapshot = self.feed.read()
+        if not self._bank_due(snapshot):
+>>>>>>> Stashed changes
             return False
         kills = getattr(self, "_kills_since_bank", 0)
         target = int(getattr(self, "bank_after_kills", 0))
-        snapshot = self.feed.read()
         chosen = self._choose_bank(snapshot)
         if chosen is None:
             self.log(
@@ -1074,8 +1153,15 @@ class GoblinBot:
             self._bank_retry_at = time.monotonic() + 30.0
             return False
         bank, distance = chosen
+        if target > 0 and kills >= target:
+            reason = f"{kills}/{target} kills reached"
+        else:
+            inventory = getattr(snapshot, "inventory", None)
+            used = int(getattr(inventory, "used", 0) or 0)
+            slots = int(getattr(inventory, "slots", 0) or 0)
+            reason = f"inventory full ({used}/{slots} slots)"
         self.log(
-            f"banking: {kills}/{target} kills reached - nearest bank "
+            f"banking: {reason} - nearest bank "
             f"{bank.name} ({distance:.0f} tiles), dynamic trip"
         )
         if self._try_auto_bank(bank):
@@ -1100,18 +1186,80 @@ class GoblinBot:
         # title/toolbar inset); only used if the plugin omitted canvas_screen.
         return 4, 27
 
-    def _bank_ui_open(self) -> bool:
-        """Capture a frame and detect the resizable full-bank interface."""
+    def _reaction_delay(self) -> float:
+        """Human reaction pause (policy range, or a sensible default)."""
+        policy = getattr(self, "policy", None)
+        if policy is not None:
+            return policy.reaction_delay(self.rng)
+        return self.rng.uniform(0.12, 0.32)
+
+    def _effective_layout(self, snapshot: FeedSnapshot | None) -> str:
+        """Resolve ``auto`` layout using the client's actual resized flag."""
+        requested = str(getattr(self, "layout", "auto") or "auto").lower()
+        if requested != "auto":
+            return requested
+        if snapshot is not None:
+            if getattr(snapshot, "is_resized", None) is not None:
+                return "fixed" if snapshot.is_resized is False else "resizable"
+            return (
+                "fixed"
+                if is_fixed_classic_canvas(
+                    int(getattr(snapshot, "canvas_w", 0) or 0),
+                    int(getattr(snapshot, "canvas_h", 0) or 0),
+                )
+                else "resizable"
+            )
+        return "auto"
+
+    def _layout_exclusions(
+        self,
+        snapshot: FeedSnapshot | None,
+        left: int,
+        top: int,
+        width: int,
+        height: int,
+    ) -> list[tuple[int, int, int, int]]:
+        """HUD exclusion rectangles in client-frame pixels for this snapshot."""
+        canvas_offset: tuple[int, int] | None = None
+        canvas_size: tuple[int, int] | None = None
+        if (
+            snapshot is not None
+            and snapshot.canvas_screen is not None
+            and int(snapshot.canvas_w) > 0
+            and int(snapshot.canvas_h) > 0
+        ):
+            canvas_offset = (
+                int(snapshot.canvas_screen[0]) - int(left),
+                int(snapshot.canvas_screen[1]) - int(top),
+            )
+            canvas_size = (int(snapshot.canvas_w), int(snapshot.canvas_h))
+        return exclusions_in_frame(
+            width,
+            height,
+            self._effective_layout(snapshot),
+            canvas_offset=canvas_offset,
+            canvas_size=canvas_size,
+        )
+
+    def _bank_box(
+        self,
+    ) -> tuple[tuple[int, int, int, int], tuple[int, int, int, int]] | None:
+        """Capture a frame and locate ``(client_rect, bank_interior_box)``."""
         rect = self._refresh_offset()
         if rect is None:
-            return False
-        snapshot = self.feed.read()
-        canvas_origin = self._canvas_origin_in_frame(snapshot, rect)
+            return None
         try:
             frame = self.capture.grab()
         except RuntimeError:
-            return False
-        return bank_interface_open(frame, canvas_origin)
+            return None
+        box = find_bank_interior_box(frame)
+        if box is None:
+            return None
+        return rect, box
+
+    def _bank_ui_open(self) -> bool:
+        """Capture a frame and detect the full-bank interface."""
+        return self._bank_box() is not None
 
     def _auto_open_bank(self) -> bool:
         """Walk up to a reachable bank booth and click it until the UI opens."""
@@ -1120,13 +1268,24 @@ class GoblinBot:
                 return False
             # Object exports are cached ~250 ms and update while stationary;
             # let them settle before trusting a booth's screen point.
-            if not self._sleep(1.05 if attempt == 0 else 0.85):
+            if not self._sleep(
+                self.rng.uniform(0.90, 1.15)
+                if attempt == 0
+                else self.rng.uniform(0.75, 0.95)
+            ):
                 return False
             snapshot = self.feed.read()
             if snapshot is None or not snapshot.logged_in:
                 return False
             if self._bank_ui_open():
-                return True
+                # Human reaction time to the window appearing, plus a moment
+                # for the opening animation / server bank data to load.
+                if not self._sleep(
+                    self._reaction_delay() + self.rng.uniform(0.22, 0.38)
+                ):
+                    return False
+                if self._bank_ui_open():
+                    return True
             booth = find_bank_booth(snapshot)
             if booth is None:
                 self.log(
@@ -1137,52 +1296,96 @@ class GoblinBot:
             if booth.screen_hit is None:
                 continue
             sx, sy = int(booth.screen_hit[0]), int(booth.screen_hit[1])
+            # Brief human notice/aim pause before clicking the booth.
+            if not self._sleep(self._reaction_delay()):
+                return False
             self.log(
                 f"banking: opening {booth.name} at ({booth.world_x},{booth.world_y})"
             )
             if not self.mouse.click(sx, sy):
                 continue
-            deadline = time.monotonic() + 2.0
+            deadline = time.monotonic() + 2.4
             while time.monotonic() < deadline and not self._stopping():
-                if not self._sleep(0.12):
+                if not self._sleep(self.rng.uniform(0.07, 0.13)):
                     return False
                 if self._bank_ui_open():
-                    return True
+                    # React like a player: short pause after seeing the bank
+                    # interface, then let the animation/data settle.
+                    if not self._sleep(
+                        self._reaction_delay() + self.rng.uniform(0.22, 0.40)
+                    ):
+                        return False
+                    if self._bank_ui_open():
+                        return True
         return False
 
     def _auto_deposit_inventory(self) -> bool:
-        """Click the bank's Deposit inventory button (canvas-relative)."""
-        snapshot = self.feed.read()
-        if snapshot is None or snapshot.canvas_screen is None:
-            return False
+        """Deposit all inventory items via the bank's Deposit inventory button."""
         if not self._bank_ui_open():
             return False
-        shot_x, shot_y = snapshot.canvas_screen
-        screen_x = int(shot_x) + int(DEPOSIT_INVENTORY_BUTTON[0])
-        screen_y = int(shot_y) + int(DEPOSIT_INVENTORY_BUTTON[1])
-        if not self.mouse.click(screen_x, screen_y):
+        if not self._sleep(self.rng.uniform(0.24, 0.42)):
             return False
-        if not self._sleep(0.5):
+        used_last: int | None = None
+        confirmed = False
+        for attempt in range(2):
+            info = self._bank_box()
+            if info is None:
+                return False
+            rect, box = info
+            button_x, button_y = bank_deposit_point(box)
+            screen_x = int(rect[0]) + int(button_x)
+            screen_y = int(rect[1]) + int(button_y)
+            if not self.mouse.click(screen_x, screen_y):
+                return False
+            # Watch the inventory like a player: wait a human beat for the
+            # deposit packet, polling briefly, then only retry if items remain.
+            for _poll in range(10):
+                if not self._sleep(self.rng.uniform(0.08, 0.16)):
+                    return False
+                fresh = self.feed.read()
+                inventory = getattr(fresh, "inventory", None)
+                if inventory is not None:
+                    used_last = int(getattr(inventory, "used", 0) or 0)
+                    if used_last == 0:
+                        confirmed = True
+                        break
+            if confirmed:
+                break
+            # Human reaction pause before an idempotent second click in case
+            # the first landed during the interface animation.
+            if attempt == 0 and not self._sleep(self._reaction_delay()):
+                return False
+        if not confirmed and used_last is not None and used_last > 0:
+            self.log(
+                f"banking: inventory still has {used_last} item(s) after "
+                "Deposit inventory"
+            )
             return False
-        self.log("banking: clicked Deposit inventory")
+        self.log("banking: clicked Deposit inventory (deposited inventory)")
         return True
 
     def _auto_close_bank(self) -> bool:
         """Close the bank interface with its X button and verify it closed."""
         for attempt in range(3):
-            if not self._bank_ui_open():
+            info = self._bank_box()
+            if info is None:
                 return True
-            snapshot = self.feed.read()
-            if snapshot is None or snapshot.canvas_screen is None:
+            if not self._sleep(self._reaction_delay()):
                 return False
-            shot_x, shot_y = snapshot.canvas_screen
-            close_x = int(shot_x) + int(BANK_CLOSE_BUTTON[0])
-            close_y = int(shot_y) + int(BANK_CLOSE_BUTTON[1])
+            info = self._bank_box()
+            if info is None:
+                return True
+            rect, box = info
+            button_x, button_y = bank_close_point(box)
+            close_x = int(rect[0]) + int(button_x)
+            close_y = int(rect[1]) + int(button_y)
             if not self.mouse.click(close_x, close_y):
                 return False
-            if not self._sleep(0.5):
+            if not self._sleep(self._reaction_delay() + self.rng.uniform(0.18, 0.32)):
                 return False
-            if attempt == 1 and self._bank_ui_open():
+            if not self._bank_ui_open():
+                return True
+            if attempt == 1:
                 self.log("banking: bank interface still open - retrying close")
         return not self._bank_ui_open()
 
@@ -1223,10 +1426,11 @@ class GoblinBot:
             sleep=self._sleep,
             log=self.log,
             focus_ok=self._focus_ok,
-            layout=self.layout,
+            layout=self._effective_layout(snapshot),
             timeout=180.0,
             tolerance=bank.tolerance,
             open_doors=True,
+            rng=self.rng,
         ):
             self.log("banking: failed to reach the bank - aborting trip")
             return False
@@ -1239,6 +1443,9 @@ class GoblinBot:
         if not self._auto_close_bank():
             self.log("banking: failed to close bank interface - aborting trip")
             return False
+        # The deposit succeeded; reset the kill counter now so a failed return
+        # trip does not immediately re-trigger another bank walk.
+        self._kills_since_bank = 0
         if not self._sleep(self.rng.uniform(0.35, 0.65)):
             return False
         self.log(
@@ -1254,10 +1461,11 @@ class GoblinBot:
             sleep=self._sleep,
             log=self.log,
             focus_ok=self._focus_ok,
-            layout=self.layout,
+            layout=self._effective_layout(snapshot),
             timeout=210.0,
             tolerance=2.5,
             open_doors=True,
+            rng=self.rng,
         ):
             self.log("banking: failed to walk back to the farming spot")
             return False
@@ -1565,8 +1773,12 @@ class GoblinBot:
             if rect is None:
                 return None, any_boxes_seen
             left, top, width, height = rect
+<<<<<<< Updated upstream
             mapping = self._feed_mapping(snapshot, left, top)
             exclude = self._layout_exclusions(width, height)
+=======
+            exclude = self._layout_exclusions(snapshot, left, top, width, height)
+>>>>>>> Stashed changes
             try:
                 frame = self.capture.grab()
             except RuntimeError:
@@ -1898,7 +2110,11 @@ class GoblinBot:
             if rect is None:
                 return None
             left, top, width, height = rect
+<<<<<<< Updated upstream
             exclude = self._layout_exclusions(width, height)
+=======
+            exclude = self._layout_exclusions(snapshot, left, top, width, height)
+>>>>>>> Stashed changes
             candidates = self._feed_candidates(
                 snapshot, left, top, width, height, exclude, tried
             )
@@ -1992,9 +2208,13 @@ class GoblinBot:
             mode_label = self.loot_mode
         if not wanted_names:
             return
+<<<<<<< Updated upstream
         exclude = self._layout_exclusions(width, height)
         cx, cy, cw, ch = self._canvas_rect(width, height)
         mapping = self._feed_mapping(snapshot, left, top)
+=======
+        exclude = self._layout_exclusions(snapshot, left, top, width, height)
+>>>>>>> Stashed changes
         pickups: list[tuple[float, int, int, int, int, str, int, Any]] = []
         seen: set[tuple[int, int, int]] = set()
         for item in snapshot.items:
@@ -2020,8 +2240,6 @@ class GoblinBot:
             if in_zones(fx, fy, exclude):
                 continue
             distance_to_kill = math.hypot(fx - kx, fy - ky)
-            if distance_to_kill > 140.0:
-                continue
             key = (int(item.item_id), int(item.world_x), int(item.world_y))
             if key in seen:
                 continue
@@ -2031,23 +2249,79 @@ class GoblinBot:
             )
         if not pickups:
             return
-        pickups.sort(key=lambda entry: (entry[0], entry[1], entry[2]))
+        # Slight random tie-breaking so repeated kills do not always pick the
+        # same drops in the exact same order.
+        pickups.sort(
+            key=lambda entry: (
+                entry[0] + self.rng.uniform(0.0, 6.0),
+                entry[1],
+                entry[2],
+            )
+        )
         if not self._sleep(self.rng.uniform(*self.policy.loot_delay)):
             return
         picked = 0
-        for _dist, fx, fy, sx, sy, name, qty, item in pickups[:8]:
+        for _dist, fx, fy, sx, sy, name, qty, item in pickups[:12]:
             if self._stopping() or not self._focus_ok():
                 return
-            if not self.mouse.hover(sx, sy, speed=max(2.0, self.scanner.probe_speed)):
+            # The camera follows the player, so after taking one drop all
+            # remaining drop screen positions shift.  Re-read their live
+            # screen point from Target Lens before each right-click instead of
+            # reusing the stale positions from the initial snapshot (which
+            # made the second/third cowhide click miss the tile and fail).
+            fresh_snapshot = self.feed.read() if getattr(self, "feed", None) else None
+            if fresh_snapshot is not None and fresh_snapshot.logged_in:
+                initial_name = normalize_item_name(str(getattr(item, "name", "")))
+                fresh_item = next(
+                    (
+                        other
+                        for other in fresh_snapshot.items
+                        if other.item_id == item.item_id
+                        and normalize_item_name(str(getattr(other, "name", "")))
+                        == initial_name
+                        and other.world_x == item.world_x
+                        and other.world_y == item.world_y
+                        and other.plane == item.plane
+                    ),
+                    None,
+                )
+                if fresh_item is None:
+                    continue  # already looted / despawned
+                if not fresh_item.reachable or fresh_item.screen_hit is None:
+                    continue
+                sx = int(fresh_item.screen_hit[0])
+                sy = int(fresh_item.screen_hit[1])
+                fx, fy = sx - left, sy - top
+                if not (0 <= fx < width and 0 <= fy < height):
+                    continue
+                fresh_exclude = self._layout_exclusions(
+                    fresh_snapshot, left, top, width, height
+                )
+                if in_zones(fx, fy, fresh_exclude):
+                    continue
+                item = fresh_item
+                name = fresh_item.name.strip()
+                qty = int(fresh_item.quantity)
+            # Hover a small random point inside the item tile, not the exact
+            # same pixel every time.
+            hx = sx + self.rng.randint(-2, 2)
+            hy = sy + self.rng.randint(-2, 2)
+            hx = max(left + 2, min(left + width - 3, hx))
+            hy = max(top + 2, min(top + height - 3, hy))
+            if not self.mouse.hover(
+                hx,
+                hy,
+                speed=self.rng.uniform(*self.policy.loot_hover_speed),
+            ):
                 return
-            if not self._sleep(self.rng.uniform(0.04, 0.08)):
+            if not self._sleep(self.rng.uniform(*self.policy.loot_hover_settle)):
                 return
-            if not self._click_loot_at(sx, sy, left, top, width, height, item=item):
+            if not self._click_loot_at(hx, hy, left, top, width, height, item=item):
                 self.log(
                     f"loot: click on {name} at ({fx},{fy}) did not pick it up "
                     "from the feed - will retry while waiting"
                 )
-                if not self._sleep(self.rng.uniform(0.12, 0.22)):
+                if not self._sleep(self.rng.uniform(*self.policy.loot_failed_retry)):
                     return
                 continue
             picked += 1
@@ -2057,27 +2331,36 @@ class GoblinBot:
                 f"looted {label} at ({fx},{fy}) [lensitem, {mode_label}] "
                 f"(loot #{self.stats.loots})"
             )
-            if not self._sleep(self.rng.uniform(0.18, 0.35)):
+            pause = self.rng.uniform(*self.policy.post_loot)
+            if self.rng.random() < self.policy.loot_pause_chance:
+                pause += self.rng.uniform(*self.policy.loot_pause)
+            if not self._sleep(pause):
                 return
         if picked:
             self.log(f"picked up {picked} drop stack(s) near the kill")
 
     def _wait_loot_menu_entry(
-        self, item_name: str, item_id: int, timeout: float = 0.35
+        self, item_name: str, item_id: int, timeout: float = 0.22
     ) -> tuple[FeedSnapshot, Any, int] | None:
         """Wait for the plugin menu export and find our "Take <item>" row.
 
-        Returns ``(snapshot, menu, display_row)`` where ``display_row`` is
-        0-based from the top of the menu.  ``None`` means the running plugin
-        does not export menus (old jar) or the row was not found in time.
+        Returns ``(status, snapshot, menu, display_row)`` where ``status`` is
+        ``"row"`` when the target row was found, ``"other"`` when a menu is
+        open but does not offer this item (e.g. a monster covers the drop) and
+        ``"none"`` when no menu was observed.  ``display_row`` is 0-based from
+        the top of the menu.
         """
         wanted = normalize_item_name(item_name)
         feed = getattr(self, "feed", None)
         if feed is None:
-            return None
+            return "none", None, None, -1
         deadline = time.monotonic() + max(0.05, timeout)
+        last_snapshot: Any = None
+        saw_other: tuple[Any, Any] | None = None
         while not self._stopping() and time.monotonic() < deadline:
             snapshot = feed.read()
+            if snapshot is not None:
+                last_snapshot = snapshot
             menu = getattr(snapshot, "menu", None) if snapshot is not None else None
             if snapshot is not None and menu is not None and menu.entries:
                 entries = menu.entries
@@ -2094,10 +2377,52 @@ class GoblinBot:
                     if id_match or name_match:
                         # OSRS menu entries are stored bottom-to-top: the
                         # last array entry is the top displayed row.
-                        return snapshot, menu, len(entries) - 1 - index
-            if not self._sleep(0.03):
-                return None
-        return None
+                        return (
+                            "row",
+                            snapshot,
+                            menu,
+                            len(entries) - 1 - index,
+                        )
+                saw_other = (snapshot, menu)
+            if not self._sleep(0.01):
+                break
+        if saw_other is not None:
+            return "other", saw_other[0], saw_other[1], -1
+        return "none", last_snapshot, None, -1
+
+    def _cancel_loot_menu(
+        self,
+        snapshot: Any,
+        menu: Any,
+        sx: int,
+        sy: int,
+        left: int,
+        top: int,
+        width: int,
+        height: int,
+    ) -> None:
+        """Close an unrelated right-click menu without walking the player."""
+        entries = tuple(getattr(menu, "entries", ()) or ())
+        for index, entry in enumerate(entries):
+            option = str(getattr(entry, "option", "") or "").strip().lower()
+            if option == "cancel":
+                row = len(entries) - 1 - index
+                cx, cy = self._loot_menu_click_point(
+                    snapshot, menu, row, sx, sy, left, top, width, height
+                )
+                self._fast_menu_click(cx, cy)
+                return
+        # Fallback: send Escape to the game canvas.
+        hwnd = getattr(self, "hwnd", None)
+        if hwnd:
+            try:
+                canvas = win32.find_game_canvas(int(hwnd))
+                if canvas is not None:
+                    _u = ctypes.windll.user32
+                    _u.PostMessageW(canvas[0], 0x0100, 0x1B, 0)
+                    _u.PostMessageW(canvas[0], 0x0101, 0x1B, 0)
+            except Exception:  # noqa: BLE001 - menu cancel is best effort
+                return
 
     def _loot_menu_click_point(
         self,
@@ -2135,7 +2460,50 @@ class GoblinBot:
         click_y = max(top + 2, min(top + height - 3, click_y))
         return int(click_x), int(click_y)
 
-    def _verify_loot_picked(self, item: Any, timeout: float = 1.4) -> bool:
+    def _fast_menu_click(self, x: int, y: int, speed: float = 1.8) -> bool:
+        """Select an open context-menu row before the menu auto-closes."""
+        fast = getattr(self.mouse, "click_fast", None)
+        if callable(fast):
+            try:
+                return bool(fast(int(x), int(y), button="left"))
+            except TypeError:
+                pass
+        try:
+            return bool(
+                self.mouse.click(
+                    int(x), int(y), button="left", speed=max(1.8, speed), drift=False
+                )
+            )
+        except TypeError:
+            return bool(self.mouse.click(int(x), int(y), button="left"))
+
+    def _take_menu_row(self, snapshot: Any, item_name: str, item_id: int) -> int | None:
+        """Return the current display row for ``Take <item>`` in a snapshot."""
+        if snapshot is None:
+            return None
+        menu = getattr(snapshot, "menu", None)
+        if menu is None:
+            return None
+        entries = tuple(getattr(menu, "entries", ()) or ())
+        if not entries:
+            return None
+        wanted = normalize_item_name(item_name)
+        for index, entry in enumerate(entries):
+            option = " ".join(str(entry.option or "").strip().lower().split())
+            if not (option == "take" or option.startswith("take ")):
+                continue
+            target = normalize_item_name(entry.target)
+            id_match = (
+                item_id > 0 and int(getattr(entry, "identifier", 0) or 0) == item_id
+            )
+            name_match = bool(wanted) and target == wanted
+            if id_match or name_match:
+                # OSRS menu entries are stored bottom-to-top: the last array
+                # entry is the top displayed row.
+                return len(entries) - 1 - index
+        return None
+
+    def _verify_loot_picked(self, item: Any, timeout: float = 2.0) -> bool:
         """True once the target item disappears / shrinks in a fresh feed."""
         if item is None or getattr(self, "feed", None) is None:
             return True
@@ -2144,28 +2512,110 @@ class GoblinBot:
         world_y = int(getattr(item, "world_y", 0))
         plane = int(getattr(item, "plane", 0))
         initial = int(getattr(item, "quantity", 0) or 0)
-        deadline = time.monotonic() + max(0.2, float(timeout))
+        started = time.monotonic()
+        deadline = started + max(0.2, float(timeout))
+        last_pos: tuple[float, float] | None = None
+        last_moved = started
+        baseline: int | None = None
         while not self._stopping() and time.monotonic() < deadline:
             snapshot = self.feed.read()
             if snapshot is not None and snapshot.logged_in:
                 remaining = 0
-                found = False
                 for other in snapshot.items:
                     if (
                         other.item_id == item_id
                         and other.world_x == world_x
                         and other.world_y == world_y
                         and other.plane == plane
+                        # Another player's private drop on the same tile must
+                        # not keep this pickup looking "not taken".
+                        and int(getattr(other, "owner", 0) or 0) != 2
                     ):
-                        found = True
                         remaining += int(other.quantity)
-                if not found:
+                if remaining <= 0:
                     return True
+                if baseline is None:
+                    baseline = max(initial, remaining)
                 if initial > 0 and remaining < initial:
                     return True
+                if remaining < baseline:
+                    return True
+                player = getattr(snapshot, "player", None)
+                if player is not None:
+                    now = time.monotonic()
+                    pos = (float(player.world_x), float(player.world_y))
+                    if last_pos is None or pos != last_pos:
+                        last_pos = pos
+                        last_moved = now
+                    # If the click did not start a walk/pickup at all (lost
+                    # menu click or wrong row), fail early so _wait_and_loot
+                    # can retry within the loot wait.  Keep the grace long
+                    # enough for game ticks + server round-trip: legitimate
+                    # pickups of adjacent drops can take 1-2 s before the
+                    # first movement shows up in the feed.
+                    if now - last_moved >= 2.6 and now - started >= 2.6:
+                        return False
             if not self._sleep(0.08):
                 return False
         return False
+
+    def _cancel_open_loot_menu(
+        self, sx: int, sy: int, left: int, top: int, width: int, height: int
+    ) -> None:
+        """Close a context menu left open by a failed/aborted loot attempt."""
+        feed = getattr(self, "feed", None)
+        if feed is None:
+            return
+        snapshot = feed.read()
+        menu = getattr(snapshot, "menu", None) if snapshot is not None else None
+        if menu is not None and getattr(menu, "entries", ()):
+            self._cancel_loot_menu(snapshot, menu, sx, sy, left, top, width, height)
+
+    def _click_open_take_row(
+        self,
+        item_name: str,
+        item_id: int,
+        snapshot: Any,
+        menu: Any,
+        row: int,
+        sx: int,
+        sy: int,
+        left: int,
+        top: int,
+        width: int,
+        height: int,
+        probe_speed: float,
+    ) -> bool | None:
+        """Click an observed Take row immediately.
+
+        Returns ``True`` when the row click was sent, ``False`` when the click
+        itself failed, and ``None`` when the menu vanished or changed before
+        the click (the caller should right-click again).
+        """
+        feed = getattr(self, "feed", None)
+        fresh = feed.read() if feed is not None else None
+        fresh_menu = getattr(fresh, "menu", None) if fresh is not None else None
+        if fresh_menu is not None and getattr(fresh_menu, "entries", ()):
+            fresh_row = self._take_menu_row(fresh, item_name, item_id)
+            if fresh_row is None:
+                self._cancel_loot_menu(
+                    fresh, fresh_menu, sx, sy, left, top, width, height
+                )
+                return None
+            snapshot, menu, row = fresh, fresh_menu, fresh_row
+        elif fresh is not None and bool(getattr(fresh, "menu_supported", False)):
+            # OSRS/RuneLite closes a context menu as soon as the real OS
+            # pointer is outside the menu box, and posted background input
+            # never moves the real cursor.  Re-open the menu instead of
+            # clicking where the row used to be.
+            return None
+        click_x, click_y = self._loot_menu_click_point(
+            snapshot, menu, row, sx, sy, left, top, width, height
+        )
+        # No human pause here: the context menu disappears quickly when the
+        # real cursor is elsewhere, so click the row immediately (the pacing
+        # already sits in the hover path, settle and right-click press).
+        return self._fast_menu_click(click_x, click_y, probe_speed)
 
     def _click_loot_at(
         self,
@@ -2202,37 +2652,96 @@ class GoblinBot:
             if clicked and item is not None:
                 return self._verify_loot_picked(item)
             return clicked
-        if not self.mouse.click_current(
-            "right",
-            dwell=self.policy.loot_click_dwell,
-            hold=self.policy.hold,
-        ):
-            return False
-        if not self._sleep(self.rng.uniform(0.07, 0.14)):
-            return False
-        found = self._wait_loot_menu_entry(item_name, item_id)
-        if found is not None:
-            snapshot, menu, row = found
-            click_x, click_y = self._loot_menu_click_point(
-                snapshot, menu, row, sx, sy, left, top, width, height
+        attempts = 3
+        for attempt in range(attempts):
+            if self._stopping():
+                return False
+            if not self.mouse.click_current(
+                "right",
+                dwell=self.policy.loot_click_dwell,
+                hold=self.policy.loot_right_click_hold,
+            ):
+                return False
+            # Poll the exported menu immediately.  Any extra post-click pause
+            # gives the game time to auto-close the menu: OSRS/RuneLite hides
+            # a context menu as soon as the real OS cursor is outside the menu
+            # box, which is always the case under posted background input.
+            status, snapshot, menu, row = self._wait_loot_menu_entry(
+                item_name, item_id, timeout=0.35
             )
-        else:
-            # OSRS/RuneLite context menu fallback for an older plugin jar:
-            # top edge at the click, "Choose Option" header ~19 px, then the
-            # first entry row at about +23..+31 px.
+            if status == "row":
+                clicked = self._click_open_take_row(
+                    item_name,
+                    item_id,
+                    snapshot,
+                    menu,
+                    row,
+                    sx,
+                    sy,
+                    left,
+                    top,
+                    width,
+                    height,
+                    probe_speed,
+                )
+                if clicked is None:
+                    # Menu vanished or its rows changed before the click;
+                    # re-open it right away instead of wasting the loot wait.
+                    if attempt + 1 >= attempts or not self._sleep(
+                        self.rng.uniform(0.03, 0.08)
+                    ):
+                        return False
+                    continue
+                if not clicked:
+                    return False
+                if item is None:
+                    return True
+                # The character may have to walk to the drop after choosing
+                # Take (common when the killed monster drifted a few tiles),
+                # so scale the pickup confirmation window with the distance.
+                distance = float(getattr(item, "distance", 0) or 0)
+                pickup_timeout = max(3.0, min(8.0, 1.5 + 0.85 * distance))
+                verified = self._verify_loot_picked(item, timeout=pickup_timeout)
+                if not verified:
+                    # Close any menu still open so the retry right-clicks
+                    # cleanly.
+                    self._cancel_open_loot_menu(sx, sy, left, top, width, height)
+                return verified
+            if status == "other":
+                # A monster or another entity is under the cursor and the menu
+                # has no Take row for our item (e.g. a cow standing on the
+                # drop).  Cancel instead of blind-clicking a row or the ground.
+                self._cancel_loot_menu(snapshot, menu, sx, sy, left, top, width, height)
+                return False
+            if bool(getattr(snapshot, "menu_supported", False)) or (
+                snapshot is None and getattr(self, "feed", None) is not None
+            ):
+                # Current plugin exports menus but none was observed: the
+                # right-click may not have registered or the menu closed
+                # before the plugin sampled it.  Retry the right-click
+                # quickly; never blind-click an offset row with this jar.
+                if attempt + 1 >= attempts or not self._sleep(
+                    self.rng.uniform(0.03, 0.08)
+                ):
+                    return False
+                continue
+            # OSRS/RuneLite context menu fallback for an older plugin jar (or
+            # no Target Lens feed at all): top edge at the click, "Choose
+            # Option" header ~19 px, then the first entry row at about
+            # +23..+31 px.
+            if snapshot is None and not self._sleep(
+                self.rng.uniform(*self.policy.loot_menu_delay)
+            ):
+                return False
             click_x = min(left + width - 2, sx + self.rng.randint(12, 22))
             click_y = min(top + height - 2, sy + self.rng.randint(23, 31))
-        clicked = bool(
-            self.mouse.click(
-                click_x,
-                click_y,
-                button="left",
-                speed=max(1.8, probe_speed),
-            )
-        )
-        if clicked and item is not None:
-            return self._verify_loot_picked(item)
-        return clicked
+            clicked = self._fast_menu_click(click_x, click_y, probe_speed)
+            if clicked and item is not None:
+                distance = float(getattr(item, "distance", 0) or 0)
+                pickup_timeout = max(3.0, min(8.0, 1.5 + 0.85 * distance))
+                return self._verify_loot_picked(item, timeout=pickup_timeout)
+            return clicked
+        return False
 
     def _wait_and_loot(self, kx: int, ky: int, width: int, height: int) -> None:
         """Loot after a kill; optionally wait for drops and right-click Take."""
@@ -2251,12 +2760,14 @@ class GoblinBot:
             if picked:
                 if not wait_enabled or timeout <= 0.0:
                     return
+                if not self._sleep(self.rng.uniform(0.32, 0.55)):
+                    return
                 # Give any remaining drops a brief moment, then stop waiting
                 # once a poll finds nothing new (bounded retries, not forever).
                 for _round in range(3):
                     if self._stopping() or time.monotonic() >= deadline:
                         return
-                    if not self._sleep(self.rng.uniform(0.22, 0.38)):
+                    if not self._sleep(self.rng.uniform(0.38, 0.65)):
                         return
                     before = self.stats.loots
                     self._try_loot(kx, ky, width, height)
@@ -2265,7 +2776,7 @@ class GoblinBot:
                 return
             if not wait_enabled or time.monotonic() >= deadline:
                 return
-            if not self._sleep(self.rng.uniform(0.18, 0.32)):
+            if not self._sleep(self.rng.uniform(0.32, 0.55)):
                 return
 
     def _try_loot(self, kx: int, ky: int, width: int, height: int) -> None:
@@ -2315,13 +2826,39 @@ class GoblinBot:
             return
         # Minimap red dots are ground items: no red dot near the player -> no
         # loot here, so don't move the mouse over a grid of empty tiles.
+        fallback_snapshot = self.feed.read() if self.use_plugin_feed else None
         if self.use_minimap:
             try:
                 loot_frame = self.capture.grab()
             except RuntimeError:
                 return
+<<<<<<< Updated upstream
             view, _cx, _cy, _cw, _ch = self._canvas_view(loot_frame, width, height)
             item_dots = detect_item_dots(view, self.layout)
+=======
+            dot_canvas: dict[str, object] = {}
+            if (
+                fallback_snapshot is not None
+                and fallback_snapshot.canvas_screen is not None
+                and int(fallback_snapshot.canvas_w) > 0
+                and int(fallback_snapshot.canvas_h) > 0
+            ):
+                dot_canvas = {
+                    "canvas_offset": (
+                        int(fallback_snapshot.canvas_screen[0]) - int(left),
+                        int(fallback_snapshot.canvas_screen[1]) - int(top),
+                    ),
+                    "canvas_size": (
+                        int(fallback_snapshot.canvas_w),
+                        int(fallback_snapshot.canvas_h),
+                    ),
+                }
+            item_dots = detect_item_dots(
+                loot_frame,
+                self._effective_layout(fallback_snapshot),
+                **dot_canvas,
+            )
+>>>>>>> Stashed changes
             if not any(dot.distance <= self.minimap_item_radius for dot in item_dots):
                 if self._loot_gate_logged < 3:
                     self._loot_gate_logged += 1
@@ -2329,7 +2866,11 @@ class GoblinBot:
                         "minimap shows no red item dot near the player - skipping loot probes"
                     )
                 return
+<<<<<<< Updated upstream
         exclude = self._layout_exclusions(width, height)
+=======
+        exclude = self._layout_exclusions(fallback_snapshot, left, top, width, height)
+>>>>>>> Stashed changes
 
         def excluded(px: int, py: int) -> bool:
             return any(x1 <= px < x2 and y1 <= py < y2 for x1, y1, x2, y2 in exclude)
@@ -2384,7 +2925,11 @@ class GoblinBot:
             for _attempt in range(3):
                 if picked >= max_pickups or self._stopping() or not self._focus_ok():
                     break
-                if not self.mouse.hover(px + left, py + top):
+                if not self.mouse.hover(
+                    px + left,
+                    py + top,
+                    speed=self.rng.uniform(*self.policy.loot_hover_speed),
+                ):
                     return
                 time.sleep(self.rng.uniform(*self.policy.loot_hover_settle))
                 try:
@@ -2446,7 +2991,11 @@ class GoblinBot:
             or not (cx <= point[0] < cx + cw and cy <= point[1] < cy + ch)
         ):
             return False, npc.name
+<<<<<<< Updated upstream
         exclude = self._layout_exclusions(width, height)
+=======
+        exclude = self._layout_exclusions(snapshot, left, top, width, height)
+>>>>>>> Stashed changes
         if in_zones(point[0], point[1], exclude):
             return False, npc.name
         sx = int(screen_point[0]) + self.rng.randint(-2, 2)
@@ -2676,6 +3225,45 @@ class GoblinBot:
         )
         self._wait_and_loot(kx, ky, width, height)
 
+    def _reach_fail_counts(self, frame: np.ndarray) -> tuple[int, int]:
+        """Count ``I can't reach that!`` lines in the (logical) chatbox."""
+        watcher = getattr(self, "chat_watcher", None)
+        if watcher is None:
+            return (0, 0)
+        snapshot = None
+        if getattr(self, "use_plugin_feed", False):
+            try:
+                snapshot = self.feed.read()
+            except Exception:  # noqa: BLE001 - optional telemetry
+                snapshot = None
+        layout = self._effective_layout(snapshot)
+        canvas_offset: tuple[int, int] | None = None
+        canvas_size: tuple[int, int] | None = None
+        rect = self._refresh_offset()
+        if (
+            rect is not None
+            and snapshot is not None
+            and snapshot.canvas_screen is not None
+            and int(getattr(snapshot, "canvas_w", 0) or 0) > 0
+            and int(getattr(snapshot, "canvas_h", 0) or 0) > 0
+        ):
+            cw, ch = int(snapshot.canvas_w), int(snapshot.canvas_h)
+            ox = int(snapshot.canvas_screen[0]) - int(rect[0])
+            oy = int(snapshot.canvas_screen[1]) - int(rect[1])
+            if ox >= 0 and oy >= 0 and ox + cw <= rect[2] and oy + ch <= rect[3]:
+                canvas_offset = (ox, oy)
+                canvas_size = (cw, ch)
+        try:
+            return watcher.reach_fail_counts(
+                frame,
+                layout,
+                canvas_offset=canvas_offset,
+                canvas_size=canvas_size,
+            )
+        except TypeError:
+            # Older/custom watcher objects only accept (frame, layout).
+            return watcher.reach_fail_counts(frame, self.layout)
+
     def _handle_target(
         self,
         target: VerifiedTarget,
@@ -2697,7 +3285,7 @@ class GoblinBot:
                 max(0.045, self.policy.dwell[1] * 0.5),
             )
         else:
-            reaction = self.policy.reaction_delay(self.rng)
+            reaction = self._reaction_delay()
             dwell = self.policy.dwell
         if not self._sleep(reaction):
             return False
@@ -2755,9 +3343,16 @@ class GoblinBot:
                     f"target #{target.npc_index} moved before click - re-acquiring"
                 )
                 return False
+<<<<<<< Updated upstream
             exclusions = self._layout_exclusions(width, height)
             cx, cy, cw, ch = self._canvas_rect(width, height)
             if not (cx <= point[0] < cx + cw and cy <= point[1] < cy + ch) or in_zones(
+=======
+            exclusions = self._layout_exclusions(
+                fresh_snapshot, left, top, width, height
+            )
+            if not (0 <= point[0] < width and 0 <= point[1] < height) or in_zones(
+>>>>>>> Stashed changes
                 point[0], point[1], exclusions
             ):
                 self.log(
@@ -2833,10 +3428,16 @@ class GoblinBot:
                     "- re-acquiring"
                 )
                 return False
+<<<<<<< Updated upstream
         before_counts = None
         if before_frame is not None:
             view, _cx, _cy, _cw, _ch = self._canvas_view(before_frame, width, height)
             before_counts = self.chat_watcher.reach_fail_counts(view, self.layout)
+=======
+        before_counts = (
+            self._reach_fail_counts(before_frame) if before_frame is not None else None
+        )
+>>>>>>> Stashed changes
         if not self.mouse.click_current("left", dwell=dwell, hold=self.policy.hold):
             self.log("click aborted (mouse guard)")
             return False
@@ -2857,8 +3458,12 @@ class GoblinBot:
         except RuntimeError:
             after_frame = None
         if have_after and after_frame is not None:
+<<<<<<< Updated upstream
             view, _cx, _cy, _cw, _ch = self._canvas_view(after_frame, width, height)
             after_counts = self.chat_watcher.reach_fail_counts(view, self.layout)
+=======
+            after_counts = self._reach_fail_counts(after_frame)
+>>>>>>> Stashed changes
             if self.chat_watcher.new_reach_failure(before_counts, after_counts):
                 self._unreachable.append(
                     (float(click_x), float(click_y), time.monotonic() + 60.0)
@@ -2895,13 +3500,13 @@ class GoblinBot:
         self._break_wait_logged = False
         self._kills_since_bank = 0
         self._bank_disabled = False
+        self._last_selection_clear = 0.0
         self.breaks = BreakScheduler(self.rng, self.policy)
         idle_scans = 0
         if self.bank_after_kills > 0:
             self.log(
-                f"banking: automatic nearest-bank trip after every "
-                f"{self.bank_after_kills} kill(s) - walk to nearest bank, "
-                "deposit loot, return"
+                f"banking: automatic nearest-bank trip after "
+                f"{self.bank_after_kills} kill(s) or when the inventory is full"
             )
         self.log(
             f"bot loop started (target: {self.monster_display}) - press F12 to stop"
@@ -3035,7 +3640,10 @@ class GoblinBot:
                         break
                     continue
                 self.stats.scans += 1
+<<<<<<< Updated upstream
                 exclude = self._layout_exclusions(width, height)
+=======
+>>>>>>> Stashed changes
                 feed_active = False
                 feed_snapshot: FeedSnapshot | None = None
                 if self.use_plugin_feed:
@@ -3043,6 +3651,9 @@ class GoblinBot:
                     feed_active = bool(
                         feed_snapshot is not None and feed_snapshot.logged_in
                     )
+                exclude = self._layout_exclusions(
+                    feed_snapshot, left, top, width, height
+                )
                 if feed_active and feed_snapshot is not None:
                     self._remember_start(feed_snapshot)
                 if feed_active and not self._feed_active:
@@ -3117,6 +3728,21 @@ class GoblinBot:
                         if not self._sleep(self.policy.between_kills(self.rng)):
                             break
                         continue
+                    if (
+                        boxes_seen
+                        and time.monotonic()
+                        - getattr(self, "_last_selection_clear", 0.0)
+                        > 3.0
+                        and self._clear_selected_item()
+                    ):
+                        self._last_selection_clear = time.monotonic()
+                        self.log(
+                            "attack: hover tooltips did not show Attack - cleared "
+                            "any selected item (Escape) and retrying"
+                        )
+                        if not self._sleep(self.rng.uniform(0.12, 0.22)):
+                            break
+                        continue
                     if feed_snapshot is not None and self._try_open_gate(
                         feed_snapshot, left, top, width, height, exclude
                     ):
@@ -3161,12 +3787,38 @@ class GoblinBot:
                 ax, ay = player_anchor(None, canvas_cw, canvas_ch)
                 anchor = (float(canvas_cx + ax), float(canvas_cy + ay))
                 if minimap_on:
+<<<<<<< Updated upstream
                     canvas_frame, _cx, _cy, _cw, _ch = self._canvas_view(
                         frame, width, height
                     )
                     npc_dots = detect_npc_dots(canvas_frame, self.layout)
                     ax, ay = player_anchor(canvas_frame, canvas_cw, canvas_ch)
                     anchor = (float(canvas_cx + ax), float(canvas_cy + ay))
+=======
+                    dot_canvas: dict[str, object] = {}
+                    if (
+                        feed_snapshot is not None
+                        and feed_snapshot.canvas_screen is not None
+                        and int(feed_snapshot.canvas_w) > 0
+                        and int(feed_snapshot.canvas_h) > 0
+                    ):
+                        dot_canvas = {
+                            "canvas_offset": (
+                                int(feed_snapshot.canvas_screen[0]) - int(left),
+                                int(feed_snapshot.canvas_screen[1]) - int(top),
+                            ),
+                            "canvas_size": (
+                                int(feed_snapshot.canvas_w),
+                                int(feed_snapshot.canvas_h),
+                            ),
+                        }
+                    npc_dots = detect_npc_dots(
+                        frame,
+                        self._effective_layout(feed_snapshot),
+                        **dot_canvas,
+                    )
+                    anchor = player_anchor(frame, width, height)
+>>>>>>> Stashed changes
                     nearest_npc, npc_in_front = choose_npc_dot(
                         npc_dots,
                         self.minimap_near_radius,

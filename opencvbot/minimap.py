@@ -21,7 +21,7 @@ import cv2
 import numpy as np
 
 from opencvbot.candidates import Candidate
-from opencvbot.layout import minimap_geometry
+from opencvbot.layout import minimap_geometry, minimap_geometry_in_canvas
 
 #: A dot closer than this (minimap pixels) to the player marker counts as
 #: "nearby".  The usable minimap radius is ~78 px (circle radius 82 minus the
@@ -97,10 +97,29 @@ def _dot_mask(frame: np.ndarray, kind: str) -> np.ndarray:
     return (red >= 210) & (green <= 85) & (blue <= 85)
 
 
-def _detect_dots(frame: np.ndarray, layout: str, kind: str) -> list[MinimapDot]:
+def _detect_dots(
+    frame: np.ndarray,
+    layout: str,
+    kind: str,
+    *,
+    canvas_offset: tuple[int, int] | None = None,
+    canvas_size: tuple[int, int] | None = None,
+) -> list[MinimapDot]:
     _require_frame(frame)
     height, width = frame.shape[:2]
     cx, cy, radius = minimap_geometry(width, height, layout)
+    if (
+        canvas_offset is not None
+        and canvas_size is not None
+        and int(canvas_size[0]) > 0
+        and int(canvas_size[1]) > 0
+    ):
+        cx, cy, radius = minimap_geometry_in_canvas(
+            int(canvas_size[0]),
+            int(canvas_size[1]),
+            (int(canvas_offset[0]), int(canvas_offset[1])),
+            layout=layout,
+        )
     x0 = max(0, cx - radius)
     x1 = min(width, cx + radius + 1)
     y0 = max(0, cy - radius)
@@ -137,14 +156,38 @@ def _detect_dots(frame: np.ndarray, layout: str, kind: str) -> list[MinimapDot]:
     return dots
 
 
-def detect_npc_dots(frame: np.ndarray, layout: str = "auto") -> list[MinimapDot]:
+def detect_npc_dots(
+    frame: np.ndarray,
+    layout: str = "auto",
+    *,
+    canvas_offset: tuple[int, int] | None = None,
+    canvas_size: tuple[int, int] | None = None,
+) -> list[MinimapDot]:
     """Yellow NPC/monster dots on the minimap, nearest first."""
-    return _detect_dots(frame, layout, "npc")
+    return _detect_dots(
+        frame,
+        layout,
+        "npc",
+        canvas_offset=canvas_offset,
+        canvas_size=canvas_size,
+    )
 
 
-def detect_item_dots(frame: np.ndarray, layout: str = "auto") -> list[MinimapDot]:
+def detect_item_dots(
+    frame: np.ndarray,
+    layout: str = "auto",
+    *,
+    canvas_offset: tuple[int, int] | None = None,
+    canvas_size: tuple[int, int] | None = None,
+) -> list[MinimapDot]:
     """Red ground-item dots on the minimap, nearest first."""
-    return _detect_dots(frame, layout, "item")
+    return _detect_dots(
+        frame,
+        layout,
+        "item",
+        canvas_offset=canvas_offset,
+        canvas_size=canvas_size,
+    )
 
 
 def near_dots(

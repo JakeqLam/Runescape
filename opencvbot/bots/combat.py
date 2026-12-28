@@ -248,7 +248,7 @@ SPEC = BotSpec(
             label="Bank after kills",
             kind="int",
             default="25",
-            help="After this many confirmed kills, automatically walk to the nearest supported ground-floor bank, deposit the inventory and return (0 = off; runs between fights, never during one).",
+            help="After this many confirmed kills, or when the inventory becomes full (requires the updated Target Lens plugin feed), automatically walk to the nearest supported ground-floor bank, deposit the inventory and return (0 = banking off; runs between fights, never during one).",
         ),
         OptionField(
             key="kill_radius",

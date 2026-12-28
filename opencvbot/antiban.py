@@ -320,10 +320,17 @@ class AntibanPolicy:
     settle: tuple[float, float] = (0.035, 0.11)
     fight_wait: tuple[float, float] = (3.6, 4.9)
     retry_wait: tuple[float, float] = (1.1, 1.9)
-    loot_delay: tuple[float, float] = (0.20, 0.45)
-    loot_hover_settle: tuple[float, float] = (0.09, 0.17)
-    loot_click_dwell: tuple[float, float] = (0.05, 0.13)
-    post_loot: tuple[float, float] = (0.45, 0.8)
+    loot_delay: tuple[float, float] = (0.45, 0.95)
+    loot_hover_speed: tuple[float, float] = (0.65, 0.90)
+    loot_hover_settle: tuple[float, float] = (0.16, 0.32)
+    loot_click_dwell: tuple[float, float] = (0.08, 0.16)
+    loot_right_click_hold: tuple[float, float] = (0.05, 0.10)
+    loot_menu_delay: tuple[float, float] = (0.16, 0.28)
+    loot_menu_select_delay: tuple[float, float] = (0.14, 0.24)
+    loot_failed_retry: tuple[float, float] = (0.30, 0.55)
+    post_loot: tuple[float, float] = (0.55, 1.05)
+    loot_pause_chance: float = 0.22
+    loot_pause: tuple[float, float] = (0.9, 1.8)
     retry_hover_settle: tuple[float, float] = (0.08, 0.16)
     post_kill: tuple[float, float] = (0.35, 1.0)
     long_pause_chance: float = 0.12
@@ -477,6 +484,24 @@ class HumanMouse:
         wininput.click(
             button, hold=_u(self.rng, hold if hold is not None else self.policy.hold)
         )
+        return True
+
+    def click_fast(
+        self,
+        x: int,
+        y: int,
+        *,
+        button: str = "left",
+        hold: tuple[float, float] = (0.03, 0.06),
+    ) -> bool:
+        """Jump to ``(x, y)`` and click immediately (for context-menu rows)."""
+        if not self.guard():
+            return False
+        wininput.move_absolute(int(x), int(y))
+        time.sleep(0.005)
+        if not self.guard():
+            return False
+        wininput.click(button, hold=_u(self.rng, hold))
         return True
 
     def click(

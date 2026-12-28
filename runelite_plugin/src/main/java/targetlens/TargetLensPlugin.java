@@ -30,7 +30,10 @@ import net.runelite.api.GameObject;
 import net.runelite.api.GameState;
 import net.runelite.api.GroundObject;
 import net.runelite.api.IndexedObjectSet;
+import net.runelite.api.InventoryID;
+import net.runelite.api.Item;
 import net.runelite.api.ItemComposition;
+import net.runelite.api.ItemContainer;
 import net.runelite.api.Menu;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
@@ -78,6 +81,10 @@ public class TargetLensPlugin extends Plugin
 	private static final int MAX_OBJECTS = 160;
 	private static final int MAX_ITEMS = 128;
 	private static final int MAX_SCAN_RADIUS = 22;
+	// Gates/doors are navigation metadata for the walker; export them further
+	// than regular objects so a closed gate is known before the player is
+	// already pressed against the fence.
+	private static final int NAV_OBJECT_RADIUS = 40;
 	private static final long LOG_THROTTLE_NS = 30_000_000_000L;
 	// Capture NPCs at 20 Hz.  Objects/items and reachability change much less
 	// often and are cached so the client thread is not scanning the whole scene
@@ -252,6 +259,7 @@ public class TargetLensPlugin extends Plugin
 		String gameState = "UNKNOWN";
 		int canvasW;
 		int canvasH;
+		boolean resized;
 		boolean hasCanvasScreen;
 		int canvasScreenX;
 		int canvasScreenY;
@@ -266,6 +274,9 @@ public class TargetLensPlugin extends Plugin
 		int reachW;
 		int reachH;
 		String reachBits;
+		boolean hasInventory;
+		int inventoryUsed;
+		int inventorySlots;
 		PlayerInfo player;
 		List<Target> targets = new ArrayList<>();
 		List<LensObject> objects = new ArrayList<>();
@@ -383,6 +394,7 @@ public class TargetLensPlugin extends Plugin
 		snap.gameState = state == null ? "UNKNOWN" : state.name();
 		snap.canvasW = client.getCanvasWidth();
 		snap.canvasH = client.getCanvasHeight();
+		snap.resized = client.isResized();
 		snap.viewportX = client.getViewportXOffset();
 		snap.viewportY = client.getViewportYOffset();
 		snap.cameraYaw = client.getCameraYaw();
@@ -411,6 +423,33 @@ public class TargetLensPlugin extends Plugin
 		if (local == null)
 		{
 			return snap;
+		}
+		try
+		{
+			ItemContainer inventory = client.getItemContainer(InventoryID.INVENTORY);
+			Item[] inventoryItems = inventory == null ? null : inventory.getItems();
+			if (inventoryItems != null)
+			{
+				int used = 0;
+				for (Item item : inventoryItems)
+				{
+					if (item != null && item.getId() >= 0 && item.getQuantity() > 0)
+					{
+						used++;
+					}
+				}
+				snap.hasInventory = true;
+				snap.inventoryUsed = used;
+				// ItemContainer.getItems() is not guaranteed to be the full
+				// container width (it may be trimmed to the last item slot);
+				// size() is the real slot capacity (28 for the backpack).
+				snap.inventorySlots = inventory.size() > 0
+					? inventory.size() : 28;
+			}
+		}
+		catch (Throwable ignored)
+		{
+			// inventory container unavailable
 		}
 		WorldPoint playerWp = local.getWorldLocation();
 		snap.player = capturePlayer(local, snap);
@@ -872,6 +911,8 @@ public class TargetLensPlugin extends Plugin
 		}
 		Tile[][] planeTiles = tiles[plane];
 		int radius = Math.min(MAX_SCAN_RADIUS, Math.max(1, maxDistance) + 1);
+		radius = Math.max(radius, NAV_OBJECT_RADIUS);
+		int tileMaxDistance = Math.max(maxDistance, NAV_OBJECT_RADIUS);
 		int px = localPoint.getSceneX();
 		int py = localPoint.getSceneY();
 		int minX = Math.max(0, px - radius);
@@ -894,7 +935,7 @@ public class TargetLensPlugin extends Plugin
 					continue;
 				}
 				WorldPoint tileWp = tile.getWorldLocation();
-				if (tileWp == null || tileWp.distanceTo(playerWp) > maxDistance)
+				if (tileWp == null || tileWp.distanceTo(playerWp) > tileMaxDistance)
 				{
 					continue;
 				}
@@ -911,12 +952,36 @@ public class TargetLensPlugin extends Plugin
 				addObject(out, seen, tile.getGroundObject(), "ground", snap, playerWp, maxDistance, nameFilter, reach);
 			}
 		}
-		out.sort(Comparator.comparingInt((LensObject o) -> o.distance).thenComparingInt(o -> o.id));
-		if (out.size() > MAX_OBJECTS)
+		Comparator<LensObject> order =
+			Comparator.comparingInt((LensObject o) -> o.distance).thenComparingInt(o -> o.id);
+		// Keep every navigation gate/door in range even when the nearby
+		// village/forest already fills the regular object quota; otherwise a
+		// far cow-field gate can be truncated and the walker has no gate to
+		// route to.
+		List<LensObject> navigation = new ArrayList<>();
+		List<LensObject> regular = new ArrayList<>();
+		for (LensObject object : out)
 		{
-			out = new ArrayList<>(out.subList(0, MAX_OBJECTS));
+			if ("gate".equals(object.category) || "door".equals(object.category))
+			{
+				navigation.add(object);
+			}
+			else
+			{
+				regular.add(object);
+			}
 		}
-		return out;
+		navigation.sort(order);
+		regular.sort(order);
+		if (regular.size() > MAX_OBJECTS)
+		{
+			regular = new ArrayList<>(regular.subList(0, MAX_OBJECTS));
+		}
+		List<LensObject> combined = new ArrayList<>(navigation.size() + regular.size());
+		combined.addAll(navigation);
+		combined.addAll(regular);
+		combined.sort(order);
+		return combined;
 	}
 
 	private void addObject(
@@ -967,13 +1032,14 @@ public class TargetLensPlugin extends Plugin
 			{
 				return;
 			}
+			boolean navigationObject = "gate".equals(category) || "door".equals(category);
 			WorldPoint wp = object.getWorldLocation();
 			if (wp == null || wp.getPlane() != playerWp.getPlane())
 			{
 				return;
 			}
 			int distance = wp.distanceTo(playerWp);
-			if (distance > maxDistance)
+			if (distance > (navigationObject ? NAV_OBJECT_RADIUS : maxDistance))
 			{
 				return;
 			}
@@ -994,18 +1060,18 @@ public class TargetLensPlugin extends Plugin
 			}
 			int[] tile = polygonCentre(tilePoly);
 			int[] hit = clickPoint(bounds, tile);
-			if (hit == null)
-			{
-				return;
-			}
 			int cw = snap.canvasW;
 			int ch = snap.canvasH;
-			if (bounds != null && (bounds.x + bounds.width < 0 || bounds.y + bounds.height < 0
-				|| bounds.x > cw || bounds.y > ch))
-			{
-				return;
-			}
-			if (hit[0] < 2 || hit[1] < 2 || hit[0] >= cw - 2 || hit[1] >= ch - 2)
+			boolean visibleHit = hit != null
+				&& !(bounds != null
+					&& (bounds.x + bounds.width < 0 || bounds.y + bounds.height < 0
+						|| bounds.x > cw || bounds.y > ch))
+				&& hit[0] >= 2 && hit[1] >= 2 && hit[0] < cw - 2 && hit[1] < ch - 2;
+			// Gates/doors are navigation metadata: export them whenever they are
+			// in scan range even if the current camera angle puts them off-screen.
+			// The walker can then route to the correct entrance; once the object is
+			// visible its click point is included on a fresh sample.
+			if (!visibleHit && !navigationObject)
 			{
 				return;
 			}
@@ -1022,7 +1088,7 @@ public class TargetLensPlugin extends Plugin
 			int sizeX = Math.max(1, comp.getSizeX());
 			int sizeY = Math.max(1, comp.getSizeY());
 			entry.reachable = reach.objectReachable(wp.getX(), wp.getY(), sizeX, sizeY);
-			if (bounds != null)
+			if (visibleHit && bounds != null)
 			{
 				entry.hasHull = true;
 				entry.hullX = bounds.x;
@@ -1036,14 +1102,17 @@ public class TargetLensPlugin extends Plugin
 				entry.tileX = tile[0];
 				entry.tileY = tile[1];
 			}
-			entry.hasHit = true;
-			entry.hitX = hit[0];
-			entry.hitY = hit[1];
-			if (snap.hasCanvasScreen)
+			if (visibleHit)
 			{
-				entry.hasScreen = true;
-				entry.screenX = hit[0] + snap.canvasScreenX;
-				entry.screenY = hit[1] + snap.canvasScreenY;
+				entry.hasHit = true;
+				entry.hitX = hit[0];
+				entry.hitY = hit[1];
+				if (snap.hasCanvasScreen)
+				{
+					entry.hasScreen = true;
+					entry.screenX = hit[0] + snap.canvasScreenX;
+					entry.screenY = hit[1] + snap.canvasScreenY;
+				}
 			}
 			out.add(entry);
 		}
@@ -1541,6 +1610,7 @@ public class TargetLensPlugin extends Plugin
 		appendString(b, snap.gameState);
 		b.append(",\"canvas\":{\"w\":").append(snap.canvasW)
 			.append(",\"h\":").append(snap.canvasH)
+			.append(",\"resized\":").append(snap.resized)
 			.append(",\"screen_x\":").append(snap.hasCanvasScreen ? snap.canvasScreenX : -1)
 			.append(",\"screen_y\":").append(snap.hasCanvasScreen ? snap.canvasScreenY : -1)
 			.append(",\"viewport_x\":").append(snap.viewportX)
@@ -1563,6 +1633,17 @@ public class TargetLensPlugin extends Plugin
 				.append(",\"bits\":");
 			appendString(b, snap.reachBits);
 			b.append('}');
+		}
+		b.append(",\"inventory\":");
+		if (!snap.hasInventory)
+		{
+			b.append("null");
+		}
+		else
+		{
+			b.append("{\"used\":").append(snap.inventoryUsed)
+				.append(",\"slots\":").append(snap.inventorySlots)
+				.append('}');
 		}
 		b.append(",\"player\":");
 		if (snap.player == null)

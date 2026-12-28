@@ -407,6 +407,12 @@ def test_combat_wait_for_loot_and_right_click_take(monkeypatch) -> None:
             self.clicks.append((x, y, button))
             return True
 
+        def click_fast(
+            self, x: int, y: int, *, button: str = "left", **_kw: object
+        ) -> bool:
+            self.clicks.append((x, y, button))
+            return True
+
     bot = object.__new__(GoblinBot)
     bot.policy = AntibanPolicy()
     bot.rng = random.Random(3)
