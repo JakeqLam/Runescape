@@ -213,6 +213,45 @@ def test_real_live_login_fixtures_classify_play_now_and_legacy_choice() -> None:
         handler.login()
 
 
+def test_shared_session_state_mapping_and_feed_override():
+    from opencvbot.session import (
+        GameClient,
+        classify_session_state,
+        detect_session_state,
+        select_game_client,
+    )
+
+    for state in ("play_now", "disconnected", "lobby", "in_game", "logout_panel"):
+        result = detect_session_state(_frame(state))
+        assert result.effective_state == state
+        assert result.visual_state == state
+        assert result.logged_in is (state in {"in_game", "logout_panel"})
+        assert result.confidence > 0.0
+        assert result.guidance
+    unknown = detect_session_state(_frame("unknown"))
+    assert unknown.logged_in is None
+    assert "indeterminate_state_abstained" in unknown.diagnostics
+    snapshot_lost = _snapshot("CONNECTION_LOST")
+    lost = classify_session_state("connecting", snapshot=snapshot_lost)
+    assert lost.effective_state == "disconnected"
+    assert lost.feed_used is True
+    snapshot_in = _snapshot("LOGGED_IN", logged_in=True)
+    logged_in = classify_session_state("unknown", snapshot=snapshot_in)
+    assert logged_in.effective_state == "in_game" and logged_in.logged_in is True
+    # Direct visual state wins over transient feed state.
+    direct = classify_session_state("play_now", snapshot=snapshot_in)
+    assert direct.effective_state == "play_now" and direct.feed_used is False
+
+    clients = [
+        GameClient(1, "RuneLite - Alice", 1001, (0, 0, 800, 600), "Alice"),
+        GameClient(2, "RuneLite - Bob", 1002, (900, 0, 800, 600), "Bob"),
+    ]
+    assert select_game_client(clients, pid=1002).hwnd == 2
+    assert select_game_client(clients, hwnd=1).pid == 1001
+    assert select_game_client(clients, title_hint="alice").hwnd == 1
+    assert select_game_client(clients, pid=9999) is None
+
+
 def test_live_fixture_metadata_hashes_and_expected_states() -> None:
     metadata = json.loads(
         (FIXTURES / "login_observations.json").read_text(encoding="utf-8")

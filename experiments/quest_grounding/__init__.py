@@ -12,6 +12,7 @@ from .contracts import (
     ProviderEvidence,
     Rect,
     SpatialObservation,
+    WorldObservation,
     clamp_confidence,
     sha256_frame,
     sha256_payload,
@@ -20,6 +21,7 @@ from .dialogue import DialogueObserver
 from .entities import FrozenGoblinEntityObserver
 from .inventory import InventoryObserver, detect_inventory_panel
 from .spatial import SpatialObserver
+from .world import WorldObserver
 
 __all__ = [
     "DialogueObservation",
@@ -34,6 +36,8 @@ __all__ = [
     "Rect",
     "SpatialObservation",
     "SpatialObserver",
+    "WorldObservation",
+    "WorldObserver",
     "build_qh_observation",
     "clamp_confidence",
     "detect_inventory_panel",

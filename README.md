@@ -142,3 +142,6 @@ powershell -ExecutionPolicy Bypass -File opencvbot\build_exe.ps1           # aft
 
 Live-window tests skip when RuneLite is closed or minimised; run them with the
 client open when touching window capture, clicks or hover detection.
+
+- [`docs/research/ti-003-shared-session.md`](docs/research/ti-003-shared-session.md)
+- [`docs/research/ti-004-continuous-curriculum.md`](docs/research/ti-004-continuous-curriculum.md)

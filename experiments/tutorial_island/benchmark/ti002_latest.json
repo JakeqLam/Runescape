@@ -1,0 +1,402 @@
+{
+  "schema_version": 1,
+  "experiment": {
+    "id": "ti-002-tutorial-island-evaluation-v1",
+    "version": "1.0.0",
+    "title": "TI-002 Tutorial Island perception and reasoning evaluation",
+    "baseline_commit": "a2f55c2",
+    "baseline_note": "TI-002 compared against TI-001 commit a2f55c2; TI-001 benchmark/regression artifacts remain frozen and unchanged.",
+    "scope": "Real recorded SuperHehe frames, real OSRS chatbox OCR calibration frames, and replayed QH-001 decisions. No automated live-game control."
+  },
+  "world_and_panel": {
+    "world": {
+      "frames": [
+        {
+          "frame_id": "superhehe_001",
+          "expected_logged_in": true,
+          "predicted_logged_in": true,
+          "predicted_visual_state": "logout_panel",
+          "predicted_game_state": "logged_in",
+          "available": true,
+          "correct": true,
+          "confidence": 0.8,
+          "diagnostics": [
+            "visual_state=logout_panel",
+            "state_mapped_from_pixel_regions"
+          ]
+        },
+        {
+          "frame_id": "superhehe_login_001",
+          "expected_logged_in": false,
+          "predicted_logged_in": false,
+          "predicted_visual_state": "play_now",
+          "predicted_game_state": "play_now",
+          "available": true,
+          "correct": true,
+          "confidence": 0.9,
+          "diagnostics": [
+            "visual_state=play_now",
+            "state_mapped_from_pixel_regions"
+          ]
+        }
+      ],
+      "frame_count": 2,
+      "accuracy": 1.0,
+      "false_logged_in_claims": 0
+    },
+    "dialogue_panel": {
+      "frames": [
+        {
+          "frame_id": "superhehe_001",
+          "expected_panel_present": true,
+          "predicted_panel_present": true,
+          "correct": true,
+          "predicted_panel_rect": [
+            2,
+            331,
+            508,
+            462
+          ],
+          "manual_panel_bbox": [
+            2,
+            331,
+            508,
+            461
+          ],
+          "panel_bbox_iou": 0.992366,
+          "dialogue_abstained": true,
+          "dialogue_lines_returned": 0,
+          "diagnostics": [
+            "panel_rect=[2, 331, 508, 462]",
+            "parchment_fraction=0.668",
+            "known_template_matches=reach_fail:0",
+            "lines=5",
+            "unknown_glyphs=26/159",
+            "mean_glyph_distance=5.918",
+            "low_confidence_or_unknown_glyphs"
+          ]
+        },
+        {
+          "frame_id": "superhehe_login_001",
+          "expected_panel_present": false,
+          "predicted_panel_present": false,
+          "correct": true,
+          "predicted_panel_rect": null,
+          "manual_panel_bbox": null,
+          "panel_bbox_iou": null,
+          "dialogue_abstained": true,
+          "dialogue_lines_returned": 0,
+          "diagnostics": [
+            "panel_rect_not_detected",
+            "chatbox_panel_not_detected"
+          ]
+        }
+      ],
+      "frame_count": 2,
+      "presence_accuracy": 1.0,
+      "mean_bbox_iou": 0.992366,
+      "measured_bbox_count": 1
+    }
+  },
+  "dialogue_ocr": {
+    "baseline_without_ocr": {
+      "frames": [
+        {
+          "frame_id": "chat_no_fail",
+          "abstained": true,
+          "lines_returned": 0,
+          "text_available": false
+        },
+        {
+          "frame_id": "chat_reach_fail",
+          "abstained": true,
+          "lines_returned": 0,
+          "text_available": true
+        }
+      ],
+      "character_accuracy": 0.0,
+      "abstention_rate": 1.0
+    },
+    "cross_frame_no_fail_to_reach": {
+      "glyph_count": 337,
+      "correct_glyphs": 317,
+      "unknown_glyphs": 6,
+      "character_accuracy": 0.940653,
+      "unknown_rate": 0.017804,
+      "line_count": 8,
+      "exact_lines": 7,
+      "line_exact_accuracy": 0.875
+    },
+    "cross_frame_reach_to_no_fail": {
+      "glyph_count": 239,
+      "correct_glyphs": 203,
+      "unknown_glyphs": 11,
+      "character_accuracy": 0.849372,
+      "unknown_rate": 0.046025,
+      "line_count": 7,
+      "exact_lines": 2,
+      "line_exact_accuracy": 0.285714
+    },
+    "leave_one_line_out": {
+      "glyph_count": 576,
+      "correct_glyphs": 537,
+      "unknown_glyphs": 11,
+      "character_accuracy": 0.932292,
+      "unknown_rate": 0.019097,
+      "line_count": 15,
+      "exact_lines": 11,
+      "line_exact_accuracy": 0.733333
+    },
+    "bundled_atlas_fit_not_held_out": {
+      "frames": [
+        {
+          "frame_id": "chat_no_fail",
+          "abstained": false,
+          "confidence": 0.995501,
+          "character_accuracy": 1.0,
+          "line_count": 7,
+          "diagnostics": [
+            "lines=7",
+            "unknown_glyphs=1/239",
+            "mean_glyph_distance=0.000"
+          ]
+        },
+        {
+          "frame_id": "chat_reach_fail",
+          "abstained": false,
+          "confidence": 1.0,
+          "character_accuracy": 0.997033,
+          "line_count": 8,
+          "diagnostics": [
+            "lines=8",
+            "unknown_glyphs=0/337",
+            "mean_glyph_distance=0.000"
+          ]
+        }
+      ],
+      "note": "Calibration-fit check only; held-out accuracy is reported above."
+    },
+    "fixed_classic_tutorial_font_ood": {
+      "abstained": true,
+      "confidence": 0.462922,
+      "lines_returned": 5,
+      "diagnostics": [
+        "lines=5",
+        "unknown_glyphs=26/159",
+        "mean_glyph_distance=5.918",
+        "low_confidence_or_unknown_glyphs"
+      ],
+      "interpretation": "The chatbox font atlas does not cover the larger fixed-classic Tutorial Island dialogue serif font; the OCR abstains safely."
+    },
+    "status": "real_chatbox_ocr_measured_with_fixed_font_gap"
+  },
+  "reasoning_replay": {
+    "recorded_superhehe_001": {
+      "before_ti001": {
+        "decision_status": "blocked_unknown",
+        "active_step": null,
+        "completed_steps": [],
+        "completion": false,
+        "block_statuses": {
+          "world": "unknown",
+          "inventory": "unknown",
+          "entities": "unknown",
+          "spatial": "unknown",
+          "dialogue": "unknown"
+        },
+        "world_perception": null,
+        "dialogue_panel_present": true,
+        "dialogue_lines": [],
+        "diagnostic_codes": [
+          "dialogue_malformed",
+          "entities_malformed",
+          "inventory_malformed",
+          "objective_precondition_unknown",
+          "spatial_malformed",
+          "world_malformed"
+        ]
+      },
+      "after_ti002": {
+        "decision_status": "ready",
+        "active_step": "locate_gielinor_guide",
+        "completed_steps": [],
+        "completion": false,
+        "block_statuses": {
+          "world": "known",
+          "inventory": "unknown",
+          "entities": "unknown",
+          "spatial": "unknown",
+          "dialogue": "unknown"
+        },
+        "world_perception": {
+          "available": true,
+          "logged_in": true,
+          "game_state": "logged_in",
+          "visual_state": "logout_panel",
+          "confidence": 0.8,
+          "evidence": {
+            "provider": "opencvbot_login_screen_state",
+            "provider_version": "qh002-world-1.0.0",
+            "frame_sha256": "4c9b0831e3a22d0241112848b607a29be0740ddfdc7e892d561674e85e53cfc4",
+            "coordinate_space": "client_px",
+            "captured_at_ms": 1798500000000,
+            "metadata": {
+              "visual_state": "logout_panel",
+              "canvas_width": 746,
+              "mean_brightness": 105.7,
+              "mapping": {
+                "logged_in_states": [
+                  "in_game",
+                  "logout_panel"
+                ],
+                "logged_out_states": [
+                  "disconnected",
+                  "lobby",
+                  "login_choice",
+                  "play_now"
+                ]
+              }
+            }
+          },
+          "latency_ms": 22.315,
+          "diagnostics": [
+            "visual_state=logout_panel",
+            "state_mapped_from_pixel_regions"
+          ]
+        },
+        "dialogue_panel_present": true,
+        "dialogue_lines": [],
+        "diagnostic_codes": [
+          "dialogue_malformed",
+          "entities_malformed",
+          "inventory_malformed",
+          "spatial_malformed"
+        ]
+      },
+      "world_status_known_before": false,
+      "world_status_known_after": true,
+      "completion_preserved_fail_closed": true
+    },
+    "recorded_superhehe_login_001": {
+      "before_ti001": {
+        "decision_status": "blocked_unknown",
+        "active_step": null,
+        "completed_steps": [],
+        "completion": false,
+        "block_statuses": {
+          "world": "unknown",
+          "inventory": "unknown",
+          "entities": "unknown",
+          "spatial": "unknown",
+          "dialogue": "unknown"
+        },
+        "world_perception": null,
+        "dialogue_panel_present": false,
+        "dialogue_lines": [],
+        "diagnostic_codes": [
+          "dialogue_malformed",
+          "entities_malformed",
+          "inventory_malformed",
+          "objective_precondition_unknown",
+          "spatial_malformed",
+          "world_malformed"
+        ]
+      },
+      "after_ti002": {
+        "decision_status": "blocked_preconditions",
+        "active_step": null,
+        "completed_steps": [],
+        "completion": false,
+        "block_statuses": {
+          "world": "known",
+          "inventory": "unknown",
+          "entities": "unknown",
+          "spatial": "unknown",
+          "dialogue": "unknown"
+        },
+        "world_perception": {
+          "available": true,
+          "logged_in": false,
+          "game_state": "play_now",
+          "visual_state": "play_now",
+          "confidence": 0.9,
+          "evidence": {
+            "provider": "opencvbot_login_screen_state",
+            "provider_version": "qh002-world-1.0.0",
+            "frame_sha256": "22cd41314de05e8d0083519d777d6b052e246e14ffe6c9c758b6cda32dfa18d8",
+            "coordinate_space": "client_px",
+            "captured_at_ms": 1798500000000,
+            "metadata": {
+              "visual_state": "play_now",
+              "canvas_width": 765,
+              "mean_brightness": 128.7,
+              "mapping": {
+                "logged_in_states": [
+                  "in_game",
+                  "logout_panel"
+                ],
+                "logged_out_states": [
+                  "disconnected",
+                  "lobby",
+                  "login_choice",
+                  "play_now"
+                ]
+              }
+            }
+          },
+          "latency_ms": 25.073,
+          "diagnostics": [
+            "visual_state=play_now",
+            "state_mapped_from_pixel_regions"
+          ]
+        },
+        "dialogue_panel_present": false,
+        "dialogue_lines": [],
+        "diagnostic_codes": [
+          "dialogue_malformed",
+          "entities_malformed",
+          "inventory_malformed",
+          "objective_precondition_false",
+          "spatial_malformed"
+        ]
+      }
+    }
+  },
+  "capture_blocked": {
+    "status": "required_missing_real_guide_frames",
+    "blocking_reason": "SuperHehe is at the login screen and no manually operated real Gielinor Guide welcome/experience/settings dialogue frames are available; no synthetic perception evidence was substituted."
+  },
+  "limitations": [
+    "Real world-state accuracy covers two bundled SuperHehe frames (one in-game logout panel and one login screen); additional real login fixtures are covered by unit tests, not this bundle.",
+    "Chatbox OCR is measured on real resumable-level chatbox fixtures; the fixed-classic Tutorial Island dialogue serif font is out-of-distribution and the OCR abstains rather than claiming recognition.",
+    "The OCR held-out metrics are character-level on real chatbox lines; word/option semantics and Gielinor Guide dialogue topics remain unmeasured until real guide frames exist.",
+    "The SuperHehe Moving-on frame advances only to QH-001 ready/locate_gielinor_guide with world known; entity/dialogue evidence is still unknown so objective completion remains false."
+  ],
+  "aggregate": {
+    "world_real_frame_accuracy": 1.0,
+    "world_false_logged_in_claims": 0,
+    "dialogue_panel_presence_accuracy": 1.0,
+    "dialogue_panel_mean_bbox_iou": 0.992366,
+    "ocr_baseline_character_accuracy": 0.0,
+    "ocr_baseline_abstention_rate": 1.0,
+    "ocr_heldout_loo_character_accuracy": 0.932292,
+    "ocr_heldout_loo_line_exact_accuracy": 0.733333,
+    "ocr_cross_frame_no_fail_to_reach_accuracy": 0.940653,
+    "ocr_cross_frame_reach_to_no_fail_accuracy": 0.849372,
+    "ocr_fixed_tutorial_font_abstained": true,
+    "real_frame_world_known_before": false,
+    "real_frame_world_known_after": true,
+    "real_frame_decision_status_before": "blocked_unknown",
+    "real_frame_decision_status_after": "ready",
+    "real_frame_active_step_after": "locate_gielinor_guide",
+    "real_frame_completion_before": false,
+    "real_frame_completion_after": false,
+    "real_frame_completion_fail_closed": true,
+    "real_guide_stage_perception_measured": false
+  },
+  "regression": {
+    "status": "passed",
+    "path": "ti002_baseline.json",
+    "mismatches": []
+  }
+}

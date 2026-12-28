@@ -1,6 +1,6 @@
 # Tutorial Island Agent Lab (TI-001)
 
-Standalone read-only Tutorial Island application. It **does not perform automated gameplay input**; live observations are captured from a human-operated RuneLite window, and all quest progression comes from QH-001 independent predicates over QH-002-grounded observations. Cook's Assistant remains a separate future transfer benchmark.
+Standalone Tutorial Island application. Live observation is read-only; the only input-capable workflow is an explicit, confirmed, user-initiated login action using the shared OpenCVBot login handler (no credential entry, no automated gameplay/quest actions). Live observations are captured from a human-operated RuneLite window, and all quest progression comes from QH-001 independent predicates over QH-002-grounded observations. Cook's Assistant remains a separate future transfer benchmark.
 
 ## Ownership and isolation
 
@@ -8,6 +8,55 @@ Standalone read-only Tutorial Island application. It **does not perform automate
 - Isolated datasets/curriculum/reference/capture plan/benchmark: `experiments/tutorial_island/`
 - Independent writable workspace: `%TUTORIAL_ISLAND_DATA%`, else `%LOCALAPPDATA%\Tutorial Island Agent Lab\data` for the frozen exe, else repo `tutorial_island_data/` from source (ignored). Do not store user data in the exe bundle.
 - Shared reused components: `experiments/quest_harness/` (QH-001 reasoning), `experiments/quest_grounding/` (QH-002 read-only observers/adapter), `opencvbot/layout.py` / `chat.py` / `minimap.py` / `win32.py` (window/capture/UI sensing). No models/OCR baselines were changed.
+
+## TI-002 additions (2026-12-28)
+
+- Pixel world-state observer (`WorldObserver`) supplies QH-001 `world.logged_in`
+  from real login/game frames with abstention on indeterminate screens.
+- `DialogueObserver` reports the dialogue/chat panel rectangle; an optional
+  clean-room chatbox OCR (`opencvbot/chat_ocr.py`) is calibrated from real
+  chatbox fixtures and abstains on the fixed-classic Tutorial Island serif
+  font until dedicated validated data exists.
+- Read-only live capture CLI writes into the independent data workspace:
+  `python -m tutorialisland --capture-window --title SuperHehe --full-client --result-output capture.json`
+  (also `--run-ti002`, `--smoke-test`).
+- TI-002 evaluation metrics live in
+  `experiments/tutorial_island/benchmark/ti002_{latest,baseline}.json` and
+  `ti002_report.md`; see `docs/research/ti-002-quest-helper-integration.md`.
+- Real SuperHehe login negative frame and chatbox OCR calibration frames are
+  hash-verified in `experiments/tutorial_island/manifest.json` (11 files,
+  manifest v1.2.0). Real Gielinor Guide welcome/experience/settings frames are
+  still required; the capture plan remains blocked.
+
+## TI-004 continuous curriculum additions (2026-12-28)
+
+- Normal chatbox chrome is distinguished from NPC dialogue modals: normal
+  system/player chat OCR produces non-active dialogue and cannot falsely match
+  Gielinor Guide topics (real-frame spurious `guide_welcome` topic eliminated).
+- Shared panel detection consolidated in `opencvbot.chat.detect_chat_panel_rect`
+  and used by QH-002 observer, ChatOcr and atlas builder.
+- Added offline `tutorialisland/execution.py` action-intent planner and
+  `--run-ti004`; authorized simulation scores 11/11 expected safe actions (0
+  unsafe), full-success completed and negative episodes fail closed.
+- Real chatbox calibration frames are annotated with explicit non-modal chatbox
+  modality in manifest v1.3.0 (11 hash-verified files).
+- Real Gielinor Guide capture remains blocked by SuperHehe being at the login
+  screen; see `docs/research/ti-004-continuous-curriculum.md`.
+
+## TI-003 shared session additions (2026-12-28)
+
+- Shared `opencvbot/session.py` is now the single source of truth for auth
+  screen classification, `SessionState`, canvas geometry and game-client
+  discovery/selection; OpenCVBot login handler, QH-002 `WorldObserver` and TI
+  all delegate to it.
+- TI GUI shows shared session state, exposes a read-only **Check session**
+  control and an explicit user-initiated **Log in to game...** workflow with
+  confirmation, background-input checkbox and no credential handling. Login
+  captures redact the Play Now character-name strip by default.
+- New CLI: `python -m tutorialisland --session-state --title SuperHehe` and
+  `--run-ti003`. `--capture-window` now reports shared session state/redaction.
+- TI-003 metrics/report: `experiments/tutorial_island/benchmark/ti003_*` and
+  `docs/research/ti-003-shared-session.md`; real guide-frame blocker remains.
 
 ## Features
 

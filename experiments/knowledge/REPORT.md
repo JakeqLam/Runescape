@@ -1,9 +1,9 @@
 # Offline CV Knowledge Report
 
 - **Schema version:** 1
-- **Updated:** 2026-12-28T00:35:00Z
-- **Entries:** 114 (research_finding=23, algorithm_description=12, hypothesis=6, validated_finding=19, failed_approach=8, known_limitation=15, architectural_decision=13, open_question=18)
-- **Experiments referenced:** color-distance-v1, color-generalization-v1, cooks-assistant-quest-harness-v1, crosscode-environment-observations-v1, crosscode-login-handler-v1, illumination-robustness-v1, opencvbot-target-lens-targeting-v1, quest-grounding-benchmark-v1, ti-001-runescape-guide-benchmark-v1
+- **Updated:** 2026-12-28T05:10:00Z
+- **Entries:** 132 (research_finding=26, algorithm_description=12, hypothesis=6, validated_finding=25, failed_approach=9, known_limitation=18, architectural_decision=16, open_question=20)
+- **Experiments referenced:** color-distance-v1, color-generalization-v1, cooks-assistant-quest-harness-v1, crosscode-environment-observations-v1, crosscode-login-handler-v1, illumination-robustness-v1, opencvbot-target-lens-targeting-v1, quest-grounding-benchmark-v1, ti-001-runescape-guide-benchmark-v1, ti-002-tutorial-island-evaluation-v1, ti-003-shared-session-infrastructure-v1, ti-004-continuous-curriculum-evaluation-v1
 
 This registry separates observations from interpretations. Entries marked `validated_finding` must cite one or more persisted experiments; failed approaches and negative results are preserved.
 
@@ -218,6 +218,37 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Source refs:** `docs/research/ti-001-quest-helper-discovery.md`, `experiments/tutorial_island/reference/quest_helper_tutorial_island_reference_v1.json`, `tutorialisland/reference.py`
 - **Related:** `TI-ADR-001`, `TI-FAIL-001`
 - **Limitations:** Upstream inspection was static; the Plugin Hub jar was not decompiled or invoked.; The bridge coverage finding is reported from its README/catalog and was not executed live.
+
+### TI2-RF-001 — Quest Helper latest upstream remains v4.19.0 with no Tutorial Island helper or exported service API; local Plugin Hub jar matches no-tutorial finding
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Upstream Quest Helper still provides no Tutorial Island route and no supported headless/external interface; TI must keep using a locally recorded optional reference artifact.
+- **Observation:** GitHub API showed Zoinkwiz/quest-helper default branch master at b7cd9948b4c8ecadaa6856e5b9df5c089f75bc33 (4.19.0, 2026-12-13, BSD-2-Clause) with no releases/tags; the local quest-helper Plugin Hub jar (1,163 entries, minimal manifest) has no META-INF/services entries, no properties metadata, and no class/path containing tutorial; classes are com/questhelper QuestHelperPlugin and helpers coupled to RuneLite APIs.
+- **Interpretation:** Do not couple TI completion or perception to Quest Helper internals or the unverified Plugin Hub jar; a separate reviewed bridge would be needed for any live integration.
+- **Source refs:** `docs/research/ti-002-quest-helper-integration.md`, `docs/research/ti-001-quest-helper-discovery.md`, `tutorialisland/reference.py`
+- **Related:** `TI-RF-001`, `TI2-ADR-001`
+- **Limitations:** Jar inspection was static zip/manifest/class-name inspection; upstream code was not decompiled or executed.; GitHub tags endpoint was empty; latest commit is used as version evidence.
+
+### TI3-RF-001 — Existing OpenCVBot login/session/window infrastructure is reusable; application coupling was limited to settings/UI and humanised input backends
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Existing OpenCVBot login, client-binding and window helpers provide the needed reusable primitives; application-specific dependencies are confined to UI/settings wiring, while session detection and canvas geometry can be shared cleanly.
+- **Observation:** Static audit found opencvbot/login.py contains reusable screen classification (detect_auth_state/screen_features/detect_canvas_width), LoginHandler state machine and login_window/logout_window/is_logged_in helpers with no credential handling or RuneLite launch; win32.py provides list_game_windows/find_game_canvas/game_window_character/capture_window; gui.py adds app-specific Tk settings/client dropdown/TargetFeed filtering; tools/login.py is an explicit CLI wrapper. TutorialIsland previously duplicated some client capture selection and WorldObserver duplicated logged-in/out state sets and confidence mapping.
+- **Interpretation:** Centralize pure detection/session/client helpers in one shared module and inject app-specific input/settings from each application rather than importing GUI/settings code across apps.
+- **Source refs:** `docs/research/ti-003-shared-session.md`, `opencvbot/login.py`, `opencvbot/session.py`, `opencvbot/win32.py`, `opencvbot/gui.py`
+- **Related:** `TI3-ADR-001`, `TI2-ADR-001`
+- **Limitations:** Audit was static plus existing offline tests; live Jagex credential UI remains manually operated and was not automated.
+
+### TI4-RF-001 — Real Tutorial Island progression remains blocked with SuperHehe at the Play Now screen; existing real TI and chatbox frames are the only available visual evidence
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** TI-004 cannot measure real Gielinor Guide stage perception or progress the real curriculum until a human logs in and operates SuperHehe through the guide dialogue sequence.
+- **Observation:** Read-only live inspection found RuneLite - SuperHehe (PID 40096) logged out: earlier at play_now/logged_out, and at the final frozen-exe check its window was off-screen (rect y=-1034) with shared session detection reporting disconnected/logged_out, while RuneLite - AzDestroy0r is logged in in another window; no real Gielinor Guide welcome/experience/settings frames were captured (new_real_guide_frames=0). Available real TI frames remain superhehe_001 post-guide Moving-on chat and redacted superhehe_login_001, plus real chatbox calibration frames.
+- **Interpretation:** Do not substitute simulation or chatbox fixtures for guide evidence; keep the capture CLI/GUI ready and request manual operation when the operator is available.
+- **Source refs:** `docs/research/ti-004-continuous-curriculum.md`, `experiments/tutorial_island/benchmark/ti004_latest.json`, `experiments/tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json`
+- **Experiment refs:** `ti-004-continuous-curriculum-evaluation-v1`
+- **Related:** `TI4-LIM-001`, `TI3-LIM-001`
+- **Limitations:** Only one live client was at the login screen; operator gameplay timing is outside agent control.; No positive real NPC dialogue-modal frame exists for modal recall measurement.
 
 ### XC-RF-001 — OpenCVBot login handler preserves the Vision Studio auth state machine while adapting observation and input ownership
 
@@ -523,6 +554,72 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Related:** `TI-VAL-001`, `TI-LIM-001`, `QH2-VAL-003`
 - **Limitations:** Only one real post-guide frame is annotated; no Gielinor Guide welcome/experience/settings dialogue frames are measured.; Dialogue text recall is 0.0 because no general dialogue transcription is available; the observer abstains rather than fabricating text.; Real guide-stage perception remains unmeasured and is blocked on the capture plan.
 
+### TI2-VAL-001 — Pixel world observer and dialogue panel geometry achieved 1.0 real-frame accuracy with high panel bbox IoU on bundled SuperHehe frames
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Adding read-only pixel world-state classification and dialogue panel geometry removes an avoidable world-block gap on available real frames without claiming guide completion or entity evidence.
+- **Observation:** On two bundled real SuperHehe frames (in-game logout panel frame superhehe_001 and redacted login negative superhehe_login_001), WorldObserver achieved 1.0 accuracy with 0 false logged-in claims; DialogueObserver panel presence accuracy was 1.0 and mean bbox IoU was 0.992366 (detected [2,331,508,462] vs manual [2,331,508,461]). Replaying superhehe_001 changed world block unknown -> known (logged_in true) and QH decision blocked_unknown -> ready active locate_gielinor_guide with completion still false.
+- **Interpretation:** Supports the reusable observer/adapter contract and preserves fail-closed completion while making the next unverified step visible to the operator.
+- **Source refs:** `experiments/tutorial_island/benchmark/ti002_latest.json`, `experiments/tutorial_island/benchmark/ti002_report.md`, `experiments/quest_grounding/world.py`, `experiments/quest_grounding/dialogue.py`
+- **Experiment refs:** `ti-002-tutorial-island-evaluation-v1`
+- **Related:** `TI2-ADR-001`, `TI2-VAL-002`, `TI2-LIM-001`
+- **Limitations:** Only two bundled real SuperHehe frames were evaluated for this metric; existing login fixtures are unit-tested but not included in the TI-002 bundle metric.; Panel bbox manual label comes from the tracked real frame; scaling/generalization to arbitrary stretched layouts remains unmeasured.
+
+### TI2-VAL-002 — Clean-room real chatbox OCR improved held-out character accuracy from 0.0 baseline abstention to 0.932 LOO while fixed Tutorial Island serif font abstained OOD
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** A bundled clean-room glyph atlas with low-confidence abstention provides a measured real chatbox OCR improvement, while explicitly declining OOD fixed-classic Tutorial Island dialogue font recognition.
+- **Observation:** On real manually transcribed OSRS chatbox frames (chat_no_fail, chat_reach_fail; 576 char glyphs across 15 lines), the baseline DialogueObserver without OCR emitted 0 characters and abstained on all frames. The optional ChatOcr atlas achieved 0.932292 held-out LOO char accuracy (537/576, 11 unknown, 0.733333 line exact), 0.940653 cross-frame no_fail->reach and 0.849372 reach->no_fail; on the fixed-classic Tutorial Island superhehe_001 serif dialogue frame it abstained (confidence 0.463, 26/159 unknown, mean distance 5.918) instead of emitting transcript lines.
+- **Interpretation:** Retain the OCR seam and atlas for resizable chatbox observations; do not claim Tutorial Island guide dialogue text/option extraction until a validated fixed-font atlas and annotated guide frames exist.
+- **Source refs:** `experiments/tutorial_island/datasets/ocr/chat_font_calibration_v1.json`, `experiments/tutorial_island/benchmark/ti002_latest.json`, `opencvbot/chat_ocr.py`, `opencvbot/assets/chat_ocr/font_atlas_v1.npz`
+- **Experiment refs:** `ti-002-tutorial-island-evaluation-v1`
+- **Related:** `TI2-ADR-001`, `TI2-VAL-001`, `TI2-LIM-001`, `TI2-FAIL-001`
+- **Limitations:** Calibration/validation frames are real OpenCVBot chatbox fixtures, not Tutorial Island gameplay; they exercise the same chatbox font only at one UI scale.; Held-out metrics are character-level; word/dialogue-option semantics remain unmeasured.; The fixed-classic Tutorial Island serif dialogue font and options UI still require dedicated annotated frames.
+
+### TI3-VAL-001 — Shared session layer matched WorldObserver on real frames, passed 5/5 authorized login-transition simulations and verified login redaction in source and frozen exe
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** The shared session layer is reusable across OpenCVBot, QH-002 WorldObserver and the standalone frozen TI exe, with reproducible offline transition and privacy-redaction evidence.
+- **Observation:** TI-003 evaluation: shared session logged-in accuracy 1.0 on two bundled real SuperHehe frames and shared-session/WorldObserver agreement 1.0; authorized offline LoginHandler simulations passed 5/5 (play_now->in_game, disconnected recovery, logout-panel close, in-game logout->play_now, login_choice rejection); feed overrides passed; client selection 4/4; login identity redaction changed only its reported regions and preserved play_now classification. Frozen TutorialIsland.exe fresh smoke ok=true TI-003 regression passed 5/5; frozen --session-state returned play_now/logged_in=false; frozen capture-window recorded redacted=true to isolated workspace; GUI launched/exited cleanly.
+- **Interpretation:** Keep shared session logic as the single integration point and continue verifying frozen packaging when assets/spec change.
+- **Source refs:** `experiments/tutorial_island/benchmark/ti003_latest.json`, `experiments/tutorial_island/benchmark/ti003_report.md`, `docs/research/ti-003-shared-session.md`, `tutorialisland/ti003.py`
+- **Experiment refs:** `ti-003-shared-session-infrastructure-v1`
+- **Related:** `TI3-ADR-001`, `TI3-VAL-002`, `TI3-LIM-001`
+- **Limitations:** Real session frame count for bundled TI frames is two; additional real login fixtures are covered by source unit tests.; Simulated transitions test logic and coordinates with fake capture/mouse/feed, not live client behavior.
+
+### TI3-VAL-002 — Constraining dialogue panel search to the layout chatbox region fixed oversized world-terrain matches and achieved exact bbox match on the real SuperHehe frame
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Reusing layout chatbox bounds as a localization prior removes a real dialogue-panel geometry false-positive failure while preserving login absence and OOD OCR abstention.
+- **Observation:** Real TI-003 evaluation: on superhehe_001 detected panel rect [2,331,508,461] exactly matches manual [2,331,508,461], raising bbox IoU from TI-002 baseline 0.992366 to 1.0; login panel absence remains verified; fixed-classic Tutorial Island dialogue OCR still abstains. On real resizable fixtures woodcutting_scene/zoom_out_frame the previous huge world-terrain box [8,361,1440,1012] became plausible chatbox interior [16,882,504,1012].
+- **Interpretation:** Keep panel detection layout-constrained yet geometry-resolved; future resizable/stretched validation should annotate additional panel bboxes.
+- **Source refs:** `experiments/quest_grounding/dialogue.py`, `experiments/tutorial_island/benchmark/ti003_latest.json`, `docs/research/ti-003-shared-session.md`
+- **Experiment refs:** `ti-003-shared-session-infrastructure-v1`
+- **Related:** `TI3-VAL-001`, `TI2-VAL-001`, `TI3-LIM-001`
+- **Limitations:** Manual bbox evaluation covers one real Tutorial Island frame; resizable fixture improvement is checked as plausible containment not yet an independently annotated IoU benchmark.; No fixed-classic dialogue text recognition is claimed.
+
+### TI4-VAL-001 — Explicit normal-chatbox chrome detection eliminated a real false guide_welcome topic match from normal chat OCR
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Detecting explicit normal-chatbox chrome and marking it non-modal prevents ordinary system/player chat from being treated as active NPC dialogue or matching guide topics, while failing closed when modal status is unknown.
+- **Observation:** On real chat_no_fail with real ChatOcr, keeping is_dialogue_modal unset (pre-TI-004 behavior) produced active dialogue and matched guide_welcome from the normal chat line 'Welcome to Old School RuneScape.'; after TI-004 chatbox chrome detection set is_dialogue_modal=False, semantic active became false and topics were empty. Non-modal specificity was 1.0 on 3 bundled real frames (superhehe_001 plus two chatbox fixtures); positive modal recall is unmeasured. Shared panel detector agreement across DialogueObserver/shared/ChatOcr was 1.0 on 3 frames.
+- **Interpretation:** Keep chatbox messages as non-active chat observations; require real annotated NPC modal frames before enabling any positive modal claim or dialogue-topic recognition on fixed-font modals.
+- **Source refs:** `experiments/quest_grounding/dialogue.py`, `opencvbot/chat.py`, `experiments/tutorial_island/benchmark/ti004_latest.json`, `docs/research/ti-004-continuous-curriculum.md`
+- **Experiment refs:** `ti-004-continuous-curriculum-evaluation-v1`
+- **Related:** `TI4-ADR-001`, `TI4-LIM-001`
+- **Limitations:** No real positive NPC dialogue modal frame was available; only non-modal specificity was measured.; Normal chatbox OCR still remains non-authoritative for quest topics and fixed-font dialogue OCR abstains.
+
+### TI4-VAL-002 — Observation-grounded abstract execution planner achieved 11/11 expected safe actions and preserved all negative scenarios in authorized simulation
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** A conservative planner that acts only on verified world/entity/dialogue state can execute abstract actions in authorized simulation while refusing speculative choices, bypassing order, or treating acknowledgements as completion.
+- **Observation:** On the four authorized simulation episodes (11 observations), plan_next_action matched 11/11 expected action kinds/targets, emitted 0 unsafe actions, completed the full-success episode only via the independent completion predicate, and preserved all 3 negative episodes (abstained dialogue, action-ack-only, reference-order mismatch) without false completion. All intents had live_control_allowed=false.
+- **Interpretation:** Retain the action-intent boundary for future execution work; require real guide observations before claiming live execution capability or advancing real curriculum.
+- **Source refs:** `tutorialisland/execution.py`, `tutorialisland/ti004.py`, `experiments/tutorial_island/benchmark/ti004_latest.json`
+- **Experiment refs:** `ti-004-continuous-curriculum-evaluation-v1`
+- **Related:** `TI4-ADR-001`, `TI4-RF-001`, `TI4-LIM-001`
+- **Limitations:** Simulation observations are authorized semantic payloads, not real pixel perception evidence.; No live game actions are emitted; scripted episode advancement is not live-game execution proof.
+
 ### VAL-001 — LAB gives the strongest aggregate mask accuracy; RGB is fastest
 
 - **Evidence kind:** `observation` | **Status:** `supported`
@@ -723,6 +820,17 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Related:** `TI-VAL-001`, `TI-RF-001`, `TI-LIM-001`
 - **Limitations:** The negative result records why real capture is still required; it does not measure or refute any specific OCR implementation.
 
+### TI2-FAIL-001 — Rejected: applying the resizable chatbox OCR atlas to fixed-classic Tutorial Island dialogue as if it were validated recognition
+
+- **Evidence kind:** `observation` | **Status:** `recorded`
+- **Statement:** A glyph atlas calibrated on one real chatbox scale/font cannot be treated as validated OCR for the different fixed-classic Tutorial Island serif dialogue font.
+- **Observation:** Running the bundled chatbox atlas on the real fixed-classic superhehe_001 dialogue frame produced low-confidence/unknown garbage (confidence 0.463, 26/159 unknown glyphs, mean distance 5.918); raising confidence/OOD thresholds caused the provider to abstain instead of emitting text.
+- **Interpretation:** Keep the OCR provider optional and fail-closed; create a separately calibrated/annotated fixed-font dataset before enabling fixed-font transcript claims.
+- **Source refs:** `experiments/tutorial_island/benchmark/ti002_latest.json`, `experiments/tutorial_island/datasets/ocr/chat_font_calibration_v1.json`, `opencvbot/chat_ocr.py`
+- **Experiment refs:** `ti-002-tutorial-island-evaluation-v1`
+- **Related:** `TI2-VAL-002`, `TI2-LIM-001`
+- **Limitations:** Records a negative OOD result; it does not measure the upper bound of a dedicated fixed-font OCR implementation.
+
 ### XC-FAIL-001 — Synthetic auth frames and frame-width sidebar heuristic did not transfer to live RuneLite login screens
 
 - **Evidence kind:** `observation` | **Status:** `recorded`
@@ -882,6 +990,39 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Related:** `TI-VAL-002`, `TI-Q-001`
 - **Limitations:** The required Gielinor Guide dialogue frames are not present locally; no fabricated or synthetic frames were substituted.; Dialogue OCR/option extraction capability gap also blocks full real dialogue semantics.
 
+### TI2-LIM-001 — Real Gielinor Guide stage perception and dialogue OCR remain blocked by missing manually operated frames and fixed-font coverage
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** TI-002 cannot claim measured Gielinor Guide stage perception, topic matching or subsequent tutorial progression until real manually operated guide frames and valid dialogue/entity evidence exist.
+- **Observation:** SuperHehe was observed at the RuneLite play_now login screen (logged_in=false) with no guide dialogue frames available; the real guide capture plan still requires missing welcome/experience/settings frames. On superhehe_001, ChatOcr abstains for fixed-classic serif font, entities remain unknown (goblin-only provider), dialogue topics remain unknown, and completion remains false despite world known=true.
+- **Interpretation:** Next blocked step requires operator gameplay or an authorized manual capture session with the new read-only capture CLI; do not substitute login frames, chatbox fixtures or simulation for guide evidence.
+- **Source refs:** `experiments/tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json`, `experiments/tutorial_island/benchmark/ti002_latest.json`, `docs/research/ti-002-quest-helper-integration.md`
+- **Experiment refs:** `ti-002-tutorial-island-evaluation-v1`
+- **Related:** `TI2-VAL-001`, `TI2-VAL-002`, `TI2-Q-001`
+- **Limitations:** No automated gameplay/login input was used; SuperHehe login state cannot be changed by the agent under authorized read-only scope.; No Gielinor Guide entity/object class detector exists in the current player/entity grounding providers.
+
+### TI3-LIM-001 — Real Gielinor Guide frames, live authentication validation and fixed-font dialogue OCR remain blocked/manual
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** TI-003 cannot claim real Gielinor Guide interpretation or live authenticated transition behavior until a human operates the account manually and real guide frames/updated captures are available.
+- **Observation:** SuperHehe remains at the Play Now login screen; no live login/gameplay clicks were performed by the agent and real guide frames are still missing from the capture plan. The fixed-classic Tutorial Island dialogue serif OCR abstains, entity/dialogue evidence for the guide remains unknown and completion remains false. Frozen auth tests cover offline simulation and read-only probes, not live Jagex authentication or RuneLite UI changes.
+- **Interpretation:** Ask the operator to perform manual authentication/gameplay and use the explicit TI capture/check-session CLI or GUI; keep synthetic simulation evidence clearly separate from live perception.
+- **Source refs:** `docs/research/ti-003-shared-session.md`, `experiments/tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json`, `experiments/tutorial_island/benchmark/ti003_latest.json`
+- **Experiment refs:** `ti-003-shared-session-infrastructure-v1`
+- **Related:** `TI3-VAL-001`, `TI3-Q-001`, `TI2-LIM-001`
+- **Limitations:** Manual user interaction is genuinely required to log in/play; no automation of credentials or gameplay was added.; RuneLite UI/font changes could require updated login regions or OCR calibration.
+
+### TI4-LIM-001 — Real guide-stage perception and positive dialogue-modal recall remain unmeasured; manual SuperHehe gameplay is the immediate blocker
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** TI-004 demonstrates improved chat-topic safety and simulated action safety, but does not establish real Gielinor Guide perception, positive modal recognition, fixed-font dialogue OCR, or live execution.
+- **Observation:** SuperHehe remains logged out (earlier at Play Now; final check off-screen/disconnected); the capture plan requires real guide welcome/experience/settings/options/exit/negative frames. No positive real NPC dialogue-modal frames exist, and fixed-classic Tutorial Island serif dialogue OCR abstains OOD. TI-004 execution evidence is simulation-only with no live game control.
+- **Interpretation:** Next meaningful step requires human-operated login and gameplay to Gielinor Guide; capture with --capture-window then annotate independently before training/evaluating fixed-font dialogue perception and progressing the real curriculum.
+- **Source refs:** `docs/research/ti-004-continuous-curriculum.md`, `experiments/tutorial_island/benchmark/ti004_latest.json`, `experiments/tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json`
+- **Experiment refs:** `ti-004-continuous-curriculum-evaluation-v1`
+- **Related:** `TI4-RF-001`, `TI4-VAL-001`, `TI4-VAL-002`
+- **Limitations:** Requires user interaction/permissions for Jagex authentication and gameplay; the agent must not automate credentials or gameplay.; Fixed-font OCR and positive modal detection need new annotated real frames.
+
 ### XC-LIM-001 — Live end-to-end login/logout transitions and equivalent dual-implementation environments were not fully available
 
 - **Evidence kind:** `observation` | **Status:** `supported`
@@ -1018,6 +1159,36 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Source refs:** `tutorialisland/README.md`, `tutorialisland/paths.py`, `tutorialisland/reasoning.py`, `tutorialisland/tutorialisland.spec`, `experiments/tutorial_island/manifest.json`
 - **Related:** `TI-RF-001`, `TI-VAL-001`, `TI-VAL-002`, `TI-LIM-001`
 - **Limitations:** The standalone exe does not bundle the archived POC detector, so the frozen entity observer degrades to an explicitly unavailable block in the frozen build.; Live capture remains a read-only human-operated RuneLite window workflow; no automated gameplay input was implemented.
+
+### TI2-ADR-001 — TI-002 adds pixel world-state, dialogue panel geometry, optional OCR seam and capture CLI while freezing TI-001 benchmark regression
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Reusable perception and capture improvements can be added without invalidating TI-001 regression baselines or allowing unvalidated OCR/reference guidance to claim completion.
+- **Observation:** experiments/quest_grounding/world.py maps explicit login visual states into QH-001 world payload with abstention; DialogueObserver reports panel_rect and accepts an optional OCR provider; opencvbot/chat_ocr.py loads a bundled real-chatbox atlas calibrated from hash-verified real frames; tutorialisland/capture.py and CLI capture-window record read-only frames into the independent data workspace. tutorialisland/benchmark.py keeps include_world=False for the frozen TI-001 real-capture metric while tutorialisland/ti002.py evaluates before/after on the same real dataset.
+- **Interpretation:** Keep TI-001 benchmark artifacts frozen and evaluate improvements in a separate TI-002 report; make new perception fail-closed and explicit about domain coverage.
+- **Source refs:** `docs/research/ti-002-quest-helper-integration.md`, `tutorialisland/ti002.py`, `experiments/quest_grounding/world.py`, `opencvbot/chat_ocr.py`, `tutorialisland/capture.py`
+- **Related:** `TI2-RF-001`, `TI2-VAL-001`, `TI2-VAL-002`, `TI2-LIM-001`
+- **Limitations:** Frozen bundle must include new OCR/chat assets; spec was updated accordingly.; World/OCR evaluation covers real SuperHehe frames and real chatbox fixtures, not missing Gielinor Guide dialogue frames.
+
+### TI3-ADR-001 — TI-003 centralizes shared session-state/client geometry in opencvbot.session and adds explicit user-initiated login with independent TI settings and redaction
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** A shared session module plus explicit user confirmation gives TI reliable session detection and user-controlled authentication support without duplicate implementations or coupling to OpenCVBot settings/data or credentials.
+- **Observation:** Added opencvbot/session.py with SessionState, detect_session_state/classify_session_state, resolve_effective_state, shared auth screen functions/click points, canvas geometry/canvas view, GameClient/list/select, optional TargetFeed factory and login identity redaction. LoginHandler and WorldObserver/Capture/TI GUI delegate to it; TI GUI exposes Check session/Log in to game with confirmation and background-input checkbox, persists client_pid/client_title/login_background only in TUTORIAL_ISLAND_DATA/settings.json, and redacts Play Now character strip on login captures.
+- **Interpretation:** Retain this boundary: shared session code stays UI-free except explicit actions invoked by each app's controller; login credentials remain external/manual and TI completion never depends on login automation.
+- **Source refs:** `docs/research/ti-003-shared-session.md`, `opencvbot/session.py`, `tutorialisland/gui.py`, `tutorialisland/capture.py`, `opencvbot/login.py`, `experiments/quest_grounding/world.py`
+- **Related:** `TI3-RF-001`, `TI3-VAL-001`, `TI3-LIM-001`
+- **Limitations:** Login automation remains user-initiated; live clicking was verified only through authorized simulation and frozen packaging checks, not by clicking the live account screen.; Redaction covers the observed Play Now character strip fraction; new UI layouts would need updated coverage.
+
+### TI4-ADR-001 — TI-004 keeps execution plans abstract/offline, unifies panel geometry in opencvbot.chat and treats normal chat as non-active dialogue
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Reusable perception/planning improvements should remain fail-closed and decoupled from live input; shared geometry belongs in the common chat module while action intents stay offline until real evidence justifies live execution work.
+- **Observation:** Moved panel rectangle detection into opencvbot.chat.detect_chat_panel_rect and delegated QH-002 DialogueObserver and ChatOcr wrappers to it. Added tutorialisland/execution.py with ActionIntent/plan_next_action emitting observe/interact_npc/continue_dialogue/select_option/stop intents only (live_control_allowed false). DialogueObserver now sets is_dialogue_modal=False when explicit chat tabs/scrollbar chrome is detected and leaves unknown modal status None otherwise.
+- **Interpretation:** Continue using abstract execution simulation to validate decision/action safety, and avoid duplicating UI geometry or adding speculative live-control layers.
+- **Source refs:** `opencvbot/chat.py`, `opencvbot/chat_ocr.py`, `tutorialisland/execution.py`, `experiments/quest_grounding/dialogue.py`, `docs/research/ti-004-continuous-curriculum.md`
+- **Related:** `TI4-VAL-001`, `TI4-VAL-002`, `TI4-LIM-001`
+- **Limitations:** No positive modal dataset exists to calibrate broader modal detection.; Abstract action intents are not wired to live mouse/keyboard input by design.
 
 ### XC-ADR-001 — Resolve auth canvas geometry from runtime feed/AWT child with heuristic fallback, and model legacy login choice explicitly
 
@@ -1180,6 +1351,24 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Source refs:** `experiments/tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json`, `tutorialisland/observations.py`, `experiments/quest_grounding/dialogue.py`
 - **Related:** `TI-LIM-001`, `QH2-Q-001`
 - **Limitations:** Cannot be resolved until annotated real Gielinor Guide frames exist and the capture plan is executed.
+
+### TI2-Q-001 — What fixed-font Dialogue OCR and option extraction approach best grounds Gielinor Guide conversation semantics?
+
+- **Evidence kind:** `interpretation` | **Status:** `proposed`
+- **Statement:** Should TI build a dedicated clean-room serif glyph atlas with multi-scale segmentation from annotated Gielinor Guide frames, or evaluate an optional recorded read-only widget/dialogue snapshot provider as a separate oracle?
+- **Interpretation:** Evaluate candidate providers on annotated real guide frames with abstention/confidence and separate pixel-only from provider-assisted metrics; never let reference guidance supply dialogue facts.
+- **Source refs:** `experiments/tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json`, `docs/research/ti-002-quest-helper-integration.md`, `opencvbot/chat_ocr.py`
+- **Related:** `TI2-LIM-001`, `TI-Q-001`
+- **Limitations:** Cannot be resolved until real annotated Gielinor Guide frames are collected; SuperHehe is currently at the login screen.
+
+### TI3-Q-001 — Which protocol should validate future RuneLite authentication UI changes and fixed-font dialogue providers against the shared session layer?
+
+- **Evidence kind:** `interpretation` | **Status:** `proposed`
+- **Statement:** Should the project add recorded real login-screen fixture updates per RuneLite version plus a separate annotated fixed-serif dialogue-frame dataset before enabling live authentication and guide OCR progression?
+- **Interpretation:** Keep versioned real login fixtures and explicit abstention contracts; record new fixtures only from manually operated/redacted captures and never use synthetic fixtures as real perception evidence.
+- **Source refs:** `opencvbot/tests/fixtures/login_observations.json`, `experiments/tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json`, `docs/research/ti-003-shared-session.md`
+- **Related:** `TI3-LIM-001`, `TI3-VAL-001`, `TI3-VAL-002`
+- **Limitations:** Requires operator-captured real frames and RuneLite version updates; answered only with new measured evidence.
 
 ### XC-Q-001 — Should Target Lens publish a login-screen snapshot from startup/BeforeRender while staying read-only?
 

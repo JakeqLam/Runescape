@@ -11,6 +11,7 @@ from .contracts import (
     InventoryObservation,
     ProviderEvidence,
     SpatialObservation,
+    WorldObservation,
     observation_envelope,
 )
 
@@ -21,6 +22,7 @@ class GroundedFrameObservation:
     dialogue: DialogueObservation | None = None
     entities: EntityObservationSet | None = None
     spatial: SpatialObservation | None = None
+    world: WorldObservation | None = None
 
 
 def _merge_evidence(frame: GroundedFrameObservation) -> dict[str, Any]:
@@ -30,6 +32,7 @@ def _merge_evidence(frame: GroundedFrameObservation) -> dict[str, Any]:
         ("dialogue", frame.dialogue),
         ("entities", frame.entities),
         ("spatial", frame.spatial),
+        ("world", frame.world),
     ):
         evidence: ProviderEvidence | None = getattr(observation, "evidence", None)
         if evidence is not None:
@@ -59,8 +62,13 @@ def build_qh_observation(
     turning absence of detection into a negative fact.
     """
     payload: dict[str, Any] = {"confidence": float(confidence)}
-    if world is not None:
-        payload["world"] = world
+    world_payload = (
+        world
+        if world is not None
+        else (frame.world.to_semantic_payload() if frame.world is not None else None)
+    )
+    if world_payload is not None:
+        payload["world"] = world_payload
     if frame.inventory is not None:
         inventory_payload = frame.inventory.to_semantic_payload()
         if inventory_payload is not None:

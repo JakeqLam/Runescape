@@ -49,12 +49,67 @@ def _parchment_fraction(frame: np.ndarray, region: Rect) -> float:
     return float(mask.mean())
 
 
+def detect_dialogue_panel_rect(
+    frame: np.ndarray, *, crop_mode: bool = False
+) -> Rect | None:
+    """Locate the parchment dialogue/chat panel rectangle in a frame."""
+    from opencvbot.chat import detect_chat_panel_rect
+
+    rect = detect_chat_panel_rect(frame, crop_mode=crop_mode)
+    return Rect(*rect) if rect is not None else None
+
+
+def _has_chatbox_message_chrome(
+    frame: np.ndarray, panel_rect: Rect, *, crop_mode: bool
+) -> bool:
+    """Return True when explicit normal-chatbox tabs/scrollbar chrome is visible.
+
+    NPC dialogue modals replace the normal chatbox without the chat filter tab
+    bar/scrollbar.  Detecting the chrome lets normal player/system chat
+    messages be marked non-modal rather than treated as active NPC dialogue.
+    Unknown/modal layouts are left unclassified (caller keeps ``None``).
+    """
+    height, width = frame.shape[:2]
+    x1, y1, x2, y2 = (
+        panel_rect.x1,
+        panel_rect.y1,
+        panel_rect.x2,
+        panel_rect.y2,
+    )
+    if not crop_mode:
+        strip_top = max(0, min(height, y2))
+        strip_bottom = max(strip_top, min(height, y2 + 28))
+        if strip_bottom - strip_top >= 8 and x2 > x1:
+            strip = frame[strip_top:strip_bottom, x1:x2]
+            hsv = cv2.cvtColor(strip, cv2.COLOR_BGR2HSV)
+            dark_fraction = float((hsv[..., 2] < 100).mean())
+            if dark_fraction >= 0.60:
+                return True
+    # Normal chatbox scrollbar: a dark vertical strip immediately right of the
+    # parchment panel.  Dialogue modals do not show this scrollbar.
+    right_left = max(0, min(width, x2))
+    right_right = max(right_left, min(width, x2 + 32))
+    if right_right - right_left >= 8 and y2 > y1:
+        strip = frame[y1:y2, right_left:right_right]
+        hsv = cv2.cvtColor(strip, cv2.COLOR_BGR2HSV)
+        dark_fraction = float((hsv[..., 2] < 100).mean())
+        if dark_fraction >= 0.40:
+            return True
+    return False
+
+
 class DialogueObserver:
     """Detect chatbox panel/known chat templates and abstain on dialogue semantics."""
 
-    def __init__(self, *, panel_min_parchment_fraction: float = 0.18) -> None:
+    def __init__(
+        self,
+        *,
+        panel_min_parchment_fraction: float = 0.18,
+        ocr: object | None = None,
+    ) -> None:
         self.watcher = ChatWatcher()
         self.panel_min_parchment_fraction = float(panel_min_parchment_fraction)
+        self.ocr = ocr
 
     def observe(
         self,
@@ -84,8 +139,29 @@ class DialogueObserver:
         )
         region = _region_for_frame(frame, crop_mode)
         parchment = _parchment_fraction(frame, region)
-        panel_present = parchment >= self.panel_min_parchment_fraction
-        diagnostics: list[str] = []
+        panel_rect = detect_dialogue_panel_rect(frame, crop_mode=crop_mode)
+        panel_present = (
+            panel_rect is not None and parchment >= self.panel_min_parchment_fraction
+        )
+        if panel_present:
+            diagnostics_rect = f"panel_rect={panel_rect.to_list()}"
+        else:
+            diagnostics_rect = "panel_rect_not_detected"
+        is_dialogue_modal = (
+            False
+            if panel_present
+            and panel_rect is not None
+            and _has_chatbox_message_chrome(frame, panel_rect, crop_mode=crop_mode)
+            else None
+        )
+        diagnostics: list[str] = [
+            diagnostics_rect,
+            (
+                "chatbox_message_chrome_detected"
+                if is_dialogue_modal is False
+                else "dialogue_modal_status_unknown"
+            ),
+        ]
         matched_templates: list[str] = []
         recognized_messages: list[str] = []
         if panel_present:
@@ -105,28 +181,64 @@ class DialogueObserver:
             )
         else:
             diagnostics.append("chatbox_panel_not_detected")
-        # General dialogue text/choice transcription is not implemented; fail closed.
-        abstention_reason = (
-            "dialogue_transcript_and_choice_ocr_not_available"
-            if panel_present
-            else "chatbox_panel_not_detected"
-        )
+        # General dialogue text/choice transcription uses an optional validated
+        # OCR provider; without one, or when it abstains, fail closed.
+        ocr_lines: tuple[str, ...] = ()
+        ocr_abstained = True
         confidence = clamp_confidence(
             0.85 if matched_templates else (0.65 if panel_present else 0.0)
         )
+        if panel_present and self.ocr is not None:
+            try:
+                ocr_result = self.ocr.recognize_frame(
+                    frame,
+                    crop_mode=crop_mode,
+                    panel_rect=(
+                        panel_rect.x1,
+                        panel_rect.y1,
+                        panel_rect.x2,
+                        panel_rect.y2,
+                    )
+                    if panel_rect is not None
+                    else None,
+                )
+                diagnostics.extend(str(item) for item in ocr_result.diagnostics)
+                if not ocr_result.abstained and ocr_result.lines:
+                    ocr_lines = tuple(
+                        line.text for line in ocr_result.lines if line.text
+                    )
+                    if ocr_lines:
+                        ocr_abstained = False
+                        confidence = clamp_confidence(
+                            max(confidence, float(ocr_result.confidence))
+                        )
+            except Exception as exc:  # noqa: BLE001 - optional OCR must not crash observer
+                diagnostics.append(f"ocr_error={type(exc).__name__}")
+        if panel_present and not ocr_abstained:
+            abstention_reason = None
+            recognized_messages = tuple(recognized_messages) + ocr_lines
+        elif panel_present:
+            abstention_reason = (
+                "dialogue_transcript_and_choice_ocr_not_available"
+                if self.ocr is None
+                else "dialogue_ocr_unavailable_or_abstained"
+            )
+        else:
+            abstention_reason = "chatbox_panel_not_detected"
         return DialogueObservation(
             available=bool(panel_present),
             panel_present=bool(panel_present),
-            is_dialogue_modal=None,
-            text_available=bool(recognized_messages),
+            is_dialogue_modal=is_dialogue_modal,
+            text_available=bool(recognized_messages) or bool(ocr_lines),
             recognized_messages=tuple(recognized_messages),
             matched_templates=tuple(matched_templates),
-            lines=(),
+            lines=ocr_lines,
             options=(),
             speaker=None,
-            abstained=True,
+            abstained=ocr_abstained,
             abstention_reason=abstention_reason,
             confidence=confidence,
+            panel_rect=panel_rect if panel_present else None,
             evidence=evidence,
             latency_ms=(perf_counter() - started) * 1000.0,
             diagnostics=tuple(diagnostics),

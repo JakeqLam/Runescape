@@ -6,6 +6,7 @@ import copy
 from pathlib import Path
 
 import cv2
+import numpy as np
 import pytest
 
 from experiments.quest_grounding.adapter import (
@@ -38,6 +39,7 @@ from experiments.quest_grounding.inventory import (
     slot_boxes_from_panel,
 )
 from experiments.quest_grounding.spatial import SpatialObserver
+from experiments.quest_grounding.world import WorldObserver
 from experiments.quest_harness.interpreter import VERIFIED_POLICY, interpret_observation
 from experiments.quest_harness.objectives import load_objective
 
@@ -165,6 +167,49 @@ def test_entity_observer_wraps_frozen_recognizer_with_uncalibrated_confidence():
     assert result.to_semantic_payload(complete_inventory_of_entities=True) is not None
     assert raw_score_to_confidence(0) == 0.0
     assert raw_score_to_confidence(10) == pytest.approx(0.5)
+
+
+def test_world_observer_classifies_real_login_and_tutorial_frames():
+    observer = WorldObserver()
+    play_now = observer.observe(_read(FIXTURES / "login_play_now_live.png"))
+    login_choice = observer.observe(_read(FIXTURES / "login_choice_live.png"))
+    assert play_now.available and play_now.logged_in is False
+    assert play_now.visual_state == "play_now"
+    assert play_now.to_semantic_payload() == {
+        "logged_in": False,
+        "game_state": "play_now",
+    }
+    assert login_choice.available and login_choice.logged_in is False
+    assert login_choice.visual_state == "login_choice"
+    tutorial_root = (
+        REPO_ROOT / "experiments" / "tutorial_island" / "datasets" / "recorded"
+    )
+    tutorial = observer.observe(_read(tutorial_root / "superhehe_001.png"))
+    assert tutorial.available and tutorial.logged_in is True
+    assert tutorial.visual_state == "logout_panel"
+    assert tutorial.to_semantic_payload() == {
+        "logged_in": True,
+        "game_state": "logged_in",
+    }
+    # A blank frame must abstain instead of claiming a login state.
+    blank = observer.observe(np.zeros((503, 765, 3), dtype=np.uint8))
+    assert blank.available is False and blank.logged_in is None
+    assert blank.to_semantic_payload() is None
+    assert "indeterminate_state_abstained" in blank.diagnostics
+
+
+def test_dialogue_panel_geometry_returns_real_tutorial_bbox_and_login_absence():
+    observer = DialogueObserver()
+    tutorial_root = (
+        REPO_ROOT / "experiments" / "tutorial_island" / "datasets" / "recorded"
+    )
+    tutorial = observer.observe(_read(tutorial_root / "superhehe_001.png"))
+    assert tutorial.panel_present and tutorial.panel_rect is not None
+    assert tutorial.panel_rect.to_list() == [2, 331, 508, 461]
+    assert tutorial.abstained  # no OCR provider supplied
+    login = observer.observe(_read(tutorial_root / "superhehe_login_001.png"))
+    assert login.panel_present is False and login.panel_rect is None
+    assert login.abstained and login.abstention_reason == "chatbox_panel_not_detected"
 
 
 def test_spatial_observer_reports_minimap_but_never_invents_world_position():

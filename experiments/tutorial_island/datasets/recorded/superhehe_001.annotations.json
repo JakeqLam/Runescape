@@ -29,7 +29,16 @@
         "controls_guide_present": true,
         "quest_helper_sidebar_present": true,
         "inventory_panel_open": false,
-        "notes": "Real Tutorial Island frame after the Gielinor Guide stage; real dialogue text is manually annotated for gap analysis, not auto-transcribed."
+        "notes": "Real Tutorial Island frame after the Gielinor Guide stage; real dialogue text is manually annotated for gap analysis, not auto-transcribed.",
+        "dialogue_panel_bbox_manual": [
+          2,
+          331,
+          508,
+          461
+        ],
+        "dialogue_modality_manual": "chatbox_message_not_npc_modal",
+        "logged_in_manual": true,
+        "world_visual_state_manual": "logout_panel"
       }
     }
   ]

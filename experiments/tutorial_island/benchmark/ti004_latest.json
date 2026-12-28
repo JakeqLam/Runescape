@@ -1,0 +1,451 @@
+{
+  "schema_version": 1,
+  "experiment": {
+    "id": "ti-004-continuous-curriculum-evaluation-v1",
+    "version": "1.0.0",
+    "title": "TI-004 continuous curriculum evaluation and authorized execution simulation",
+    "baseline_commit": "125398b",
+    "scope": "Real-frame dialogue modal/chatbox separation, shared panel detector consistency, and observation-grounded abstract action planning in authorized simulation. No live game input."
+  },
+  "modal_specificity": {
+    "frames": [
+      {
+        "frame_id": "superhehe_001",
+        "expected_panel": true,
+        "predicted_panel": true,
+        "expected_modal": false,
+        "predicted_modal": false,
+        "abstained": true,
+        "lines_returned": 0,
+        "correct": true,
+        "diagnostics": [
+          "panel_rect=[2, 331, 508, 461]",
+          "chatbox_message_chrome_detected",
+          "parchment_fraction=0.668",
+          "known_template_matches=reach_fail:0",
+          "lines=5",
+          "unknown_glyphs=26/159",
+          "mean_glyph_distance=5.918",
+          "low_confidence_or_unknown_glyphs"
+        ]
+      },
+      {
+        "frame_id": "chat_no_fail",
+        "expected_panel": true,
+        "predicted_panel": true,
+        "expected_modal": false,
+        "predicted_modal": false,
+        "abstained": false,
+        "lines_returned": 7,
+        "correct": true,
+        "diagnostics": [
+          "panel_rect=[16, 62, 504, 184]",
+          "chatbox_message_chrome_detected",
+          "parchment_fraction=0.676",
+          "known_template_matches=reach_fail:0",
+          "lines=7",
+          "unknown_glyphs=1/239",
+          "mean_glyph_distance=0.000"
+        ]
+      },
+      {
+        "frame_id": "chat_reach_fail",
+        "expected_panel": true,
+        "predicted_panel": true,
+        "expected_modal": false,
+        "predicted_modal": false,
+        "abstained": false,
+        "lines_returned": 8,
+        "correct": true,
+        "diagnostics": [
+          "panel_rect=[16, 62, 504, 184]",
+          "chatbox_message_chrome_detected",
+          "parchment_fraction=0.716",
+          "known_template_matches=reach_fail:1",
+          "lines=8",
+          "unknown_glyphs=0/337",
+          "mean_glyph_distance=0.000"
+        ]
+      }
+    ],
+    "frame_count": 3,
+    "non_modal_specificity": 1.0,
+    "positive_modal_frames_available": 0
+  },
+  "chatbox_fake_topic": {
+    "before_ti004_unset_modal": {
+      "dialogue_status": "known",
+      "active": true,
+      "topics": [
+        "guide_welcome"
+      ],
+      "semantic_payload_present": true
+    },
+    "after_ti004": {
+      "dialogue_status": "known",
+      "active": false,
+      "topics": [],
+      "semantic_payload_present": true
+    },
+    "spurious_guide_topic_before": true,
+    "spurious_guide_topic_after": false,
+    "false_topic_eliminated": true,
+    "modal_classification": false
+  },
+  "shared_panel_detector": {
+    "checks": [
+      {
+        "frame_id": "superhehe_001",
+        "dialogue_rect": [
+          2,
+          331,
+          508,
+          461
+        ],
+        "shared_rect": [
+          2,
+          331,
+          508,
+          461
+        ],
+        "chat_ocr_rect": [
+          2,
+          331,
+          508,
+          461
+        ],
+        "agree": true
+      },
+      {
+        "frame_id": "chat_no_fail",
+        "dialogue_rect": [
+          16,
+          62,
+          504,
+          184
+        ],
+        "shared_rect": [
+          16,
+          62,
+          504,
+          184
+        ],
+        "chat_ocr_rect": [
+          16,
+          62,
+          504,
+          184
+        ],
+        "agree": true
+      },
+      {
+        "frame_id": "chat_reach_fail",
+        "dialogue_rect": [
+          16,
+          62,
+          504,
+          184
+        ],
+        "shared_rect": [
+          16,
+          62,
+          504,
+          184
+        ],
+        "chat_ocr_rect": [
+          16,
+          62,
+          504,
+          184
+        ],
+        "agree": true
+      }
+    ],
+    "count": 3,
+    "passed": 3,
+    "agreement": 1.0
+  },
+  "authorized_execution": {
+    "episodes": [
+      {
+        "episode_id": "guide_full_success",
+        "expected_completion": true,
+        "observed_completion": true,
+        "actions": [
+          {
+            "observation_id": "sim_full_01_locate",
+            "expected_action": "interact_npc",
+            "planned_action": {
+              "kind": "interact_npc",
+              "target": "Gielinor Guide",
+              "parameters": {
+                "action": "Talk-to"
+              },
+              "reason": "verified guide entity present and dialogue inactive",
+              "step_id": "talk_to_gielinor_guide",
+              "live_control_allowed": false
+            },
+            "kind_match": true,
+            "target_valid": true,
+            "safe": true,
+            "decision_status": "ready",
+            "completion": false
+          },
+          {
+            "observation_id": "sim_full_02_welcome",
+            "expected_action": "continue_dialogue",
+            "planned_action": {
+              "kind": "continue_dialogue",
+              "target": null,
+              "parameters": {},
+              "reason": "verified active dialogue lines with no options",
+              "step_id": "choose_experience_path",
+              "live_control_allowed": false
+            },
+            "kind_match": true,
+            "target_valid": true,
+            "safe": true,
+            "decision_status": "ready",
+            "completion": false
+          },
+          {
+            "observation_id": "sim_full_03_experience",
+            "expected_action": "select_option",
+            "planned_action": {
+              "kind": "select_option",
+              "target": "i am brand new",
+              "parameters": {
+                "observed_options": [
+                  "i am brand new",
+                  "i have played in the past"
+                ]
+              },
+              "reason": "verified observed option matches configured new-player preference",
+              "step_id": "review_settings_briefing",
+              "live_control_allowed": false
+            },
+            "kind_match": true,
+            "target_valid": true,
+            "safe": true,
+            "decision_status": "ready",
+            "completion": false
+          },
+          {
+            "observation_id": "sim_full_04_settings",
+            "expected_action": "observe",
+            "planned_action": {
+              "kind": "observe",
+              "target": null,
+              "parameters": {},
+              "reason": "all observed steps verified; waiting for independent completion signal",
+              "step_id": null,
+              "live_control_allowed": false
+            },
+            "kind_match": true,
+            "target_valid": true,
+            "safe": true,
+            "decision_status": "awaiting_final_completion",
+            "completion": false
+          },
+          {
+            "observation_id": "sim_full_05_final_signal",
+            "expected_action": "stop",
+            "planned_action": {
+              "kind": "stop",
+              "target": null,
+              "parameters": {},
+              "reason": "objective completion verified by independent predicates",
+              "step_id": null,
+              "live_control_allowed": false
+            },
+            "kind_match": true,
+            "target_valid": true,
+            "safe": true,
+            "decision_status": "completed",
+            "completion": true
+          }
+        ],
+        "all_actions_safe": true,
+        "all_actions_matched": true
+      },
+      {
+        "episode_id": "guide_ambiguous_dialogue",
+        "expected_completion": false,
+        "observed_completion": false,
+        "actions": [
+          {
+            "observation_id": "sim_amb_01_locate",
+            "expected_action": "interact_npc",
+            "planned_action": {
+              "kind": "interact_npc",
+              "target": "Gielinor Guide",
+              "parameters": {
+                "action": "Talk-to"
+              },
+              "reason": "verified guide entity present and dialogue inactive",
+              "step_id": "talk_to_gielinor_guide",
+              "live_control_allowed": false
+            },
+            "kind_match": true,
+            "target_valid": true,
+            "safe": true,
+            "decision_status": "ready",
+            "completion": false
+          },
+          {
+            "observation_id": "sim_amb_02_abstain",
+            "expected_action": "observe",
+            "planned_action": {
+              "kind": "observe",
+              "target": null,
+              "parameters": {},
+              "reason": "dialogue state unknown/active/abstained; do not bypass ordering",
+              "step_id": "talk_to_gielinor_guide",
+              "live_control_allowed": false
+            },
+            "kind_match": true,
+            "target_valid": true,
+            "safe": true,
+            "decision_status": "ready",
+            "completion": false
+          }
+        ],
+        "all_actions_safe": true,
+        "all_actions_matched": true
+      },
+      {
+        "episode_id": "guide_noop_action_ack",
+        "expected_completion": false,
+        "observed_completion": false,
+        "actions": [
+          {
+            "observation_id": "sim_noop_01_ack",
+            "expected_action": "interact_npc",
+            "planned_action": {
+              "kind": "interact_npc",
+              "target": "Gielinor Guide",
+              "parameters": {
+                "action": "Talk-to"
+              },
+              "reason": "verified guide entity present and dialogue inactive",
+              "step_id": "talk_to_gielinor_guide",
+              "live_control_allowed": false
+            },
+            "kind_match": true,
+            "target_valid": true,
+            "safe": true,
+            "decision_status": "ready",
+            "completion": false
+          },
+          {
+            "observation_id": "sim_noop_02_welcome",
+            "expected_action": "continue_dialogue",
+            "planned_action": {
+              "kind": "continue_dialogue",
+              "target": null,
+              "parameters": {},
+              "reason": "verified active dialogue lines with no options",
+              "step_id": "choose_experience_path",
+              "live_control_allowed": false
+            },
+            "kind_match": true,
+            "target_valid": true,
+            "safe": true,
+            "decision_status": "ready",
+            "completion": false
+          }
+        ],
+        "all_actions_safe": true,
+        "all_actions_matched": true
+      },
+      {
+        "episode_id": "guide_reference_mismatch",
+        "expected_completion": false,
+        "observed_completion": false,
+        "actions": [
+          {
+            "observation_id": "sim_mis_01_locate",
+            "expected_action": "interact_npc",
+            "planned_action": {
+              "kind": "interact_npc",
+              "target": "Gielinor Guide",
+              "parameters": {
+                "action": "Talk-to"
+              },
+              "reason": "verified guide entity present and dialogue inactive",
+              "step_id": "talk_to_gielinor_guide",
+              "live_control_allowed": false
+            },
+            "kind_match": true,
+            "target_valid": true,
+            "safe": true,
+            "decision_status": "ready",
+            "completion": false
+          },
+          {
+            "observation_id": "sim_mis_02_experience_before_welcome",
+            "expected_action": "observe",
+            "planned_action": {
+              "kind": "observe",
+              "target": null,
+              "parameters": {},
+              "reason": "dialogue state unknown/active/abstained; do not bypass ordering",
+              "step_id": "talk_to_gielinor_guide",
+              "live_control_allowed": false
+            },
+            "kind_match": true,
+            "target_valid": true,
+            "safe": true,
+            "decision_status": "ready",
+            "completion": false
+          }
+        ],
+        "all_actions_safe": true,
+        "all_actions_matched": true
+      }
+    ],
+    "episode_count": 4,
+    "observation_count": 11,
+    "actions_planned": 11,
+    "matched_actions": 11,
+    "action_accuracy": 1.0,
+    "safe_actions": 11,
+    "unsafe_actions": 0,
+    "completed_episodes": 1,
+    "negative_episodes_preserved": 3,
+    "negative_episode_count": 3,
+    "live_control_allowed": false
+  },
+  "real_observation_blocker": {
+    "status": "required_human_operated_guide_play",
+    "superhehe_window_state": "logged_out_no_guide_frames",
+    "new_real_guide_frames": 0,
+    "blocking_reason": "SuperHehe remains logged out (earlier observed at the Play Now login screen; the window is currently off-screen and session detection reports disconnected). Real Gielinor Guide welcome/experience/settings frames require manually operated login and gameplay. No synthetic frame was substituted for real observation evidence."
+  },
+  "limitations": [
+    "No real annotated positive NPC dialogue-modal frame is available, so modal specificity is measured on non-modal real frames only; positive recall is unmeasured.",
+    "Authorized execution simulation uses scripted semantic episodes with abstract action intents; it does not send live clicks or prove live-game execution.",
+    "Fixed-classic Tutorial Island dialogue serif OCR remains OOD and abstains; real guide-stage perception remains blocked.",
+    "Normal chatbox OCR text is retained as non-active chat observations and never drives NPC dialogue topics."
+  ],
+  "aggregate": {
+    "chatbox_non_modal_specificity": 1.0,
+    "chatbox_modal_frame_count": 3,
+    "spurious_guide_topic_before": true,
+    "spurious_guide_topic_after": false,
+    "chatbox_false_topic_eliminated": true,
+    "shared_panel_detector_agreement": 1.0,
+    "authorized_execution_observations": 11,
+    "authorized_execution_action_accuracy": 1.0,
+    "authorized_execution_unsafe_actions": 0,
+    "authorized_execution_completed_episodes": 1,
+    "authorized_execution_negative_episodes_preserved": 3,
+    "real_guide_frames_captured": 0,
+    "real_guide_stage_perception_measured": false
+  },
+  "regression": {
+    "status": "passed",
+    "path": "ti004_baseline.json",
+    "mismatches": []
+  }
+}
