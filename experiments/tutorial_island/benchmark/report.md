@@ -24,7 +24,7 @@
 - Dialogue abstained: **True**; manual lines **2**, extracted **0**; text recall **0.0**; false transcriptions **0**
 - Inventory panel expected/predicted open: **False / False** (accuracy 1.0)
 - QH decision status: **blocked_unknown**; fail-closed without world evidence: **True**
-- Manual semantic input used: **False**; pixel latency **127.714 ms**
+- Manual semantic input used: **False**; pixel latency **333.647 ms**
 
 ## Capability gaps / blockers
 

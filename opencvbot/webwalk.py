@@ -1123,24 +1123,34 @@ def walk_to(
     last_log_at = 0.0
     tried_doors: set[tuple[int, int, int]] = set()
     skipped_nodes: list[int] = []
-    while time.monotonic() - started < timeout:
+    # Wall-clock deadline excludes time spent paused (minimised window, real
+    # cursor over the client, or a temporarily unavailable feed/rect), so a
+    # short pause during a long walk cannot turn into a permanent timeout.
+    deadline = started + timeout
+    while time.monotonic() < deadline:
         if stop():
             return False
         if focus_ok is not None and not focus_ok():
+            paused_at = time.monotonic()
             if not sleep(0.3):
                 return False
+            deadline += max(0.0, time.monotonic() - paused_at)
             continue
         rect = get_rect()
         if rect is None:
+            paused_at = time.monotonic()
             if not sleep(0.2):
                 return False
+            deadline += max(0.0, time.monotonic() - paused_at)
             continue
         left, top, width, height = rect
         snapshot = read_feed()
         player = _snapshot_player(snapshot)
         if player is None:
+            paused_at = time.monotonic()
             if not sleep(0.1):
                 return False
+            deadline += max(0.0, time.monotonic() - paused_at)
             continue
         wx, wy, yaw, plane = player
         if plane != 0:

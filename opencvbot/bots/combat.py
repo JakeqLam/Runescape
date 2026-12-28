@@ -203,7 +203,8 @@ SPEC = BotSpec(
         "unreachable spots are blacklisted.  At startup the camera is set "
         "halfway between third-person and top-down (~57 deg) with a random "
         "+/-5 deg offset (toggle 'Mid-angle camera at startup'); the Antiban tab "
-        "can optionally tilt the pitch +/-10 deg up/down occasionally around it."
+        "can optionally rotate the yaw left/right by a random angle up to 180 deg "
+        "using the LEFT/RIGHT arrow keys."
     ),
     options=(
         OptionField(
@@ -269,9 +270,9 @@ SPEC = BotSpec(
     antiban_details=(
         "Humanised mouse paths (human_path): Fitts-law speed, curved Bezier trajectory, hand tremor, overshoot/correction and jittered settle/dwell/hold timing.",
         "PlayerSense per-account profile is loaded on START and tunes reaction, dwell, hold, pause, retry and mouse-speed traits consistently across sessions (editable in the Antiban tab).",
-        "Every target is hover-tooltip verified before clicking; clicks use small random aim jitter inside the monster hull (exact + fallback). No random mouse or camera movement while the Target Lens feed is active, apart from the optional occasional +/-10 deg camera pitch adjustment when enabled.",
+        "Every target is hover-tooltip verified before clicking; clicks use small random aim jitter inside the monster hull (exact + fallback). No random mouse or camera movement while the Target Lens feed is active, apart from the optional occasional left/right arrow-key camera rotation (random angle up to 180 deg) when enabled.",
         "Only targets within the anchored kill radius are attacked, unreachable targets are skipped, and each kill finishes before another monster is engaged (less erratic target switching).",
-        "Randomized retry/kill/loot pauses, configurable short idle breaks, and scheduled long breaks with +/-1-30 minute jitter. Optional occasional up/down camera pitch rotation (+/-10 deg around the startup mid-angle, never side-to-side) mimics natural camera adjustments.",
+        "Randomized retry/kill/loot pauses, configurable short idle breaks, and scheduled long breaks with +/-1-30 minute jitter. Optional occasional left/right camera rotation (random angle up to 180 deg via the LEFT/RIGHT arrow keys, no pitch tilt) mimics natural camera adjustments.",
         "Banking after kills: automatically picks the nearest supported ground-floor bank (Draynor, Falador West/East, Varrock West/East, Edgeville, Grand Exchange, Seers' Village, Catherby) by WaspLib web-graph route distance and walks there with live Target Lens player/camera/gate telemetry, opens the bank via a reachable bank booth, clicks Deposit inventory, closes the interface and walks back.",
         "With Wait for loot enabled, the bot ignores other players' drops (owner=2), waits for matching drops after a kill, right-clicks the loot, selects the exact Take <item> menu row exported by Target Lens (or the first Take row on an older jar), and confirms the pickup disappeared from the feed before acquiring the next monster.",
     ),
