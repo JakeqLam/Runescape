@@ -1492,7 +1492,7 @@
     "inventory_panel_predicted_open": false,
     "inventory_panel_accuracy": 1.0,
     "manual_semantic_input_used": false,
-    "pixel_observation_latency_ms": 247.973,
+    "pixel_observation_latency_ms": 288.387,
     "qh_decision_status": "blocked_unknown",
     "qh_decision_active_step": null,
     "qh_completion": false,

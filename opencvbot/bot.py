@@ -382,6 +382,7 @@ class GoblinBot:
         self._kills_since_bank = 0
         self._bank_disabled = False
         self._bank_retry_at = 0.0
+        self._bank_return_home: tuple[float, float] | None = None
         self._last_selection_clear = 0.0
         self.kill_radius = max(0.0, float(kill_radius))
         self._start_world: tuple[int, int, int] | None = None
@@ -1232,6 +1233,57 @@ class GoblinBot:
         )
         return False
 
+    def _walk_back_to_farming_spot(
+        self, home_xy: tuple[float, float], snapshot: FeedSnapshot
+    ) -> bool:
+        """Web-walk from a bank back to the farming spot."""
+        return bool(
+            webwalk_to(
+                home_xy,
+                mouse=self.mouse,
+                get_rect=self._refresh_offset,
+                read_feed=self.feed.read,
+                stop=self._stopping,
+                sleep=self._sleep,
+                log=self.log,
+                focus_ok=self._focus_ok,
+                layout=self._effective_layout(snapshot),
+                timeout=210.0,
+                tolerance=2.5,
+                open_doors=True,
+                rng=self.rng,
+            )
+        )
+
+    def _resume_walk_back_home(self, home_xy: tuple[float, float]) -> bool:
+        """Retry returning to the farming spot after a failed post-bank walk."""
+        snapshot = None
+        feed = getattr(self, "feed", None)
+        if feed is not None:
+            try:
+                snapshot = feed.read()
+            except Exception:  # noqa: BLE001 - optional telemetry
+                snapshot = None
+        if (
+            snapshot is None
+            or not getattr(snapshot, "logged_in", False)
+            or not self._focus_ok()
+        ):
+            self._bank_retry_at = time.monotonic() + 30.0
+            return False
+        self.log(
+            "banking: resuming walk back to farming spot "
+            f"({home_xy[0]:.0f},{home_xy[1]:.0f})"
+        )
+        if not self._walk_back_to_farming_spot(home_xy, snapshot):
+            self._bank_retry_at = time.monotonic() + 30.0
+            self.log("banking: failed to walk back to the farming spot - will retry")
+            return False
+        self._bank_return_home = None
+        self._bank_retry_at = 0.0
+        self.log("bank trip finished - back at the farming spot - resuming combat")
+        return True
+
     def _try_bank(self) -> bool:
         """Bank after enough kills or when the inventory is full."""
         if getattr(self, "_bank_disabled", False):
@@ -1240,6 +1292,9 @@ class GoblinBot:
             return False
         if not self._focus_ok():
             return False
+        pending_home = getattr(self, "_bank_return_home", None)
+        if pending_home is not None:
+            return self._resume_walk_back_home(pending_home)
         snapshot = None
         feed = getattr(self, "feed", None)
         if feed is not None:
@@ -1522,31 +1577,21 @@ class GoblinBot:
             self.log("banking: failed to close bank interface - aborting trip")
             return False
         # The deposit succeeded; reset the kill counter now so a failed return
-        # trip does not immediately re-trigger another bank walk.
+        # trip does not immediately re-trigger another bank walk.  Remember the
+        # home target instead so a return failure is retried on its own without
+        # walking back to the bank or stranding the bot away from the farm.
         self._kills_since_bank = 0
+        self._bank_return_home = home_xy
         if not self._sleep(self.rng.uniform(0.35, 0.65)):
             return False
         self.log(
             f"banking: inventory deposited - web-walking back to farming spot "
             f"({home_xy[0]:.0f},{home_xy[1]:.0f})"
         )
-        if not webwalk_to(
-            home_xy,
-            mouse=self.mouse,
-            get_rect=self._refresh_offset,
-            read_feed=self.feed.read,
-            stop=self._stopping,
-            sleep=self._sleep,
-            log=self.log,
-            focus_ok=self._focus_ok,
-            layout=self._effective_layout(snapshot),
-            timeout=210.0,
-            tolerance=2.5,
-            open_doors=True,
-            rng=self.rng,
-        ):
-            self.log("banking: failed to walk back to the farming spot")
+        if not self._walk_back_to_farming_spot(home_xy, snapshot):
+            self.log("banking: failed to walk back to the farming spot - will retry")
             return False
+        self._bank_return_home = None
         self.log(
             f"bank trip finished (auto {bank.key}, "
             f"{time.monotonic() - started:.0f}s) - resuming combat"
@@ -1790,10 +1835,13 @@ class GoblinBot:
     ) -> int | None:
         """Nearest attackable feed NPC index to a detected box centre."""
         best: tuple[float, int] | None = None
+        label = getattr(self, "target_label", ATTACK_LABEL)
         for npc in snapshot.npcs:
             if npc.dead or not npc.reachable:
                 continue
             if not npc.attackable and npc.category != "enemy":
+                continue
+            if label != ATTACK_LABEL and label not in npc.name.lower():
                 continue
             point = self._feed_frame_point(snapshot, npc, left, top)
             if point is None:
@@ -1842,6 +1890,7 @@ class GoblinBot:
         away during the human-like mouse travel.
         """
         any_boxes_seen = False
+        self._last_lens_target_seen = False
         tried_indexes: set[int] = set()
         # Never sweep across many monsters in one look: at most two box
         # attempts, with a same-spot re-check before moving elsewhere.
@@ -1910,6 +1959,11 @@ class GoblinBot:
                     )
                 ):
                     continue
+                if (
+                    self.target_label != ATTACK_LABEL
+                    and self.target_label not in npc.name.lower()
+                ):
+                    continue
                 point = mapping.frame_point(hit=npc.hit, screen_hit=npc.screen_hit)
                 screen_point = mapping.screen_point(
                     hit=npc.hit, screen_hit=npc.screen_hit
@@ -1975,6 +2029,10 @@ class GoblinBot:
                         index in moving,
                     )
                 )
+            # True only when a visible box matched a reachable in-radius NPC
+            # with our chosen monster name; unrelated monster boxes on a mixed
+            # map must not trigger the Escape retry loop or block feed fallback.
+            self._last_lens_target_seen = bool(matched_candidates)
             if not matched_candidates:
                 return None, any_boxes_seen
             stationary = [
@@ -3551,6 +3609,7 @@ class GoblinBot:
         self._break_wait_logged = False
         self._kills_since_bank = 0
         self._bank_disabled = False
+        self._bank_return_home = None
         self._last_selection_clear = 0.0
         self.breaks = BreakScheduler(self.rng, self.policy)
         idle_scans = 0
@@ -3759,7 +3818,10 @@ class GoblinBot:
                     target, boxes_seen = self._find_target_from_lens_boxes(
                         min(2, feed_budget)
                     )
-                    if target is None and not boxes_seen:
+                    lens_target_seen = bool(
+                        getattr(self, "_last_lens_target_seen", False)
+                    )
+                    if target is None and (not boxes_seen or not lens_target_seen):
                         target = self._find_target_with_feed(feed_budget)
                     self.stats.probes = self.scanner.probes
                     if target is not None:
@@ -3777,6 +3839,7 @@ class GoblinBot:
                         continue
                     if (
                         boxes_seen
+                        and lens_target_seen
                         and time.monotonic()
                         - getattr(self, "_last_selection_clear", 0.0)
                         > 3.0
