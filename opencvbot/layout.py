@@ -193,7 +193,6 @@ def resolve_layout(width: int, height: int, name: str = "auto") -> UiLayout:
     )
 
 
-<<<<<<< Updated upstream
 def frame_canvas_rect(
     hwnd: int | None, frame_width: int, frame_height: int
 ) -> tuple[int, int, int, int]:
@@ -251,9 +250,14 @@ def frame_exclusions(
     x, y, width, height = frame_canvas_rect(hwnd, frame_width, frame_height)
     if width <= 0 or height <= 0:
         return ()
+    layout_name = name
+    if str(name).lower() == "auto":
+        layout_name = (
+            "fixed" if (width, height) == FIXED_CLASSIC_CANVAS else "resizable"
+        )
     zones = [
         (x1 + x, y1 + y, x2 + x, y2 + y)
-        for x1, y1, x2, y2 in resolve_layout(width, height, name).exclusions(
+        for x1, y1, x2, y2 in resolve_layout(width, height, layout_name).exclusions(
             width, height
         )
     ]
@@ -266,7 +270,8 @@ def frame_exclusions(
     if y + height < frame_height:
         zones.append((0, y + height, frame_width, frame_height))
     return tuple(zones)
-=======
+
+
 def minimap_geometry_in_canvas(
     canvas_width: int,
     canvas_height: int,
@@ -345,7 +350,6 @@ def exclusions_in_frame(
         if nx2 > nx1 and ny2 > ny1:
             rects.append((nx1, ny1, nx2, ny2))
     return rects
->>>>>>> Stashed changes
 
 
 def minimap_geometry(

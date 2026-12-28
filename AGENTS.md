@@ -69,7 +69,6 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   paths, timing policy, short/long breaks, per-account persistent traits.
 - `opencvbot/background.py` / `antiban.HumanMouse` / `input.py` — background
   posted-message input vs cursor `SendInput`.
-<<<<<<< Updated upstream
 - **RuneLite client binding:** the GUI lists every visible game window in a
   main-screen dropdown (`PID · title · size`), persists the chosen client in
   `gui_settings.json["client"]`, honors `OPENCVBOT_CLIENT_PID` at startup and
@@ -95,12 +94,10 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   `is_logged_in()` boolean check, and reusable `logout_login_break()` /
   `take_break()` long-break cycle; optional `opencvbot/tools/login.py` CLI and
   main-panel **Log in to game** button.
-=======
 - `opencvbot/win32.py`, `layout.py`, `viewport.py`, `minimap.py`, `chat.py`,
   `candidates.py`, `vision.py`, `hover.py`, `probe.py` — capture/window/layout/
   logical-canvas mapping (Stretched Mode scaling + normalized frames)/vision
   primitives.
->>>>>>> Stashed changes
 - `opencvbot/tools/` — `run_ui.py`, `run_bot.py`, `capture_hover.py`,
   `capture_template.py`, `detect_preview.py`, `update_loot_db.py`.
 - `opencvbot/assets/` — bundled hover words/masks, templates, loot DB, icon and
