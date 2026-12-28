@@ -321,6 +321,21 @@ def test_bot_lens_vision_clicks_reachable_box_plus() -> None:
     assert target is None and boxes_seen is True
     assert bot.mouse.hovers == []
 
+    # Mixed-map safety: a visible Goblin box must not be selected when the
+    # configured monster is Cow, and unrelated boxes must not count as a
+    # matching target (which caused endless Escape retries on wrong maps).
+    bot.feed = FakeFeed()
+    bot.kill_radius = 8.0
+    bot.target_label = "cow"
+    target, boxes_seen = bot._find_target_from_lens_boxes(4)
+    assert target is None and boxes_seen is True
+    assert bot._last_lens_target_seen is False
+    assert bot.mouse.hovers == []
+    bot.target_label = "goblin"
+    target, boxes_seen = bot._find_target_from_lens_boxes(4)
+    assert target is not None and target.npc_index == 7
+    assert bot._last_lens_target_seen is True
+
 
 def test_handle_target_skips_click_when_npc_became_unreachable() -> None:
     import random

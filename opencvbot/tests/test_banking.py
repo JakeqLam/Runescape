@@ -1281,6 +1281,91 @@ def test_webwalk_walk_to_clicks_minimap_and_arrives(monkeypatch) -> None:
     assert abs(state["x"] - 3260) <= 2 and abs(state["y"] - 3268) <= 1
 
 
+def test_webwalk_timeout_pauses_while_window_is_minimized(monkeypatch) -> None:
+    clock = _FakeClock()
+    monkeypatch.setattr(webwalk, "time", clock)
+    monkeypatch.setattr(
+        webwalk,
+        "world_route",
+        lambda start, goal, **_kwargs: [tuple(start), tuple(goal)],
+    )
+    state = {"x": 3250.0, "y": 3268.0}
+
+    class FakeFeed:
+        def read(self) -> FeedSnapshot:
+            return _snapshot(
+                player=_player(round(state["x"]), round(state["y"]), yaw=0),
+                yaw=0,
+            )
+
+    class FakeMouse:
+        def click(self, x: int, y: int, **_kw: object) -> bool:
+            center_x, center_y, _ = minimap_geometry(1282, 785, "auto")
+            state["x"] += round((x - center_x) / 2)
+            state["y"] += round(-(y - center_y) / 2)
+            return True
+
+    logs: list[str] = []
+    # Minimised until t=20s with a 5s timeout: paused time must not count.
+    ok = webwalk.walk_to(
+        (3260.0, 3268.0),
+        mouse=FakeMouse(),
+        get_rect=lambda: (0, 0, 1282, 785),
+        read_feed=FakeFeed().read,
+        stop=lambda: False,
+        sleep=lambda seconds: clock.sleep(seconds) or True,
+        log=logs.append,
+        focus_ok=lambda: clock.now >= 20.0,
+        timeout=5.0,
+        tolerance=2.0,
+    )
+    assert ok is True
+    assert any("arrived" in line for line in logs)
+    assert not any("timed out" in line for line in logs)
+
+
+def test_failed_bank_return_home_retries_without_new_bank_trip(monkeypatch) -> None:
+    import opencvbot.bot as bot_module
+
+    snapshot = _snapshot(player=_player(3257, 3272))
+    walk_calls: list[tuple[float, float]] = []
+    logs: list[str] = []
+
+    def fake_walk_to(goal, **_kwargs) -> bool:
+        walk_calls.append((float(goal[0]), float(goal[1])))
+        return len(walk_calls) > 1
+
+    monkeypatch.setattr(bot_module, "webwalk_to", fake_walk_to)
+    bot = object.__new__(GoblinBot)
+    bot.bank_after_kills = 20
+    bot._kills_since_bank = 0
+    bot._bank_disabled = False
+    bot._bank_retry_at = 0.0
+    bot._bank_return_home = (3257.0, 3272.0)
+    bot._focus_ok = lambda: True
+    bot.feed = type("F", (), {"read": staticmethod(lambda: snapshot)})()
+    bot.layout = "resizable"
+    bot._refresh_offset = lambda: (0, 0, 1282, 785)
+    bot._stopping = lambda: False
+    bot._sleep = lambda _seconds: True
+    bot.rng = random.Random(1)
+    bot.mouse = object()
+    bot.log = logs.append
+
+    assert bot._try_bank() is False
+    assert walk_calls == [(3257.0, 3272.0)]
+    assert bot._bank_return_home == (3257.0, 3272.0)
+    assert bot._bank_retry_at > time.monotonic()
+    assert not any("nearest bank" in line for line in logs)
+
+    bot._bank_retry_at = 0.0
+    assert bot._try_bank() is True
+    assert walk_calls == [(3257.0, 3272.0), (3257.0, 3272.0)]
+    assert bot._bank_return_home is None
+    assert any("resuming walk back to farming spot" in line for line in logs)
+    assert any("back at the farming spot" in line for line in logs)
+
+
 def test_webwalk_opens_nearby_door_before_continuing(monkeypatch) -> None:
     clock = _FakeClock()
     monkeypatch.setattr(webwalk, "time", clock)
