@@ -306,6 +306,65 @@ def test_feed_rejects_missing_stale_foreign_and_broken_files(tmp_path: Path) -> 
     assert not not_logged_in.logged_in
 
 
+def test_bound_feed_ignores_other_clients_and_reuses_selected_snapshot(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "target-lens.json"
+
+    def write(player_name: str, ts: float | None = None) -> None:
+        payload = {
+            "plugin": "target-lens",
+            "version": 1,
+            "ts": (time.time() if ts is None else ts) * 1000.0,
+            "game_state": "LOGGED_IN",
+            "canvas": {"w": 765, "h": 503},
+            "player": {"name": player_name, "world": [3222, 3219], "plane": 0},
+            "npcs": [],
+        }
+        path.write_text(json.dumps(payload), encoding="utf-8")
+
+    write("AzDestroy0r")
+    feed = TargetFeed(path, player_name="AzDestroy0r")
+    first = feed.read()
+    assert first is not None and first.player is not None
+    assert first.player.name == "AzDestroy0r"
+
+    # Another client overwrites the shared file: the bound feed keeps serving
+    # the selected client's short-lived cached snapshot.
+    write("OtherClient")
+    cached = feed.read()
+    assert cached is not None and cached.player is not None
+    assert cached.player.name == "AzDestroy0r"
+
+    write("AzDestroy0r")
+    fresh = feed.read()
+    assert fresh is not None and fresh.player is not None
+    assert fresh.player.name == "AzDestroy0r"
+
+    # Rebinding drops the old cache immediately.
+    feed.set_player_name("OtherClient")
+    write("OtherClient")
+    other = feed.read()
+    assert other is not None and other.player is not None
+    assert other.player.name == "OtherClient"
+    feed.set_player_name("AzDestroy0r")
+    assert feed.read() is None  # file still belongs to OtherClient, cache cleared
+
+    # A stale snapshot from the selected client is not usable.
+    stale_path = tmp_path / "stale-bound.json"
+    stale_payload = {
+        "plugin": "target-lens",
+        "version": 1,
+        "ts": (time.time() - 10.0) * 1000.0,
+        "game_state": "LOGGED_IN",
+        "canvas": {"w": 765, "h": 503},
+        "player": {"name": "AzDestroy0r", "world": [3222, 3219], "plane": 0},
+        "npcs": [],
+    }
+    stale_path.write_text(json.dumps(stale_payload), encoding="utf-8")
+    assert TargetFeed(stale_path, max_age=2.0, player_name="AzDestroy0r").read() is None
+
+
 def test_feed_candidates_filter_and_order() -> None:
     bot = object.__new__(GoblinBot)
     bot.kill_radius = 8.0

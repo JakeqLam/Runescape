@@ -119,6 +119,77 @@ def test_progress_callbacks_forward_meaningful_work_without_changing_stats() -> 
     assert bot.stats.kills == 2
 
 
+def test_combat_runner_passes_bound_feed_to_bot(monkeypatch) -> None:
+    import random
+    import threading
+    import types
+
+    import opencvbot.bots.combat as combat_mod
+    from opencvbot.antiban import AntibanPolicy
+    from opencvbot.bot import BotStats
+    from opencvbot.bots.base import BotRunContext
+    from opencvbot.hover import ATTACK_LABEL
+
+    captured: dict[str, object] = {}
+
+    class FakeCapture:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_exc: object) -> bool:
+            return False
+
+        def grab(self):
+            raise AssertionError("not grabbing in this test")
+
+    class FakeMouse:
+        pass
+
+    class FakeBot:
+        def __init__(self, **kwargs: object) -> None:
+            captured.update(kwargs)
+
+        def run(self, **_kwargs: object) -> BotStats:
+            return BotStats(attacks=1, kills=1)
+
+    monkeypatch.setattr(combat_mod, "GoblinBot", FakeBot)
+    monkeypatch.setattr(combat_mod, "make_input", lambda _ctx: (FakeMouse(), False))
+    monkeypatch.setattr(combat_mod.win32, "WindowCapture", lambda _hwnd: FakeCapture())
+    monkeypatch.setattr(
+        combat_mod.win32, "get_client_rect", lambda _hwnd: (0, 0, 765, 503)
+    )
+    monkeypatch.setattr(
+        combat_mod,
+        "HoverVerifier",
+        lambda *a, **k: types.SimpleNamespace(labels=lambda: {ATTACK_LABEL}),
+    )
+    monkeypatch.setattr(combat_mod, "GoblinVision", lambda *a, **k: object())
+    monkeypatch.setattr(combat_mod, "monster_loot_names", lambda _monster: [])
+    sentinel = object()
+    ctx = BotRunContext(
+        hwnd=123,
+        background=True,
+        stop_event=threading.Event(),
+        log=lambda _message: None,
+        rng=random.Random(1),
+        policy=AntibanPolicy(),
+        feed=sentinel,
+    )
+    stats = combat_mod.run(
+        {
+            "monster": "goblin",
+            "pickup_loot": False,
+            "wait_for_loot": False,
+            "bank_after_kills": "0",
+            "kill_radius": "8",
+            "rotate_camera_start": False,
+        },
+        ctx,
+    )
+    assert captured["target_feed"] is sentinel
+    assert stats.kills == 1
+
+
 def test_hover_word_choices_are_categorised() -> None:
     from opencvbot.hover import ANY_MONSTER
 
@@ -259,6 +330,61 @@ def test_combat_auto_bank_runs_after_configured_kills() -> None:
     bot.bank_after_kills = 0
     bot._kills_since_bank = 5
     assert bot._bank_due() is False
+
+
+def test_combat_window_move_refreshes_mouse_and_resets_caches() -> None:
+    from opencvbot.bot import GoblinBot
+
+    refreshed: list[bool] = []
+    logs: list[str] = []
+    bot = object.__new__(GoblinBot)
+    bot.mouse = type(
+        "M", (), {"refresh_geometry": lambda self: refreshed.append(True)}
+    )()
+    bot.log = logs.append
+    bot._unreachable = [(1.0, 2.0, 99.0)]
+    bot._rejected = [(3.0, 4.0, 99.0)]
+    bot._last_window_rect = None
+
+    assert bot._note_window_geometry((8, 3, 1046, 534)) is False
+    assert bot._note_window_geometry((8, 3, 1046, 534)) is False
+    assert refreshed == [] and logs == []
+    assert bot._note_window_geometry((2563, 1291, 804, 534)) is True
+    assert refreshed == [True]
+    assert bot._unreachable == [] and bot._rejected == []
+    assert any(
+        "window geometry changed to 804x534 at (2563,1291)" in line for line in logs
+    )
+    assert bot._note_window_geometry((2563, 1291, 804, 534)) is False
+
+
+def test_combat_fixed_layout_disables_auto_banking_once() -> None:
+    from opencvbot.bot import GoblinBot
+
+    logs: list[str] = []
+    bank_calls: list[object] = []
+    bot = object.__new__(GoblinBot)
+    bot.bank_after_kills = 2
+    bot._kills_since_bank = 2
+    bot._bank_disabled = False
+    bot._bank_retry_at = 0.0
+    bot.hwnd = 123
+    bot.layout = "auto"
+    bot._focus_ok = lambda: True
+    bot._refresh_offset = lambda: (0, 0, 804, 534)  # classic fixed client
+    bot.log = logs.append
+    bot._choose_bank = lambda _snap: bank_calls.append("choose")  # type: ignore[method-assign]
+
+    assert bot._try_bank() is False
+    assert bot._bank_disabled is True
+    assert bank_calls == []
+    assert bot._bank_due() is False
+    disabled = [line for line in logs if line.startswith("banking: disabled")]
+    assert len(disabled) == 1
+    assert "resizable layout, got 'fixed'" in disabled[0]
+    assert "bank_after_kills = 0" in disabled[0]
+    logs.clear()
+    assert bot._try_bank() is False and logs == [] and bank_calls == []
 
 
 def test_combat_wait_for_loot_and_right_click_take(monkeypatch) -> None:

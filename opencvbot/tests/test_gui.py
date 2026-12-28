@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 tk = pytest.importorskip("tkinter")
@@ -98,6 +100,76 @@ def test_gui_can_switch_between_bots_and_back(tmp_path, monkeypatch) -> None:
         assert app.specs[2].antiban_details
         assert {"route", "repeat"} <= set(app.option_vars)
         app._back_to_main()
+        app.telemetry.close(final_state="closed")
+    finally:
+        root.destroy()
+
+
+def test_gui_client_dropdown_binds_selected_pid(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("OPENCVBOT_DATA", str(tmp_path))
+    try:
+        root = tk.Tk()
+    except tk.TclError as exc:  # pragma: no cover - headless CI
+        pytest.skip(f"no display available: {exc}")
+    root.withdraw()
+    try:
+        from opencvbot import plugin_feed, win32
+        from opencvbot.gui import BotApp
+
+        monkeypatch.setattr(
+            plugin_feed, "DEFAULT_FEED_PATH", tmp_path / "missing_feed.json"
+        )
+        clients = [
+            (111, "RuneLite - Alice", 1001, (0, 0, 800, 600)),
+            (222, "RuneLite - Bob", 1002, (900, 0, 800, 600)),
+        ]
+        titles = {111: "RuneLite - Alice", 222: "RuneLite - Bob"}
+        pids = {111: 1001, 222: 1002}
+        monkeypatch.setattr(win32, "list_game_windows", lambda *a, **k: list(clients))
+        monkeypatch.setattr(win32, "get_client_rect", lambda _hwnd: (0, 0, 800, 600))
+        monkeypatch.setattr(
+            win32, "get_window_title", lambda hwnd: titles.get(hwnd, "")
+        )
+        monkeypatch.setattr(win32, "get_window_pid", lambda hwnd: pids.get(hwnd, 0))
+        monkeypatch.setattr(win32, "is_foreground", lambda hwnd: hwnd == 111)
+        monkeypatch.setattr(win32, "foreground_window", lambda: 111)
+        (tmp_path / "gui_settings.json").write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "client": {"pid": 1002, "title": "RuneLite - Bob"},
+                }
+            ),
+            encoding="utf-8",
+        )
+        app = BotApp(root)
+        assert app._selected_hwnd == 222  # saved client restored
+        assert app._target_feed.player_name == "Bob"
+        assert "PID 1002" in app._client_var.get()
+        values = list(app.client_combo.cget("values"))
+        assert any("PID 1001" in value for value in values)
+        assert any("PID 1002" in value for value in values)
+        assert app.select_client(pid=1001) is True
+        assert app._selected_hwnd == 111
+        assert app._target_feed.player_name == "Alice"
+        assert app._resolve_game_hwnd() == 111
+        info = app.bound_client()
+        assert (
+            info is not None
+            and info["pid"] == 1001
+            and info["title"] == "RuneLite - Alice"
+        )
+        saved = json.loads((tmp_path / "gui_settings.json").read_text(encoding="utf-8"))
+        assert saved["client"]["pid"] == 1001
+        label = next(
+            value for value in app.client_combo.cget("values") if "PID 1002" in value
+        )
+        app._client_var.set(label)
+        app._on_client_selected()
+        assert app._selected_hwnd == 222
+        assert app._target_feed.player_name == "Bob"
+        assert app.select_client(pid=9999) is False
+        assert app._selected_hwnd == 222
         app.telemetry.close(final_state="closed")
     finally:
         root.destroy()

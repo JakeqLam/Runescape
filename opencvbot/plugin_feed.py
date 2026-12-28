@@ -512,30 +512,79 @@ def feed_canvas_mapping(
 
 
 class TargetFeed:
-    """Reads the plugin's JSON file safely; returns ``None`` when unusable."""
+    """Reads the plugin's JSON file safely; returns ``None`` when unusable.
+
+    RuneLite's Target Lens plugin writes one shared ``target-lens.json`` path,
+    so when several clients run at once each client overwrites the file in
+    turn.  ``player_name`` binds a reader to one character: snapshots from
+    other clients are ignored and the last matching snapshot is reused
+    briefly while the other client's write is on disk (``filter_cache_s``).
+    """
 
     def __init__(
         self,
         path: Path | str | None = None,
         max_age: float = DEFAULT_MAX_AGE,
+        *,
+        player_name: str | None = None,
+        filter_cache_s: float = 2.0,
     ) -> None:
         self.path = Path(path) if path is not None else DEFAULT_FEED_PATH
         self.max_age = float(max_age)
+        self.filter_cache_s = max(0.0, min(self.max_age, float(filter_cache_s)))
+        self.player_name: str | None = None
+        self._cached_snapshot: FeedSnapshot | None = None
+        self._cached_at = 0.0
+        self.set_player_name(player_name)
+
+    def set_player_name(self, player_name: str | None) -> None:
+        """Bind this reader to a character name (or ``None`` for any client)."""
+        name = str(player_name).strip() if player_name else None
+        if name == "?":
+            name = None
+        if name == self.player_name:
+            return
+        self.player_name = name
+        self._cached_snapshot = None
+        self._cached_at = 0.0
+
+    def _fresh_cached(self) -> FeedSnapshot | None:
+        snapshot = self._cached_snapshot
+        if snapshot is None:
+            return None
+        age = time.time() - snapshot.timestamp
+        cached_age = time.monotonic() - self._cached_at
+        limit = min(self.max_age, self.filter_cache_s)
+        if age > limit or age < -5.0 or cached_age > limit:
+            return None
+        return snapshot
 
     def read(self) -> FeedSnapshot | None:
         """Return the latest fresh snapshot, or None if missing/stale/invalid."""
         try:
             raw = self.path.read_bytes()
         except OSError:
-            return None
+            return self._fresh_cached() if self.player_name else None
         try:
             data = json.loads(raw.decode("utf-8"))
         except (ValueError, UnicodeDecodeError):
-            return None
+            return self._fresh_cached() if self.player_name else None
         snapshot = parse_snapshot(data)
         if snapshot is None:
-            return None
+            return self._fresh_cached() if self.player_name else None
         age = time.time() - snapshot.timestamp
         if age > self.max_age or age < -5.0:
+            if self.player_name:
+                return self._fresh_cached()
             return None
-        return snapshot
+        if not self.player_name:
+            return snapshot
+        player = snapshot.player
+        if player is not None and player.name == self.player_name:
+            self._cached_snapshot = snapshot
+            self._cached_at = time.monotonic()
+            return snapshot
+        # Snapshot belongs to another client (or has no player while our
+        # client is transitioning).  Reuse our last matching snapshot while
+        # it is still fresh enough, otherwise treat the feed as absent.
+        return self._fresh_cached()

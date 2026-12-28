@@ -217,9 +217,55 @@ def _is_game_window(title: str, class_name: str, hint: str) -> bool:
     return not class_name and title.lower().startswith(hint.lower())
 
 
+def list_game_windows(
+    title_hints: Sequence[str] = DEFAULT_TITLE_HINTS,
+    include_hidden: bool = False,
+) -> list[tuple[int, str, int, tuple[int, int, int, int]]]:
+    """Return every visible game window as ``(hwnd, title, pid, client_rect)``.
+
+    Hints are tried in order and duplicate HWNDs are ignored, so multiple
+    RuneLite clients (each with its own window/PID) can be listed and bound
+    explicitly instead of relying on whichever window happens to be first.
+    """
+    _require_windows()
+    seen: set[int] = set()
+    windows: list[tuple[int, str, int, tuple[int, int, int, int]]] = []
+    for hint in title_hints:
+        for hwnd, title, class_name in _enumerate_windows():
+            if hwnd in seen:
+                continue
+            if not include_hidden and not user32.IsWindowVisible(hwnd):
+                continue
+            if not _is_game_window(title, class_name, hint):
+                continue
+            rect = get_client_rect(hwnd)
+            if rect is None:
+                continue
+            seen.add(hwnd)
+            windows.append((int(hwnd), title, int(get_window_pid(hwnd)), rect))
+    return windows
+
+
+def game_window_character(title: str) -> str | None:
+    """Character label from a title like ``RuneLite - AzDestroy0r``.
+
+    Returns ``None`` when the window has no character suffix (e.g. the login
+    window simply titled ``RuneLite``).
+    """
+    text = str(title or "").strip()
+    if " - " not in text:
+        return None
+    name = text.rsplit(" - ", 1)[1].strip()
+    if not name or name.lower() in {"runelite", "old school runescape"}:
+        return None
+    return name
+
+
 def find_game_window(
     title_hints: Sequence[str] = DEFAULT_TITLE_HINTS,
     include_hidden: bool = False,
+    *,
+    pid: int | None = None,
 ) -> int | None:
     """Return the HWND of the first game window whose title contains a hint.
 
@@ -227,18 +273,14 @@ def find_game_window(
     name when both happen to exist.  Windows without a client area are ignored,
     and windows that are not Java AWT frames (or whose title does not start
     with the hint) are skipped so e.g. a Chrome tab mentioning "RuneLite" in
-    its title is never mistaken for the game.
+    its title is never mistaken for the game.  When ``pid`` is given, only a
+    game window owned by that process is returned.
     """
-    _require_windows()
-    for hint in title_hints:
-        for hwnd, title, class_name in _enumerate_windows():
-            if not include_hidden and not user32.IsWindowVisible(hwnd):
-                continue
-            if not _is_game_window(title, class_name, hint):
-                continue
-            if get_client_rect(hwnd) is not None:
-                return hwnd
-    return None
+    windows = list_game_windows(title_hints, include_hidden=include_hidden)
+    if pid is not None:
+        wanted = int(pid)
+        return next((item[0] for item in windows if item[2] == wanted), None)
+    return windows[0][0] if windows else None
 
 
 def get_client_rect(hwnd: int) -> tuple[int, int, int, int] | None:

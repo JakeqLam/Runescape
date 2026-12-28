@@ -63,6 +63,12 @@ def main(argv: list[str] | None = None) -> int:
         dest="titles",
         help="window title substring (repeatable; default RuneLite/OSRS hints)",
     )
+    parser.add_argument(
+        "--pid",
+        type=int,
+        default=None,
+        help="bind to the RuneLite client owned by this process id",
+    )
     args = parser.parse_args(argv)
 
     telemetry = Telemetry(
@@ -74,6 +80,7 @@ def main(argv: list[str] | None = None) -> int:
             "logout": bool(args.logout),
             "background": bool(args.background),
             "timeout_s": args.timeout,
+            "pid": args.pid,
         },
     )
 
@@ -89,10 +96,12 @@ def main(argv: list[str] | None = None) -> int:
     telemetry.set_state("running", phase="logout" if args.logout else "login")
     win32.enable_dpi_awareness()
     titles = tuple(args.titles) if args.titles else win32.DEFAULT_TITLE_HINTS
-    hwnd = win32.find_game_window(title_hints=titles)
+    hwnd = win32.find_game_window(title_hints=titles, pid=args.pid)
     if hwnd is None:
         message = (
-            "No RuneLite / Old School RuneScape window found (or it is minimised). "
+            f"No RuneLite / Old School RuneScape window found for PID {args.pid}."
+            if args.pid is not None
+            else "No RuneLite / Old School RuneScape window found (or it is minimised). "
             "Restore the client and try again."
         )
         print(message, file=sys.stderr)
@@ -116,7 +125,10 @@ def main(argv: list[str] | None = None) -> int:
             return False
         return True if args.background else win32.is_foreground(hwnd)
 
-    feed = TargetFeed(max_age=5.0)
+    feed = TargetFeed(
+        max_age=5.0,
+        player_name=win32.game_window_character(win32.get_window_title(hwnd)),
+    )
     try:
         with LoginHandler(
             hwnd,

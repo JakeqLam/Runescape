@@ -13,6 +13,7 @@ in-game with the real mouse from buttons on their bot pages.
 
 from __future__ import annotations
 
+import os
 import queue
 import random
 import threading
@@ -120,6 +121,12 @@ class BotApp:
         self._runelite_note = ""
         self._runelite_note_error = False
         self._settings = load_gui_settings()
+        self._selected_hwnd: int | None = None
+        self._clients: list[tuple[int, str, int, tuple[int, int, int, int]]] = []
+        self._client_labels: dict[str, int] = {}
+        self._client_label_by_hwnd: dict[int, str] = {}
+        self._client_values: tuple[str, ...] = ()
+        self._client_var = tk.StringVar(value="")
         self._login_thread: threading.Thread | None = None
         self._login_stop: threading.Event | None = None
         self.run_timer: RunTimer | None = None
@@ -162,6 +169,7 @@ class BotApp:
         self.main_frame = tk.Frame(self.content, bg=BG)
         self.bot_frame = tk.Frame(self.content, bg=BG)
         self._build_main_page()
+        self._refresh_clients(initial=True)
         self._show_main()
         self._refresh_status()
         self.root.after(POLL_MS, self._poll_queue)
@@ -350,6 +358,31 @@ class BotApp:
         )
         self.main_window_label.pack(fill="x", anchor="w")
         self._window_labels.append(self.main_window_label)
+        client_row = tk.Frame(status, bg=PANEL)
+        client_row.pack(fill="x", anchor="w", pady=(8, 0))
+        tk.Label(
+            client_row,
+            text="RuneLite client",
+            bg=PANEL,
+            fg=FG,
+            font=("Segoe UI", 10),
+        ).pack(side="left")
+        self.client_combo = ttk.Combobox(
+            client_row,
+            textvariable=self._client_var,
+            state="disabled",
+            width=58,
+            font=("Segoe UI", 9),
+        )
+        self.client_combo.pack(side="left", fill="x", expand=True, padx=(10, 0))
+        self.client_combo.bind("<<ComboboxSelected>>", self._on_client_selected)
+        self.client_refresh_button = ttk.Button(
+            client_row,
+            text="Refresh",
+            style="Small.TButton",
+            command=self._on_client_refresh,
+        )
+        self.client_refresh_button.pack(side="left", padx=(8, 0))
         self.assets_label = tk.Label(
             status,
             text="",
@@ -958,7 +991,11 @@ class BotApp:
                     continue
                 current[field.key] = bool(value) if field.kind == "bool" else str(value)
             options[self.spec.id] = current
-        self._settings = {"version": 1, "run": run, "options": options}
+        settings: dict[str, Any] = {"version": 1, "run": run, "options": options}
+        saved_client = self._settings.get("client")
+        if isinstance(saved_client, dict) and saved_client:
+            settings["client"] = dict(saved_client)
+        self._settings = settings
         try:
             save_gui_settings(self._settings)
         except OSError:
@@ -1001,6 +1038,181 @@ class BotApp:
             f"routes: {len(list_macros('route'))}  ·  bank macros: {len(list_macros('bank'))}"
         )
 
+    # ------------------------------------------------------------- game clients
+    @staticmethod
+    def _client_label(
+        title: str, pid: int, rect: tuple[int, int, int, int] | None
+    ) -> str:
+        size = f"{rect[2]}×{rect[3]}" if rect else "?"
+        return f"PID {pid}  ·  {title}  ·  {size}"
+
+    def _saved_client_hwnd(self) -> int | None:
+        saved = self._settings.get("client")
+        if not isinstance(saved, dict):
+            return None
+        try:
+            saved_pid = int(saved.get("pid", 0) or 0)
+        except (TypeError, ValueError):
+            saved_pid = 0
+        saved_title = str(saved.get("title", "") or "")
+        for hwnd, title, pid, _rect in self._clients:
+            if (
+                saved_pid
+                and pid == saved_pid
+                and (not saved_title or title == saved_title)
+            ):
+                return hwnd
+        return None
+
+    def _apply_client_binding(self, hwnd: int | None, *, persist: bool = False) -> None:
+        previous = self._selected_hwnd
+        self._selected_hwnd = hwnd
+        if hwnd is None:
+            self._client_var.set("")
+            self._target_feed.set_player_name(None)
+            return
+        entry = next((item for item in self._clients if item[0] == hwnd), None)
+        if entry is None:
+            self._selected_hwnd = None
+            self._client_var.set("")
+            self._target_feed.set_player_name(None)
+            return
+        _hwnd, title, pid, rect = entry
+        self._client_var.set(
+            self._client_label_by_hwnd.get(hwnd) or self._client_label(title, pid, rect)
+        )
+        expected = win32.game_window_character(title)
+        if expected is not None:
+            self._target_feed.set_player_name(expected)
+        elif hwnd != previous:
+            # Logged-out/plain "RuneLite" title on a newly bound client:
+            # don't retain another character's filter.
+            self._target_feed.set_player_name(None)
+        if persist:
+            self._settings["client"] = {"pid": pid, "title": title}
+            self._save_settings()
+
+    def _refresh_clients(self, *, initial: bool = False, persist: bool = False) -> None:
+        try:
+            windows = win32.list_game_windows()
+        except Exception:  # noqa: BLE001 - window enumeration must never crash UI
+            windows = []
+        self._clients = windows
+        label_to_hwnd: dict[str, int] = {}
+        label_by_hwnd: dict[int, str] = {}
+        values: list[str] = []
+        for hwnd, title, pid, rect in windows:
+            label = self._client_label(title, pid, rect)
+            if label in label_to_hwnd:
+                label = f"{label}  ·  hwnd {hwnd}"
+            label_to_hwnd[label] = hwnd
+            label_by_hwnd[hwnd] = label
+            values.append(label)
+        self._client_labels = label_to_hwnd
+        self._client_label_by_hwnd = label_by_hwnd
+        value_tuple = tuple(values)
+        combo = getattr(self, "client_combo", None)
+        if combo is not None:
+            if value_tuple != self._client_values:
+                combo.configure(values=values)
+                self._client_values = value_tuple
+            try:
+                combo.configure(state="readonly" if values else "disabled")
+            except tk.TclError:
+                pass
+        target: int | None = None
+        current = self._selected_hwnd
+        if current is not None and any(item[0] == current for item in windows):
+            target = current
+        else:
+            target = self._saved_client_hwnd()
+            if target is None and initial:
+                env_pid = os.environ.get("OPENCVBOT_CLIENT_PID", "").strip()
+                try:
+                    wanted_pid = int(env_pid) if env_pid else 0
+                except ValueError:
+                    wanted_pid = 0
+                if wanted_pid:
+                    target = next(
+                        (item[0] for item in windows if item[2] == wanted_pid),
+                        None,
+                    )
+            if target is None and windows:
+                foreground = win32.foreground_window()
+                if any(item[0] == foreground for item in windows):
+                    target = foreground
+                else:
+                    target = windows[0][0]
+        self._apply_client_binding(target, persist=persist)
+
+    def _on_client_selected(self, _event: object = None) -> None:
+        hwnd = self._client_labels.get(self._client_var.get())
+        if hwnd is None:
+            return
+        self._apply_client_binding(hwnd, persist=True)
+        info = self.bound_client()
+        if info is not None:
+            self._append_log(
+                f"Bound to {info['title']} (PID {info['pid']}, hwnd {info['hwnd']})."
+            )
+        self._refresh_status()
+
+    def _on_client_refresh(self) -> None:
+        self._refresh_clients()
+        self._refresh_status()
+        info = self.bound_client()
+        if info is not None:
+            self._append_log(
+                f"Bound to {info['title']} (PID {info['pid']}, hwnd {info['hwnd']})."
+            )
+
+    def select_client(self, *, hwnd: int | None = None, pid: int | None = None) -> bool:
+        """Bind the GUI (and its feed filter) to a specific RuneLite client.
+
+        Agents/tests can call this after startup, e.g. ``app.select_client(pid=20888)``.
+        Returns True when a matching game window was found and bound.
+        """
+        self._refresh_clients()
+        target: int | None = None
+        if hwnd is not None:
+            target = next(
+                (item[0] for item in self._clients if item[0] == int(hwnd)), None
+            )
+        elif pid is not None:
+            target = next(
+                (item[0] for item in self._clients if item[2] == int(pid)), None
+            )
+        if target is None:
+            return False
+        self._apply_client_binding(target, persist=True)
+        info = self.bound_client()
+        if info is not None:
+            self._append_log(
+                f"Bound to {info['title']} (PID {info['pid']}, hwnd {info['hwnd']})."
+            )
+        self._refresh_status()
+        return True
+
+    def bound_client(self) -> dict[str, object] | None:
+        """Details of the currently selected RuneLite client, if any."""
+        hwnd = self._selected_hwnd
+        if hwnd is None:
+            return None
+        entry = next((item for item in self._clients if item[0] == hwnd), None)
+        if entry is None:
+            return None
+        _hwnd, title, pid, _rect = entry
+        return {
+            "hwnd": hwnd,
+            "pid": pid,
+            "title": title,
+            "player_name": self._target_feed.player_name,
+        }
+
+    def _resolve_game_hwnd(self) -> int | None:
+        self._refresh_clients()
+        return self._selected_hwnd
+
     # ------------------------------------------------------------------- status
     def set_runelite_launch(self, launch: RuneliteLaunch | None) -> None:
         """Show the launcher-integration state on the main page status line."""
@@ -1022,7 +1234,10 @@ class BotApp:
         self._refresh_status()
 
     def _refresh_status(self) -> None:
-        hwnd = win32.find_game_window()
+        hwnd = self._selected_hwnd
+        if hwnd is not None and win32.get_client_rect(hwnd) is None:
+            self._refresh_clients()
+            hwnd = self._selected_hwnd
         if hwnd is None:
             if self._runelite_note:
                 text = self._runelite_note
@@ -1048,9 +1263,10 @@ class BotApp:
                     "reopen this app to launch dev mode"
                 )
                 color = WARN
+            pid = win32.get_window_pid(hwnd)
             text = (
-                f"Game window: {win32.get_window_title(hwnd)}  ·  {size}  ·  "
-                f"{state}  ·  {plugin}"
+                f"Game window: {win32.get_window_title(hwnd)}  ·  PID {pid}  ·  "
+                f"{size}  ·  {state}  ·  {plugin}"
             )
         for label in list(self._window_labels):
             try:
@@ -1059,6 +1275,7 @@ class BotApp:
                 self._window_labels.remove(label)
 
     def _status_loop(self) -> None:
+        self._refresh_clients()
         self._refresh_status()
         self.root.after(STATUS_MS, self._status_loop)
 
@@ -1397,7 +1614,7 @@ class BotApp:
             return
         self._save_settings()
         break_after, break_for, idle_after, idle_for = shared
-        hwnd = win32.find_game_window()
+        hwnd = self._resolve_game_hwnd()
         if hwnd is None:
             messagebox.showwarning(
                 "RuneLite not found",
@@ -1433,6 +1650,9 @@ class BotApp:
                     "options": options,
                     "break_after_minutes": break_after,
                     "break_for_minutes": break_for,
+                    "client_hwnd": hwnd,
+                    "client_pid": win32.get_window_pid(hwnd),
+                    "client_title": win32.get_window_title(hwnd),
                 },
             )
             telemetry.set_metrics({"elapsed_s": 0.0, "active_s": 0.0, "antiban_s": 0.0})
@@ -1448,6 +1668,7 @@ class BotApp:
             occasional_camera_rotation=bool(self.camera_rotation_var.get()),
             mouse_speed=sense.trait("mouse_speed_bias"),
             timer=self.run_timer,
+            feed=self._target_feed,
             progress=self._on_bot_progress,
         )
         if break_after > 0:
@@ -1514,7 +1735,7 @@ class BotApp:
             return
         if self._login_thread is not None and self._login_thread.is_alive():
             return
-        hwnd = win32.find_game_window()
+        hwnd = self._resolve_game_hwnd()
         if hwnd is None:
             messagebox.showwarning(
                 "RuneLite not found",
@@ -1538,6 +1759,9 @@ class BotApp:
                     "application": "OSRS OpenCV Bot",
                     "action": "login",
                     "input_mode": "background" if background else "cursor",
+                    "client_hwnd": hwnd,
+                    "client_pid": win32.get_window_pid(hwnd),
+                    "client_title": win32.get_window_title(hwnd),
                 },
             )
         self._login_thread = threading.Thread(
@@ -1739,7 +1963,7 @@ class BotApp:
         if self.worker is not None and self.worker.is_alive():
             messagebox.showinfo("Bot running", "Stop the bot before recording.")
             return
-        hwnd = win32.find_game_window()
+        hwnd = self._resolve_game_hwnd()
         if hwnd is None:
             messagebox.showwarning(
                 "RuneLite not found",

@@ -23,6 +23,7 @@ from opencvbot.antiban import HumanMouse
 from opencvbot.bot import GoblinBot
 from opencvbot.hover import DEFAULT_HOVER_DIR, HoverVerifier
 from opencvbot.observability import Telemetry
+from opencvbot.plugin_feed import TargetFeed
 from opencvbot.probe import HoverScanner
 from opencvbot.storage import user_data_dir
 from opencvbot.vision import DEFAULT_TEMPLATES_DIR, GoblinVision
@@ -64,6 +65,12 @@ def main(argv: list[str] | None = None) -> int:
         help="window title substring (repeatable; default RuneLite / Old School RuneScape)",
     )
     parser.add_argument(
+        "--pid",
+        type=int,
+        default=None,
+        help="bind to the RuneLite client owned by this process id",
+    )
+    parser.add_argument(
         "--monster",
         default="goblin",
         help="hover word of the monster to hunt, e.g. goblin (must exist in assets/hover)",
@@ -86,6 +93,7 @@ def main(argv: list[str] | None = None) -> int:
             "max_attacks": args.max_attacks,
             "background": bool(args.background),
             "layout": args.layout,
+            "pid": args.pid,
         },
     )
 
@@ -104,10 +112,12 @@ def main(argv: list[str] | None = None) -> int:
     telemetry.set_state("running", phase="initializing")
     win32.enable_dpi_awareness()
     titles = tuple(args.titles) if args.titles else win32.DEFAULT_TITLE_HINTS
-    hwnd = win32.find_game_window(title_hints=titles)
+    hwnd = win32.find_game_window(title_hints=titles, pid=args.pid)
     if hwnd is None:
         message = (
-            "No RuneLite / Old School RuneScape window found (or it is minimised). "
+            f"No RuneLite / Old School RuneScape window found for PID {args.pid}."
+            if args.pid is not None
+            else "No RuneLite / Old School RuneScape window found (or it is minimised). "
             "Restore the client and try again."
         )
         print(message, file=sys.stderr)
@@ -208,6 +218,10 @@ def main(argv: list[str] | None = None) -> int:
                 max_candidates=args.max_candidates,
                 probe_speed=args.probe_speed,
             )
+            feed = TargetFeed(
+                max_age=5.0,
+                player_name=win32.game_window_character(win32.get_window_title(hwnd)),
+            )
             bot = GoblinBot(
                 hwnd=hwnd,
                 capture=capture,
@@ -222,6 +236,7 @@ def main(argv: list[str] | None = None) -> int:
                 ),
                 layout=args.layout,
                 monster=monster,
+                target_feed=feed,
                 require_foreground=not args.background,
                 progress_callback=lambda note, fields: telemetry.progress(
                     note, fields=fields

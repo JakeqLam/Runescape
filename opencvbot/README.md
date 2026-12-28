@@ -20,9 +20,10 @@ RuneLite.
 # Control panel from source (or double-click dist\OSRS OpenCV Bot.exe)
 uv run --locked python -m opencvbot.gui
 
-# Combat CLI (F12 / Ctrl+C stops)
+# Combat CLI (F12 / Ctrl+C stops; --pid binds to one RuneLite client)
 uv run --locked python -m opencvbot.tools.run_bot --monster goblin
 uv run --locked python -m opencvbot.tools.run_bot --background --monster goblin
+uv run --locked python -m opencvbot.tools.run_bot --pid 20888 --monster goblin
 
 # Capture a monster hover word (adds it to the combat picker after Refresh)
 uv run --locked python -m opencvbot.tools.capture_hover --at 886,392 --name chicken
@@ -268,9 +269,16 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
 
 ## Control panel (`gui.py`)
 
-- **Main screen:** live status (window, size, foreground/background, hover words,
-  templates, route/bank macro counts), Target Lens status, and one card per bot
+- **Main screen:** live status (window, PID, size, foreground/background, hover
+  words, templates, route/bank macro counts), Target Lens status, and one card per bot
   with description/requirements and **Open →**.
+- **RuneLite client picker:** when several RuneLite clients are open, the main
+  screen dropdown lists every game window as `PID <pid> · <title> · <size>`.
+  The selected client (remembered in `gui_settings.json`, or preselected with
+  `OPENCVBOT_CLIENT_PID=<pid>` / `app.select_client(pid=...)`) is used for
+  status, Start, Log in to game and recording. The shared Target Lens feed is
+  filtered to that window's character name with a short cache so interleaved
+  writes from another client do not flip the bot onto the wrong feed.
 - **Bot pages (Bot / Antiban tabs):** `? All bots` returns to the picker (stop
   the bot first). Each bot page has two tabs:
   - **Bot** tab: the actual bot options (typed monster name, loot
@@ -448,6 +456,11 @@ using `object.__new__(GoblinBot)` with mocked capture/mouse/feed where possible.
   `player_sense.json`. `%OPENCVBOT_DATA%` overrides the folder.
 - **Background mode:** leaves the real cursor free but is not lower ban risk;
   background input pauses while the real cursor is over the RuneLite window.
+- **Auto-banking layout:** dynamic web-walk banking requires the RuneLite
+  resizable layout; in fixed layout the bot logs once and disables banking instead
+  of retrying every 30 s. If the game window is moved or resized mid-run, background
+  input refreshes its canvas geometry and the bot clears frame-coordinate target
+  caches; keep the window stationary for best results.
 - **RuneLite must be running, logged in and visible** for live capture/input.
 - **Target Lens plugin must be enabled** with **Draw target boxes** on for
   lens-box vision; otherwise the bot can still use the JSON feed hit points (if

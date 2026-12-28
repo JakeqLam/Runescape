@@ -66,6 +66,15 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   paths, timing policy, short/long breaks, per-account persistent traits.
 - `opencvbot/background.py` / `antiban.HumanMouse` / `input.py` — background
   posted-message input vs cursor `SendInput`.
+- **RuneLite client binding:** the GUI lists every visible game window in a
+  main-screen dropdown (`PID · title · size`), persists the chosen client in
+  `gui_settings.json["client"]`, honors `OPENCVBOT_CLIENT_PID` at startup and
+  exposes `BotApp.select_client(pid=...|hwnd=...)` / `bound_client()`.
+  Status, Start, Log in and recording all use the bound window/PID. CLI tools
+  accept `--pid`. Since Target Lens still writes one shared
+  `~/.runelite/target-lens.json`, `TargetFeed(player_name=...)` filters
+  snapshots by the bound window title's character name and briefly caches that
+  client's last snapshot across other clients' interleaved writes.
 - `opencvbot/observability.py` — reusable, app-independent observability:
   per-run status snapshots (`runs/<session_id>.json`), single-writer legacy
   `runtime_status.json` ownership lock, cross-process log rotation lock,

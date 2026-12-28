@@ -79,7 +79,7 @@ from opencvbot.banking import (
 from opencvbot.candidates import Candidate, in_zones
 from opencvbot.chat import ChatWatcher
 from opencvbot.hover import ANY_MONSTER, ATTACK_LABEL, HoverVerifier
-from opencvbot.layout import frame_canvas_rect, frame_exclusions
+from opencvbot.layout import frame_canvas_rect, frame_exclusions, resolve_layout
 from opencvbot.lens import detect_enemy_boxes
 from opencvbot.loot import (
     DEFAULT_LOOT_DB,
@@ -365,6 +365,7 @@ class GoblinBot:
         self.use_templates = False
         self._stop_at = 0.0
         self._last_focus_log = 0.0
+        self._last_window_rect: tuple[int, int, int, int] | None = None
         self._unreachable: list[tuple[float, float, float]] = []
         self._rejected: list[tuple[float, float, float]] = []
         self._loot_logged_missing = False
@@ -998,6 +999,60 @@ class GoblinBot:
         tile_reachable = getattr(reach, "tile_reachable", None)
         return nearest_bank(start, tile_reachable=tile_reachable)
 
+    def _note_window_geometry(self, rect: tuple[int, int, int, int]) -> bool:
+        """Detect a mid-run window move/resize and reset frame-keyed state.
+
+        Background posted-message input clamps to the canvas rectangle and
+        screen-side target caches store frame pixel coordinates, so a moved or
+        resized client must refresh the mouse geometry and drop stale cached
+        spots instead of silently failing hover verification.
+        """
+        previous = getattr(self, "_last_window_rect", None)
+        if previous is None:
+            self._last_window_rect = tuple(rect)
+            return False
+        if tuple(rect) == tuple(previous):
+            return False
+        self._last_window_rect = tuple(rect)
+        refresh = getattr(self.mouse, "refresh_geometry", None)
+        if callable(refresh):
+            try:
+                refresh()
+            except Exception:  # noqa: BLE001, S110 - best-effort refresh
+                pass
+        self._unreachable = []
+        self._rejected = []
+        self.log(
+            f"window geometry changed to {rect[2]}x{rect[3]} at "
+            f"({rect[0]},{rect[1]}) - input geometry refreshed and "
+            "target cache reset"
+        )
+        return True
+
+    def _bank_layout_supported(self) -> bool:
+        """Auto-banking only supports the resizable minimap layout."""
+        refresh = getattr(self, "_refresh_offset", None)
+        if not callable(refresh) or getattr(self, "hwnd", None) is None:
+            return True
+        try:
+            rect = refresh()
+        except Exception:  # noqa: BLE001 - optional live geometry
+            return True
+        if rect is None:
+            return True
+        layout_name = resolve_layout(
+            int(rect[2]), int(rect[3]), getattr(self, "layout", "auto")
+        ).name
+        if layout_name == "resizable":
+            return True
+        self._bank_disabled = True
+        self.log(
+            "banking: disabled - web walking requires the resizable layout, "
+            f"got {layout_name!r} (use resizable RuneLite or set "
+            "bank_after_kills = 0)"
+        )
+        return False
+
     def _try_bank(self) -> bool:
         """Bank after enough kills: automatically walk to the nearest bank."""
         if not self._bank_due():
@@ -1005,6 +1060,8 @@ class GoblinBot:
         if time.monotonic() < getattr(self, "_bank_retry_at", 0.0):
             return False
         if not self._focus_ok():
+            return False
+        if not self._bank_layout_supported():
             return False
         kills = getattr(self, "_kills_since_bank", 0)
         target = int(getattr(self, "bank_after_kills", 0))
@@ -2456,6 +2513,10 @@ class GoblinBot:
                     return
                 if self._stopping():
                     return
+                if getattr(self, "hwnd", None) is not None:
+                    rect = self._refresh_offset()
+                    if rect is not None:
+                        self._note_window_geometry(rect)
                 snapshot = self.feed.read()
                 if snapshot is None or not snapshot.logged_in:
                     break
@@ -2828,6 +2889,7 @@ class GoblinBot:
         self._startup_pitch_target = None
         self._camera_rotation_next_at = 0.0
         self._start_world = None
+        self._last_window_rect = None
         self._stop_at = time.monotonic() + float(duration) if duration else 0.0
         self._last_combat_at = 0.0
         self._break_wait_logged = False
@@ -2956,6 +3018,10 @@ class GoblinBot:
                 rect = self._refresh_offset()
                 if rect is None:
                     if not self._sleep(0.5):
+                        break
+                    continue
+                if self._note_window_geometry(rect):
+                    if not self._sleep(0.25):
                         break
                     continue
                 width, height = rect[2], rect[3]

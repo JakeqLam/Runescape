@@ -86,6 +86,38 @@ def test_background_post_sends_screen_coordinates_without_double_subtracting(
     assert posted[-1][3] == _lparam(537 + 1268 - 1, 268 + 634 - 1)
 
 
+def test_background_post_refreshes_moved_canvas_geometry(monkeypatch) -> None:
+    import opencvbot.background as bg
+
+    posted: list[tuple[int, int, int, int]] = []
+
+    class FakeUser32:
+        def PostMessageW(self, hwnd, message, wparam, lparam):
+            posted.append((int(hwnd), int(message), int(wparam), int(lparam)))
+            return 1
+
+    monkeypatch.setattr(bg, "_user32", FakeUser32())
+    monkeypatch.setattr(
+        bg.win32, "get_client_rect", lambda _hwnd: (2500, 1200, 804, 503)
+    )
+    monkeypatch.setattr(bg.win32, "is_cursor_in_window", lambda _hwnd: False)
+    mouse = BackgroundMouse.__new__(BackgroundMouse)
+    mouse.hwnd = 123
+    mouse.canvas_hwnd = 99
+    mouse.canvas_offset = (12, 30)  # stale pre-move geometry
+    mouse.canvas_size = (765, 503)
+    mouse._pos = (0, 0)
+    assert mouse._post(WM_MOUSEMOVE, 0, 2600, 1250) is True
+    assert mouse.canvas_offset == (2500, 1200)
+    assert mouse.canvas_size == (804, 503)
+    # Coordinates are no longer clamped into the old (12,30)-(777,533) rect.
+    assert posted[-1] == (99, WM_MOUSEMOVE, 0, _lparam(2600, 1250))
+    assert mouse._post(WM_MOUSEMOVE, 0, 10, 10) is True
+    assert posted[-1][3] == _lparam(2500, 1200)
+    assert mouse._post(WM_MOUSEMOVE, 0, 99999, 99999) is True
+    assert posted[-1][3] == _lparam(2500 + 804 - 1, 1200 + 503 - 1)
+
+
 def test_background_mouse_rotate_camera_posts_middle_drag() -> None:
     mouse = BackgroundMouse.__new__(BackgroundMouse)
     mouse.canvas_offset = (100, 50)

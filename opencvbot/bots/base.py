@@ -88,6 +88,7 @@ class BotRunContext:
     occasional_camera_rotation: bool = True
     mouse_speed: float = 1.0
     timer: RunTimer = field(default_factory=RunTimer)
+    feed: Any | None = None
     progress: Callable[[str, Mapping[str, Any]], None] | None = None
 
     def stopping(self) -> bool:

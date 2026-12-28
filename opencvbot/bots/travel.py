@@ -89,7 +89,7 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> Tally:
                 f"taking a scheduled break for {length / 60.0:.1f} min "
                 f"(configured {ctx.break_for_minutes:g} min, random +/- 1-30)"
             )
-            if not ctx.long_break(length):
+            if not ctx.long_break(length, feed=ctx.feed):
                 break
             ctx.log("break finished - resuming")
             continue

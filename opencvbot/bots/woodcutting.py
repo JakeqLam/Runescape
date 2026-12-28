@@ -259,7 +259,7 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> Tally:
         )
         last_bank = time.monotonic()
         idle_scans = 0
-        feed_reader = TargetFeed()
+        feed_reader = ctx.feed if ctx.feed is not None else TargetFeed()
         long_breaks = LongBreakScheduler(
             ctx.rng,
             break_after_minutes=ctx.break_after_minutes,
