@@ -498,63 +498,96 @@ def test_typed_monster_uses_generic_attack_hover_word() -> None:
     assert any_bot.hover_label == ATTACK_LABEL
 
 
-def test_occasional_camera_pitch_rotation_up_down_only() -> None:
+def test_occasional_camera_rotation_uses_arrow_keys_no_pitch(monkeypatch) -> None:
     import random as _random
     import time as _time
 
+    import opencvbot.bot as bot_module
+    from opencvbot import input as wininput
     from opencvbot.bot import (
         OCCASIONAL_CAMERA_INTERVAL,
-        OCCASIONAL_CAMERA_OFFSET_DEG,
+        OCCASIONAL_CAMERA_MAX_ROTATION_DEG,
         BotStats,
         GoblinBot,
     )
 
-    drags: list[float] = []
+    state = {"yaw": 15000, "fg": 999}
+    pressed: list[tuple[int, float]] = []
+    units_per_deg = 16384.0 / 360.0
+
+    def fake_press_key(key: int, hold: float = 0.08) -> None:
+        pressed.append((key, hold))
+        # Live-calibrated arrow-key turn speed is ~100 deg/s; right arrow
+        # increases the 14-bit camera yaw, left decreases it.
+        delta = hold * 100.0 * units_per_deg
+        if key == wininput.VK_RIGHT:
+            state["yaw"] = round((state["yaw"] + delta) % 16384.0)
+        elif key == wininput.VK_LEFT:
+            state["yaw"] = round((state["yaw"] - delta) % 16384.0)
+        else:
+            raise AssertionError(f"unexpected key {key}")
+
+    def fake_focus(hwnd: int) -> bool:
+        state["fg"] = int(hwnd)
+        return True
+
+    monkeypatch.setattr(bot_module.wininput, "press_key", fake_press_key)
+    monkeypatch.setattr(bot_module.win32, "foreground_window", lambda: state["fg"])
+    monkeypatch.setattr(
+        bot_module.win32, "is_foreground", lambda hwnd: state["fg"] == int(hwnd)
+    )
+    monkeypatch.setattr(bot_module.win32, "focus_window", fake_focus)
+
     logs: list[str] = []
     bot = object.__new__(GoblinBot)
+    bot.hwnd = 123
     bot.occasional_camera_rotation = True
     bot._startup_camera_done = True
-    bot._startup_pitch_target = 2592
     bot._camera_rotation_next_at = 0.0
     bot.rng = _random.Random(2)
     bot.stats = BotStats()
-    bot.require_foreground = True
     bot.log = logs.append
     bot._focus_ok = lambda: True
     bot._sleep = lambda _seconds: True
-    state = {"pitch": 2592}
+    bot._stopping = lambda: False
+    bot._current_camera_yaw = lambda: state["yaw"]
 
-    def fake_tilt(pixels: float) -> bool:
-        drags.append(pixels)
-        state["pitch"] = max(160, min(4160, round(state["pitch"] + pixels * 12.0)))
-        return True
+    def fail_tilt(*_args: object, **_kwargs: object) -> bool:
+        raise AssertionError("occasional rotation must not tilt pitch")
 
-    bot._send_camera_tilt = fake_tilt
-    bot._current_camera_pitch = lambda: state["pitch"]
+    bot._send_camera_tilt = fail_tilt
     before = _time.monotonic()
-    assert bot._maybe_occasional_camera_pitch() is True
-    assert drags
-    assert logs and "up/down only" in logs[-1] and "occasional pitch drift" in logs[-1]
-    assert (
-        abs(state["pitch"] - 2592)
-        <= OCCASIONAL_CAMERA_OFFSET_DEG * 16384.0 / 360.0 + 60.0
-    )
+    assert bot._maybe_occasional_camera_rotation() is True
+    assert pressed
+    keys = {key for key, _hold in pressed}
+    assert keys in ({wininput.VK_LEFT}, {wininput.VK_RIGHT})
+    # Background mode temporarily focused the game for key presses and
+    # restored the previous foreground window afterwards.
+    assert state["fg"] == 999
+    total_hold = sum(hold for _key, hold in pressed)
+    assert 0.0 < total_hold * 100.0 <= OCCASIONAL_CAMERA_MAX_ROTATION_DEG + 1.0
+    direction = 1 if next(iter(keys)) == wininput.VK_RIGHT else -1
+    moved = ((state["yaw"] - 15000 + 8192) % 16384) - 8192
+    assert moved * direction > 0
+    assert abs(moved) / units_per_deg <= OCCASIONAL_CAMERA_MAX_ROTATION_DEG + 5.0
+    assert logs and "occasional rotation" in logs[-1]
+    assert "arrow key" in logs[-1] and "pitch" not in logs[-1]
     # Re-scheduled far enough in the future for human-like pacing.
     delay = bot._camera_rotation_next_at - _time.monotonic()
     assert OCCASIONAL_CAMERA_INTERVAL[0] - 1.0 <= delay <= OCCASIONAL_CAMERA_INTERVAL[1]
-    count = len(drags)
-    assert bot._maybe_occasional_camera_pitch() is False
-    assert len(drags) == count
+    count = len(pressed)
+    assert bot._maybe_occasional_camera_rotation() is False
+    assert len(pressed) == count
     assert bot._camera_rotation_next_at - before > 0.0
 
-    # Unchecked option and pre-startup states never tilt.
+    # Unchecked option and pre-startup states never press keys.
     bot.occasional_camera_rotation = False
     bot._camera_rotation_next_at = 0.0
-    assert bot._maybe_occasional_camera_pitch() is False
+    assert bot._maybe_occasional_camera_rotation() is False
     bot.occasional_camera_rotation = True
     bot._startup_camera_done = False
-    assert bot._maybe_occasional_camera_pitch() is False
-    assert len(drags) == count
+    assert bot._maybe_occasional_camera_rotation() is False
+    assert len(pressed) == count
 
 
 def test_robot_camera_turn_and_patrol_helpers() -> None:

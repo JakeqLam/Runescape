@@ -757,6 +757,14 @@ def test_find_target_with_feed_picks_random_candidate() -> None:
     assert target.npc_index == 2  # chosen randomly (stub picked the last item)
     assert bot.mouse.hovers == [(800, 450)]
 
+    # A sticky lock overrides random selection and follows the same monster.
+    bot.mouse.hovers.clear()
+    bot._target_lock_index = 1
+    bot._target_lock_fails = 0
+    target = bot._find_target_with_feed(4)
+    assert target is not None and target.npc_index == 1
+    assert bot.mouse.hovers == [(620, 450)]
+
 
 def test_feed_finds_nothing_without_moving_mouse() -> None:
     class NeverMouse:

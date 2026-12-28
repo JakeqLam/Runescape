@@ -152,11 +152,16 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   Target Lens box/`+` point with small human jitter (exact `+` fallback if a
   jittered hover misses), confirm `player.targeting_index == npc_index`, retry
   by following a moved monster or re-clicking if the player became stationary
-  without engaging, and track kills by NPC index. The only allowed extra camera
-  motion is the optional Antiban checkbox **Occasional camera pitch rotation
-  (+/-10 deg, up/down only)**: a low-frequency (~1-2.5 min random) pitch tilt
-  within ±10° of the startup mid-angle pitch while not fighting; never yaw or
-  side-to-side rotation, never during an active fight.
+  without engaging, and track kills by NPC index. Target selection keeps a
+  sticky lock on the chosen NPC index while it remains viable (following its
+  fresh feed position through pre-click hover re-verification and only
+  releasing after repeated failures/kill) so it does not hop between viable
+  targets. The only allowed extra camera
+  motion is the optional Antiban checkbox **Occasional camera rotation
+  (left/right arrow keys, up to 180 deg)**: a low-frequency (~1-2.5 min random)
+  left/right yaw turn of a random angle up to 180° using the LEFT/RIGHT arrow
+  keys while not fighting, with no up/down pitch tilt; never during an active
+  fight, and no other random camera/mouse sweeping.
 - Startup camera (when enabled) sets a **mid-angle** pitch halfway between
   third-person (1024 ? 22.5?) and top-down (4160 ? 91.4?) = 2592 (~57?) with a
   random ?5? offset (no horizontal turn), using Target Lens
@@ -322,7 +327,7 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   Duration, Max attacks/actions or Max probes per scan fields.
 - GUI bot pages use two tabs: **Bot** (actual bot options) and **Antiban**
   (per-bot `BotSpec.antiban_details` plus input mode, scheduled break
-  after/for, idle break after/for, occasional camera pitch checkbox, and the
+  after/for, idle break after/for, occasional camera rotation checkbox, and the
   editable PlayerSense card/dialog). Keep shared antiban controls in the
   Antiban tab and bot options in the Bot tab; persist all of them.
 - GUI Run Settings and per-bot options persist through
@@ -332,8 +337,9 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
 - Keep humanisation and anti-pattern measures intact (PlayerSense profile
   incl. editable traits/re-roll, `mouse_speed_bias` input speed,
   WindMouse/`human_path`, randomised timing, no random camera sweeping while
-  idle under Target Lens feed except the opt-in occasional ±10° pitch tilt,
-  idle breaks, long breaks).
+  idle under Target Lens feed except the opt-in occasional camera rotation
+  (left/right arrow keys, random angle up to 180°, no pitch tilt), idle breaks,
+  long breaks).
 - `tutorialisland/` + `experiments/tutorial_island/` — TI-001 standalone Tutorial
   Island Agent Lab (read-only live observation, QH-001/002-backed
   curriculum/benchmark, optional recorded reference guidance) and its

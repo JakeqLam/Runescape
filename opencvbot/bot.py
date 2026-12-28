@@ -163,10 +163,10 @@ STARTUP_PITCH_OFFSET_DEG = 5.0
 #: Approximate pitch change per pixel of middle-button drag (used for the
 #: first closed-loop step and the no-feed fallback; feed feedback corrects it).
 CAMERA_PITCH_UNITS_PER_DRAG_PX = 12.0
-#: Optional occasional camera pitch drift around the startup mid-angle
-#: rotation.  Only up/down (pitch), never side-to-side (yaw), and paced like
-#: a human adjusting the camera rather than a periodic mechanical sweep.
-OCCASIONAL_CAMERA_OFFSET_DEG = 10.0
+#: Optional occasional camera rotation: a random left/right turn of up to
+#: 180 degrees using the LEFT/RIGHT arrow keys (no up/down pitch drift),
+#: paced like a human glancing around rather than a periodic mechanical sweep.
+OCCASIONAL_CAMERA_MAX_ROTATION_DEG = 180.0
 OCCASIONAL_CAMERA_INTERVAL = (55.0, 160.0)
 #: Seconds before retrying a gate/door click that did not open it.
 GATE_OPEN_COOLDOWN = 8.0
@@ -350,6 +350,8 @@ class GoblinBot:
         self._camera_rotation_next_at = 0.0
         self._feed_active = False
         self._feed_motion: dict[int, tuple[tuple[int, int], float]] = {}
+        self._target_lock_index: int | None = None
+        self._target_lock_fails = 0
         self.minimap_near_radius = float(minimap_near_radius)
         self.minimap_front_deg = float(minimap_front_deg)
         self.minimap_item_radius = float(minimap_item_radius)
@@ -746,6 +748,19 @@ class GoblinBot:
             return None
         return snapshot.camera_pitch
 
+    def _current_camera_yaw(self) -> int | None:
+        """Raw 14-bit camera yaw from the live Target Lens feed, or None."""
+        feed = getattr(self, "feed", None)
+        if feed is None:
+            return None
+        try:
+            snapshot = feed.read()
+        except Exception:  # noqa: BLE001 - optional telemetry
+            return None
+        if snapshot is None or not snapshot.logged_in:
+            return None
+        return snapshot.camera_yaw
+
     def _rotate_camera_at_start(self) -> bool:
         """Set a mid-angle (between third-person and top-down) camera pitch.
 
@@ -828,89 +843,130 @@ class GoblinBot:
             )
         return True
 
-    def _maybe_occasional_camera_pitch(self) -> bool:
-        """Occasionally tilt the camera pitch around the startup rotation.
+    def _rotate_camera_with_arrow_keys(
+        self, angle_deg: float, direction: int
+    ) -> tuple[bool, int | None, int | None]:
+        """Rotate the camera yaw left/right using keyboard arrow keys.
 
-        Only the up/down (pitch) axis is adjusted - never yaw/side-to-side.
-        Each adjustment picks a random offset within +/-10 degrees of the
-        startup mid-angle target, then waits a human-like random interval
-        (roughly 1-2.5 minutes) before the next one.  Disabled unless the
-        Antiban option is checked and the startup camera pass is done.
+        Uses closed-loop Target Lens yaw feedback when available, pressing
+        LEFT or RIGHT for a random angle up to 180 degrees in short chunks.
+        In background mode the game window is focused only for the key
+        presses and the previous foreground window is restored afterwards.
+        Returns ``(sent, yaw_before, yaw_after)``.
+        """
+        if angle_deg <= 0.0 or direction == 0:
+            return False, None, None
+        if not self._focus_ok() or self._stopping():
+            return False, None, None
+        key = wininput.VK_RIGHT if direction > 0 else wininput.VK_LEFT
+        hwnd = getattr(self, "hwnd", None)
+        previous_fg = win32.foreground_window()
+        restore_fg = (
+            int(previous_fg)
+            if hwnd and previous_fg and int(previous_fg) != int(hwnd)
+            else 0
+        )
+        sent_any = False
+        start_yaw = self._current_camera_yaw()
+        try:
+            if hwnd and not win32.is_foreground(int(hwnd)):
+                if not win32.focus_window(int(hwnd)):
+                    return False, start_yaw, start_yaw
+                if not self._sleep(self.rng.uniform(0.05, 0.09)):
+                    return False, start_yaw, start_yaw
+                if not win32.is_foreground(int(hwnd)):
+                    return False, start_yaw, start_yaw
+            if start_yaw is not None:
+                # Right arrow increases the 14-bit camera yaw; left decreases
+                # it.  Stop once the chosen rotation is reached.
+                for _attempt in range(16):
+                    if self._stopping():
+                        break
+                    if hwnd and not win32.is_foreground(int(hwnd)):
+                        break
+                    current = self._current_camera_yaw()
+                    if current is None:
+                        break
+                    if direction > 0:
+                        progress_units = (current - start_yaw) % 16384
+                    else:
+                        progress_units = (start_yaw - current) % 16384
+                    progress_deg = progress_units / CAMERA_PITCH_UNITS_PER_DEGREE
+                    if progress_deg >= angle_deg - 1.5:
+                        break
+                    if progress_deg > angle_deg + 5.0:
+                        break
+                    remaining = angle_deg - progress_deg
+                    chunk_deg = min(remaining, self.rng.uniform(14.0, 24.0))
+                    hold = max(0.04, chunk_deg / CAMERA_DEG_PER_SECOND)
+                    wininput.press_key(key, hold=hold)
+                    sent_any = True
+                    if not self._sleep(self.rng.uniform(0.08, 0.14)):
+                        break
+            else:
+                remaining_hold = angle_deg / CAMERA_DEG_PER_SECOND
+                while remaining_hold > 0.0:
+                    if self._stopping():
+                        break
+                    if hwnd and not win32.is_foreground(int(hwnd)):
+                        break
+                    chunk = min(remaining_hold, self.rng.uniform(0.14, 0.24))
+                    wininput.press_key(key, hold=max(0.03, chunk))
+                    sent_any = True
+                    remaining_hold -= chunk
+                    if remaining_hold > 0.0 and not self._sleep(
+                        self.rng.uniform(0.015, 0.035)
+                    ):
+                        break
+            end_yaw = self._current_camera_yaw()
+            return sent_any, start_yaw, end_yaw
+        except Exception:  # noqa: BLE001 - input failure must not crash worker
+            return sent_any, start_yaw, self._current_camera_yaw()
+        finally:
+            if restore_fg and hwnd and win32.foreground_window() == int(hwnd):
+                try:
+                    win32.focus_window(restore_fg)
+                except Exception:  # noqa: BLE001 - focus restore is best effort
+                    self.log("camera: could not restore previous foreground window")
+
+    def _maybe_occasional_camera_rotation(self) -> bool:
+        """Occasionally rotate the camera left/right with LEFT/RIGHT keys.
+
+        Picks a random direction and a random angle up to 180 degrees, presses
+        that arrow key in human-like chunks (no up/down pitch tilt), then
+        waits a human-like random interval (~1-2.5 minutes).  Disabled unless
+        the Antiban option is checked and the startup camera pass is done.
         """
         if not getattr(self, "occasional_camera_rotation", False):
             return False
         if not getattr(self, "_startup_camera_done", False):
             return False
         now = time.monotonic()
-        next_at = getattr(self, "_camera_rotation_next_at", 0.0)
-        if now < next_at:
+        if now < getattr(self, "_camera_rotation_next_at", 0.0):
             return False
         if not self._focus_ok():
             return False
-        current = self._current_camera_pitch()
-        base = getattr(self, "_startup_pitch_target", None)
-        if base is None:
-            base = current if current is not None else STARTUP_CAMERA_PITCH
-            self._startup_pitch_target = base
-        offset_deg = self.rng.uniform(
-            -OCCASIONAL_CAMERA_OFFSET_DEG, OCCASIONAL_CAMERA_OFFSET_DEG
+        direction = 1 if self.rng.choice((True, False)) else -1
+        angle_deg = self.rng.uniform(1.0, OCCASIONAL_CAMERA_MAX_ROTATION_DEG)
+        sent, before_yaw, after_yaw = self._rotate_camera_with_arrow_keys(
+            angle_deg, direction
         )
-        target_pitch = max(
-            160,
-            min(
-                4160,
-                round(base + offset_deg * CAMERA_PITCH_UNITS_PER_DEGREE),
-            ),
-        )
-        drags = 0
-        final_pitch: int | None = current
-        if current is not None:
-            for _attempt in range(3):
-                error = target_pitch - current
-                if abs(error) <= 50:
-                    break
-                pixels = max(
-                    8.0,
-                    min(140.0, abs(error) / CAMERA_PITCH_UNITS_PER_DRAG_PX),
-                )
-                signed = pixels if error > 0 else -pixels
-                if not self._send_camera_tilt(signed):
-                    if drags == 0:
-                        self._camera_rotation_next_at = time.monotonic() + 12.0
-                        return False
-                    break
-                drags += 1
-                if not self._sleep(self.rng.uniform(0.16, 0.28)):
-                    return False
-                updated = self._current_camera_pitch()
-                if updated is None:
-                    break
-                current = updated
-            final_pitch = current
-        else:
-            pixels = (
-                offset_deg
-                * CAMERA_PITCH_UNITS_PER_DEGREE
-                / CAMERA_PITCH_UNITS_PER_DRAG_PX
-            )
-            if abs(pixels) < 8.0:
-                pixels = 8.0 if pixels >= 0 else -8.0
-            pixels = max(-140.0, min(140.0, pixels))
-            if not self._send_camera_tilt(pixels):
-                self._camera_rotation_next_at = time.monotonic() + 12.0
-                return False
-            drags += 1
+        if not sent:
+            self._camera_rotation_next_at = time.monotonic() + 12.0
+            return False
         self.stats.steers += 1
         self._camera_rotation_next_at = time.monotonic() + self.rng.uniform(
             *OCCASIONAL_CAMERA_INTERVAL
         )
-        how = "real middle-drag" if self.require_foreground else "posted middle-drag"
-        where = (
-            f"pitch {final_pitch}" if final_pitch is not None else f"~{target_pitch}"
-        )
+        side = "right" if direction > 0 else "left"
+        yaw_text = ""
+        if before_yaw is not None and after_yaw is not None:
+            yaw_text = f" (yaw {before_yaw} -> {after_yaw})"
+        elif before_yaw is not None:
+            yaw_text = f" (yaw {before_yaw})"
         self.log(
-            f"camera: occasional pitch drift {offset_deg:+.1f} deg from startup "
-            f"{base} -> {where} (up/down only, {how})"
+            f"camera: occasional rotation {side} {angle_deg:.1f} deg via "
+            f"{side} arrow key{yaw_text}"
         )
         return True
 
@@ -1754,6 +1810,40 @@ class GoblinBot:
             return None
         return index
 
+    def _lock_target(self, index: int | None) -> None:
+        """Remember the current target so retries stay on the same monster."""
+        if index is None:
+            return
+        idx = int(index)
+        if getattr(self, "_target_lock_index", None) != idx:
+            self._target_lock_index = idx
+            self._target_lock_fails = 0
+
+    def _confirm_target_lock(self, index: int | None) -> None:
+        """A verified lock attempt succeeded; reset its failure counter."""
+        if index is not None and getattr(self, "_target_lock_index", None) == int(
+            index
+        ):
+            self._target_lock_fails = 0
+
+    def _fail_target_lock(self, index: int | None = None, limit: int = 6) -> None:
+        """Count a failed attempt on the locked target; release after ``limit``."""
+        current = getattr(self, "_target_lock_index", None)
+        if current is None or (index is not None and current != int(index)):
+            return
+        fails = int(getattr(self, "_target_lock_fails", 0)) + 1
+        self._target_lock_fails = fails
+        if fails >= limit:
+            self._clear_target_lock()
+
+    def _clear_target_lock(self, index: int | None = None) -> None:
+        """Release the sticky target (optionally only if it matches ``index``)."""
+        current = getattr(self, "_target_lock_index", None)
+        if index is not None and current != int(index):
+            return
+        self._target_lock_index = None
+        self._target_lock_fails = 0
+
     def _within_kill_radius(
         self,
         snapshot: FeedSnapshot,
@@ -2035,43 +2125,58 @@ class GoblinBot:
             self._last_lens_target_seen = bool(matched_candidates)
             if not matched_candidates:
                 return None, any_boxes_seen
-            stationary = [
-                candidate for candidate in matched_candidates if not candidate[6]
+            locked_index = getattr(self, "_target_lock_index", None)
+            locked_candidates = [
+                candidate
+                for candidate in matched_candidates
+                if candidate[4] == locked_index
             ]
-            pool = stationary or matched_candidates
-            # Weighted random choice favouring boxes near the current cursor:
-            # shorter smooth moves are faster and less likely to let the
-            # monster walk away, while still choosing randomly among targets.
-            cursor = getattr(self.mouse, "_pos", None)
-            if cursor is None:
-                cursor = win32.cursor_position()
-            cursor_x, cursor_y = cursor[0] - left, cursor[1] - top
-            # Weighted random: prefer boxes near the cursor (fast, short
-            # moves) AND closer to the player (less walking/navigation).
-            weights = [
-                (
-                    1.0
-                    / (
+            if locked_candidates:
+                # Stay on the locked monster instead of hopping to another
+                # viable box while it is still alive/reachable.
+                chosen = locked_candidates[0]
+            else:
+                stationary = [
+                    candidate for candidate in matched_candidates if not candidate[6]
+                ]
+                pool = stationary or matched_candidates
+                # Weighted random choice favouring boxes near the current
+                # cursor: shorter smooth moves are faster and less likely to
+                # let the monster walk away.
+                cursor = getattr(self.mouse, "_pos", None)
+                if cursor is None:
+                    cursor = win32.cursor_position()
+                cursor_x, cursor_y = cursor[0] - left, cursor[1] - top
+                weights = [
+                    (
                         1.0
-                        + math.hypot(candidate[0] - cursor_x, candidate[1] - cursor_y)
-                        / 260.0
+                        / (
+                            1.0
+                            + math.hypot(
+                                candidate[0] - cursor_x, candidate[1] - cursor_y
+                            )
+                            / 260.0
+                        )
                     )
-                )
-                * (
-                    1.0
-                    / (1.0 + math.hypot(candidate[0] - px, candidate[1] - py) / 320.0)
-                )
-                for candidate in pool
-            ]
-            pick = self.rng.random() * sum(weights)
-            chosen = pool[-1]
-            upto = 0.0
-            for candidate, weight in zip(pool, weights):
-                upto += weight
-                if pick <= upto:
-                    chosen = candidate
-                    break
+                    * (
+                        1.0
+                        / (
+                            1.0
+                            + math.hypot(candidate[0] - px, candidate[1] - py) / 320.0
+                        )
+                    )
+                    for candidate in pool
+                ]
+                pick = self.rng.random() * sum(weights)
+                chosen = pool[-1]
+                upto = 0.0
+                for candidate, weight in zip(pool, weights):
+                    upto += weight
+                    if pick <= upto:
+                        chosen = candidate
+                        break
             fx, fy, screen_x, screen_y, matched_index, hull, _is_moving = chosen
+            self._lock_target(matched_index)
             # Human-like click imprecision: aim at a random point inside the
             # monster's hull (up to ~25% of its half-size, capped at 8 px),
             # not always the exact geometric `+` centre.  Hover verification
@@ -2140,8 +2245,14 @@ class GoblinBot:
                 )
                 if fresh_index is None:
                     # Gone, dead or now engaged by another player: never click
-                    # someone else's monster.
+                    # someone else's monster.  Keep the lock only for a short
+                    # retry budget, then let another target be chosen.
+                    self._fail_target_lock(matched_index)
+                    if getattr(self, "_target_lock_index", None) == matched_index:
+                        tried_indexes.discard(matched_index)
                     continue
+                self._lock_target(fresh_index)
+                self._confirm_target_lock(fresh_index)
                 return (
                     VerifiedTarget(
                         label=result.label,
@@ -2155,6 +2266,11 @@ class GoblinBot:
                     ),
                     True,
                 )
+            self._fail_target_lock(matched_index)
+            if getattr(self, "_target_lock_index", None) == matched_index:
+                # Retry the same monster at its refreshed position on the
+                # next box attempt rather than switching to another target.
+                tried_indexes.discard(matched_index)
             if attempt + 1 < budget and not self._sleep(self.rng.uniform(0.04, 0.09)):
                 return None, any_boxes_seen
         return None, any_boxes_seen
@@ -2257,10 +2373,20 @@ class GoblinBot:
             )
             if not candidates:
                 return None
-            # Pick a random visible boxed target instead of always walking the
-            # list nearest-first (less robotic, and every candidate is already
-            # a real Target Lens box inside the reachable radius).
-            npc, sx, sy, fx, fy = candidates[self.rng.randrange(len(candidates))]
+            locked_index = getattr(self, "_target_lock_index", None)
+            locked_candidates = [
+                candidate
+                for candidate in candidates
+                if candidate[0].index == locked_index
+            ]
+            if locked_candidates:
+                npc, sx, sy, fx, fy = locked_candidates[0]
+            else:
+                # Pick a random visible boxed target instead of always walking
+                # the list nearest-first (less robotic, and every candidate is
+                # already a real Target Lens box inside the reachable radius).
+                npc, sx, sy, fx, fy = candidates[self.rng.randrange(len(candidates))]
+                self._lock_target(npc.index)
             self.scanner.probes += 1
             if not self.mouse.hover(sx, sy, speed=self.scanner.probe_speed):
                 return None
@@ -2272,6 +2398,7 @@ class GoblinBot:
                 return None
             result = self.verifier.verify(check_frame, labels=self._verify_labels())
             if result.matched and result.label is not None:
+                self._confirm_target_lock(npc.index)
                 self.scanner.verified += 1
                 return VerifiedTarget(
                     label=result.label,
@@ -2283,7 +2410,11 @@ class GoblinBot:
                     probes=attempt + 1,
                     npc_index=npc.index,
                 )
-            tried.append((fx, fy))
+            self._fail_target_lock(npc.index)
+            if getattr(self, "_target_lock_index", None) == npc.index:
+                tried.clear()  # retry the same locked target at its fresh point
+            else:
+                tried.append((fx, fy))
             if attempt + 1 < budget and not self._sleep(self.rng.uniform(0.04, 0.09)):
                 return None
         return None
@@ -3220,6 +3351,7 @@ class GoblinBot:
                         tracked_index = targeting
                         tracked_name = actual.name
                         npc = actual
+                        self._lock_target(targeting)
                         engaged = True
                         self._last_combat_at = now
                         last_pos = None
@@ -3241,6 +3373,7 @@ class GoblinBot:
                     elapsed = time.monotonic() - start
                     self._last_combat_at = time.monotonic()
                     self._record_kill()
+                    self._clear_target_lock(tracked_index)
                     self.log(
                         f"{tracked_name} gone after {elapsed:.1f}s "
                         f"- assuming kill #{self.stats.kills} (runelite feed)"
@@ -3251,6 +3384,7 @@ class GoblinBot:
                     elapsed = time.monotonic() - start
                     self._last_combat_at = time.monotonic()
                     self._record_kill()
+                    self._clear_target_lock(tracked_index)
                     self.log(
                         f"{tracked_name} gone after {elapsed:.1f}s "
                         f"- assuming kill #{self.stats.kills} (runelite feed)"
@@ -3343,6 +3477,7 @@ class GoblinBot:
         elapsed = time.monotonic() - start
         self._last_combat_at = time.monotonic()
         self._record_kill()
+        self._clear_target_lock()
         self.log(
             f"{self.monster_display} gone after {elapsed:.1f}s "
             f"- assuming kill #{self.stats.kills}"
@@ -3396,11 +3531,10 @@ class GoblinBot:
     ) -> bool:
         """Verify and click a target; returns True when a click was sent.
 
-        For Target Lens targets the fresh feed is checked after the reaction
-        pause.  If the monster moved, the cursor follows its current feed
-        position, re-verifies the tooltip and clicks there (instead of
-        discarding the target), so moving monsters do not cause constant
-        "moved before click" aborts.
+        For Target Lens targets the same NPC is followed across short retries
+        using its fresh feed position and hover-tooltip re-verification before
+        falling back to target selection.  This keeps a moving monster locked
+        instead of hopping between viable targets.
         """
         if target.source == "lensbox":
             reaction = self.rng.uniform(0.04, 0.10)
@@ -3415,177 +3549,203 @@ class GoblinBot:
             return False
         if not self._focus_ok():
             return False
-        click_x, click_y = target.x, target.y
-        before_frame: np.ndarray | None = None
-        if (
-            target.source == "lensbox"
-            and target.npc_index is not None
-            and self.use_plugin_feed
-        ):
-            fresh_snapshot = self.feed.read()
-            fresh_npc = (
-                next(
-                    (
-                        npc
-                        for npc in fresh_snapshot.npcs
-                        if npc.index == target.npc_index
-                    ),
-                    None,
-                )
-                if fresh_snapshot is not None and fresh_snapshot.logged_in
-                else None
-            )
-            if (
-                fresh_npc is None
-                or fresh_npc.dead
-                or not fresh_npc.reachable
-                or not self._within_kill_radius(
-                    fresh_snapshot,
-                    fresh_npc.world_x,
-                    fresh_npc.world_y,
-                    fresh_npc.plane,
-                )
-            ):
-                self.log(
-                    f"target #{target.npc_index} gone/unreachable/outside kill "
-                    "radius/engaged by another player - skipping click"
-                )
+        follow_feed = bool(target.npc_index is not None and self.use_plugin_feed)
+        attempts = 4 if follow_feed else 1
+        for attempt in range(attempts):
+            if attempt and not self._sleep(self.rng.uniform(0.04, 0.08)):
                 return False
-            if self._feed_combat_target(fresh_snapshot) is not None:
-                self.log(
-                    f"player is already in combat - skipping click on "
-                    f"target #{target.npc_index}"
+            click_x, click_y = target.x, target.y
+            before_frame: np.ndarray | None = None
+            verified_before = False
+            if follow_feed:
+                fresh_snapshot = self.feed.read()
+                fresh_npc = (
+                    next(
+                        (
+                            npc
+                            for npc in fresh_snapshot.npcs
+                            if npc.index == target.npc_index
+                        ),
+                        None,
+                    )
+                    if fresh_snapshot is not None and fresh_snapshot.logged_in
+                    else None
                 )
-                return False
-            rect = self._refresh_offset()
-            if rect is None:
-                return False
-            left, top = rect[0], rect[1]
-            point = self._feed_frame_point(fresh_snapshot, fresh_npc, left, top)
-            if point is None:
-                self.log(
-                    f"target #{target.npc_index} moved before click - re-acquiring"
-                )
-                return False
-            exclusions = self._layout_exclusions(
-                fresh_snapshot, left, top, width, height
-            )
-            if getattr(self, "_viewport_logical", False):
-                in_bounds = 0 <= point[0] < width and 0 <= point[1] < height
-            else:
-                cx, cy, cw, ch = self._canvas_rect(width, height)
-                in_bounds = cx <= point[0] < cx + cw and cy <= point[1] < cy + ch
-            if not in_bounds or in_zones(point[0], point[1], exclusions):
-                self.log(
-                    f"target #{target.npc_index} moved before click - re-acquiring"
-                )
-                return False
-            moved = math.hypot(point[0] - target.x, point[1] - target.y)
-            if moved > 3.5:
-                hover_x, hover_y = left + point[0], top + point[1]
-                speed = max(
-                    2.8,
-                    float(getattr(self.scanner, "probe_speed", 1.2)) * 1.5,
-                )
-                if not self.mouse.hover(hover_x, hover_y, speed=speed):
+                if (
+                    fresh_npc is None
+                    or fresh_npc.dead
+                    or not fresh_npc.reachable
+                    or not self._within_kill_radius(
+                        fresh_snapshot,
+                        fresh_npc.world_x,
+                        fresh_npc.world_y,
+                        fresh_npc.plane,
+                    )
+                ):
+                    self._clear_target_lock(target.npc_index)
+                    self.log(
+                        f"target #{target.npc_index} gone/unreachable/outside kill "
+                        "radius/engaged by another player - skipping click"
+                    )
                     return False
-                if not self._sleep(self.rng.uniform(0.045, 0.08)):
+                if self._feed_combat_target(fresh_snapshot) is not None:
+                    self.log(
+                        f"player is already in combat - skipping click on "
+                        f"target #{target.npc_index}"
+                    )
                     return False
-                try:
-                    before_frame = self.capture.grab()
-                except RuntimeError:
-                    before_frame = None
-                if before_frame is None:
+                rect = self._refresh_offset()
+                if rect is None:
                     return False
-                still_there = self.verifier.verify(
-                    before_frame, labels=self._verify_labels()
+                left, top = rect[0], rect[1]
+                point = self._feed_frame_point(fresh_snapshot, fresh_npc, left, top)
+                if point is None:
+                    if attempt + 1 < attempts:
+                        continue
+                    self._clear_target_lock(target.npc_index)
+                    self.log(
+                        f"target #{target.npc_index} moved before click - re-acquiring"
+                    )
+                    return False
+                exclusions = self._layout_exclusions(
+                    fresh_snapshot, left, top, width, height
                 )
-                if not (still_there.matched and still_there.label is not None):
-                    if not self._sleep(self.rng.uniform(0.035, 0.06)):
+                if getattr(self, "_viewport_logical", False):
+                    in_bounds = 0 <= point[0] < width and 0 <= point[1] < height
+                else:
+                    cx, cy, cw, ch = self._canvas_rect(width, height)
+                    in_bounds = cx <= point[0] < cx + cw and cy <= point[1] < cy + ch
+                if not in_bounds or in_zones(point[0], point[1], exclusions):
+                    if attempt + 1 < attempts:
+                        continue
+                    self._clear_target_lock(target.npc_index)
+                    self.log(
+                        f"target #{target.npc_index} moved before click - re-acquiring"
+                    )
+                    return False
+                moved = math.hypot(point[0] - target.x, point[1] - target.y)
+                if moved > 3.5 or attempt > 0:
+                    hover_x, hover_y = left + point[0], top + point[1]
+                    speed = max(
+                        2.8,
+                        float(getattr(self.scanner, "probe_speed", 1.2)) * 1.5,
+                    )
+                    if not self.mouse.hover(hover_x, hover_y, speed=speed):
+                        return False
+                    if not self._sleep(self.rng.uniform(0.045, 0.08)):
                         return False
                     try:
                         before_frame = self.capture.grab()
                     except RuntimeError:
                         before_frame = None
                     if before_frame is None:
+                        if attempt + 1 < attempts:
+                            continue
                         return False
                     still_there = self.verifier.verify(
                         before_frame, labels=self._verify_labels()
                     )
-                if not (still_there.matched and still_there.label is not None):
-                    self.log(
-                        f"target #{target.npc_index} moved before click - re-acquiring"
-                    )
-                    return False
-                click_x, click_y = point
-            else:
-                click_x, click_y = point
-        try:
-            if before_frame is None:
-                before_frame = self.capture.grab()
-        except RuntimeError:
-            before_frame = None
-        if before_frame is not None:
-            still_there = self.verifier.verify(
-                before_frame, labels=self._verify_labels()
-            )
-            if not (still_there.matched and still_there.label is not None):
-                # Tooltip can render one frame late; one short re-check.
-                if not self._sleep(self.rng.uniform(0.035, 0.06)):
-                    return False
-                try:
-                    before_frame = self.capture.grab()
-                except RuntimeError:
-                    before_frame = None
+                    if not (still_there.matched and still_there.label is not None):
+                        if not self._sleep(self.rng.uniform(0.035, 0.06)):
+                            return False
+                        try:
+                            before_frame = self.capture.grab()
+                        except RuntimeError:
+                            before_frame = None
+                        if before_frame is not None:
+                            still_there = self.verifier.verify(
+                                before_frame, labels=self._verify_labels()
+                            )
+                    if not (
+                        before_frame is not None
+                        and still_there.matched
+                        and still_there.label is not None
+                    ):
+                        if attempt + 1 < attempts:
+                            continue
+                        self._clear_target_lock(target.npc_index)
+                        self.log(
+                            f"target #{target.npc_index} moved before click - "
+                            "re-acquiring"
+                        )
+                        return False
+                    click_x, click_y = point
+                    verified_before = True
+                else:
+                    click_x, click_y = point
+            if not verified_before:
+                if before_frame is None:
+                    try:
+                        before_frame = self.capture.grab()
+                    except RuntimeError:
+                        before_frame = None
                 if before_frame is not None:
                     still_there = self.verifier.verify(
                         before_frame, labels=self._verify_labels()
                     )
-            if before_frame is not None and not (
-                still_there.matched and still_there.label is not None
-            ):
-                self.log(
-                    f"target moved before the click at ({click_x},{click_y}) "
-                    "- re-acquiring"
-                )
+                    if not (still_there.matched and still_there.label is not None):
+                        if not self._sleep(self.rng.uniform(0.035, 0.06)):
+                            return False
+                        try:
+                            before_frame = self.capture.grab()
+                        except RuntimeError:
+                            before_frame = None
+                        if before_frame is not None:
+                            still_there = self.verifier.verify(
+                                before_frame, labels=self._verify_labels()
+                            )
+                    if before_frame is not None and not (
+                        still_there.matched and still_there.label is not None
+                    ):
+                        if attempt + 1 < attempts:
+                            continue
+                        self._clear_target_lock(target.npc_index)
+                        self.log(
+                            f"target moved before the click at ({click_x},{click_y}) "
+                            "- re-acquiring"
+                        )
+                        return False
+            before_counts = (
+                self._reach_fail_counts(before_frame)
+                if before_frame is not None
+                else None
+            )
+            if not self.mouse.click_current("left", dwell=dwell, hold=self.policy.hold):
+                self.log("click aborted (mouse guard)")
                 return False
-        before_counts = (
-            self._reach_fail_counts(before_frame) if before_frame is not None else None
-        )
-        if not self.mouse.click_current("left", dwell=dwell, hold=self.policy.hold):
-            self.log("click aborted (mouse guard)")
-            return False
-        self._last_combat_at = time.monotonic()
-        self.stats.attacks += 1
-        self.log(
-            f"attack #{self.stats.attacks} on verified {self.monster_display} at "
-            f"({click_x},{click_y}) [source, hover={target.hover_score:.2f}, "
-            f"probes={target.probes}]"
-        )
-        # Reachability: OSRS prints "I can't reach that!" when no path exists.
-        if not self._sleep(self.rng.uniform(0.30, 0.42)):
-            return True
-        have_after = False
-        try:
-            after_frame = self.capture.grab()
-            have_after = True
-        except RuntimeError:
-            after_frame = None
-        if have_after and after_frame is not None:
-            after_counts = self._reach_fail_counts(after_frame)
-            if self.chat_watcher.new_reach_failure(before_counts, after_counts):
-                self._unreachable.append(
-                    (float(click_x), float(click_y), time.monotonic() + 60.0)
-                )
-                self.log(
-                    f"unreachable {self.monster_display} at ({click_x},{click_y}) - "
-                    "'I can't reach that!' (skipping that spot for 60s)"
-                )
+            self._confirm_target_lock(target.npc_index)
+            self._last_combat_at = time.monotonic()
+            self.stats.attacks += 1
+            self.log(
+                f"attack #{self.stats.attacks} on verified {self.monster_display} at "
+                f"({click_x},{click_y}) [source, hover={target.hover_score:.2f}, "
+                f"probes={target.probes}]"
+            )
+            # Reachability: OSRS prints "I can't reach that!" when no path exists.
+            if not self._sleep(self.rng.uniform(0.30, 0.42)):
                 return True
-        self._fight_and_loot(
-            click_x, click_y, width, height, npc_index=target.npc_index
-        )
-        return True
+            have_after = False
+            try:
+                after_frame = self.capture.grab()
+                have_after = True
+            except RuntimeError:
+                after_frame = None
+            if have_after and after_frame is not None:
+                after_counts = self._reach_fail_counts(after_frame)
+                if self.chat_watcher.new_reach_failure(before_counts, after_counts):
+                    self._unreachable.append(
+                        (float(click_x), float(click_y), time.monotonic() + 60.0)
+                    )
+                    self.log(
+                        f"unreachable {self.monster_display} at ({click_x},{click_y}) - "
+                        "'I can't reach that!' (skipping that spot for 60s)"
+                    )
+                    return True
+            self._fight_and_loot(
+                click_x, click_y, width, height, npc_index=target.npc_index
+            )
+            return True
+        return False
 
     # ----------------------------------------------------------------------- run
     def run(
@@ -3604,6 +3764,8 @@ class GoblinBot:
         self._camera_rotation_next_at = 0.0
         self._start_world = None
         self._last_window_rect = None
+        self._target_lock_index = None
+        self._target_lock_fails = 0
         self._stop_at = time.monotonic() + float(duration) if duration else 0.0
         self._last_combat_at = 0.0
         self._break_wait_logged = False
@@ -3800,7 +3962,7 @@ class GoblinBot:
                         if not self._sleep(self.rng.uniform(0.35, 0.70)):
                             break
                         continue
-                    if self._maybe_occasional_camera_pitch():
+                    if self._maybe_occasional_camera_rotation():
                         if not self._sleep(self.rng.uniform(0.18, 0.30)):
                             break
                         continue
@@ -3867,7 +4029,7 @@ class GoblinBot:
                     if not self._sleep(self.rng.uniform(0.35, 0.70)):
                         break
                     continue
-                if self._maybe_occasional_camera_pitch():
+                if self._maybe_occasional_camera_rotation():
                     if not self._sleep(self.rng.uniform(0.18, 0.30)):
                         break
                     continue

@@ -84,9 +84,13 @@ are ignored by the bot.
   viewport centre (~40 px/tile). The old `max_target_distance` option is gone.
 - **Human-like aim and verification:** picks a small random point inside the
   monster hull (capped at ±5 px), smoothly hovers, confirms the tooltip, and
-  falls back to the exact `+` crosshair point if the jittered hover misses. A
-  fresh-feed check right before clicking aborts/skips targets that died, became
-  engaged by another player, became unreachable or moved away.
+  falls back to the exact `+` crosshair point if the jittered hover misses.
+  Target selection keeps a **sticky lock** on the chosen NPC index while it
+  stays reachable and alive, follows a moving monster's fresh feed point and
+  re-verifies its tooltip through short retries before clicking, and releases
+  the lock only after repeated failures or a kill so it does not hop between
+  viable targets. A fresh-feed check right before clicking skips targets that
+  died, became engaged by another player or became unreachable.
 - **Attack confirmation and navigation:** Target Lens exports
   `player.targeting` (current NPC index) and `player.anim`. The bot confirms an
   attack engaged when `player.targeting_index == npc_index`; if the player only
@@ -233,14 +237,15 @@ are ignored by the bot.
   within tolerance; without feed telemetry it clamps to the minimum pitch and
   raises to approximately the target angle. No horizontal turn is made.
   Controlled by **Mid-angle camera at startup** (persisted).
-- **Occasional camera pitch rotation:** the Antiban tab checkbox
-  **Occasional camera pitch rotation (+/-10 deg, up/down only)** (on by default)
-  periodically tilts the camera pitch to a random point within **?10?** of the
-  startup mid-angle pitch, roughly every 1–2.5 minutes while not fighting.
-  Only up/down pitch is adjusted, never side-to-side/yaw, so it mimics a human
-  adjusting their view instead of sweeping. Uncheck to keep the camera fixed.
-  No other random mouse/camera movement happens while waiting under an active
-  Target Lens feed.
+- **Occasional camera rotation:** the Antiban tab checkbox
+  **Occasional camera rotation (left/right arrow keys, up to 180 deg)**
+  (on by default) periodically looks around roughly every 1-2.5 minutes while
+  not fighting: it picks a random left or right turn of a random angle up to
+  **180 deg** and rotates the camera using the **LEFT/RIGHT arrow keys**
+  (closed-loop with Target Lens `canvas.camera_yaw` feedback when available),
+  with **no up/down pitch tilt**. Uncheck to keep the camera fixed. No other
+  random mouse/camera movement happens while waiting under an active Target
+  Lens feed.
 - **Idle behaviour:** when the feed is active and nothing is visible, the bot
   waits quietly (`_feed_idle_wait`; no drift/patrol/camera wandering), with
   configured short idle breaks only. The screen fallback uses minimap NPC/red
