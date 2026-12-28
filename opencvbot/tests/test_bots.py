@@ -57,6 +57,31 @@ def test_registry_lists_the_three_bots_and_their_options() -> None:
                 assert isinstance(field.resolved_choices(), list)
 
 
+def test_run_timer_tracks_active_and_antiban_time() -> None:
+    from opencvbot.antiban import RunTimer
+    from opencvbot.bot import BotStats
+    from opencvbot.bots.base import Tally
+
+    timer = RunTimer()
+    assert timer.start(now=100.0) == 100.0
+    assert timer.times(now=105.0) == (5.0, 5.0, 0.0)
+    timer.begin_pause(now=106.0)
+    timer.begin_pause(now=108.0)  # nested pause (e.g. break around login)
+    assert timer.times(now=110.0) == (10.0, 6.0, 4.0)
+    assert timer.end_pause(now=112.0) == 0.0
+    assert timer.times(now=112.0) == (12.0, 6.0, 6.0)
+    assert timer.end_pause(now=115.0) == 9.0
+    assert timer.times(now=120.0) == (20.0, 11.0, 9.0)
+    assert timer.elapsed(now=120.0) == 20.0
+    assert timer.active(now=120.0) == 11.0
+    assert timer.antiban(now=120.0) == 9.0
+
+    stats_summary = BotStats(attacks=2, timer=timer).summary(now=120.0)
+    assert "elapsed=20.0s active=11.0s antiban=9.0s" in stats_summary
+    tally_summary = Tally(label="chops", actions=3, timer=timer).summary(now=120.0)
+    assert "elapsed=20.0s active=11.0s antiban=9.0s" in tally_summary
+
+
 def test_hover_word_choices_are_categorised() -> None:
     from opencvbot.hover import ANY_MONSTER
 
@@ -69,6 +94,91 @@ def test_hover_word_choices_are_categorised() -> None:
     assert {"oak", "tree"} <= set(trees)
     assert "goblin" not in trees
     assert set(trees) <= TREE_WORDS | {w for w in trees if "tree" in w}
+
+
+def test_run_context_long_break_forwards_login_logout_cycle(monkeypatch) -> None:
+    import random
+    import threading
+
+    import opencvbot.login as login_module
+    from opencvbot.antiban import AntibanPolicy
+    from opencvbot.bots.base import BotRunContext
+
+    calls: dict[str, object] = {}
+
+    def fake_break(hwnd: int, seconds: float, **kwargs: object) -> bool:
+        calls.update({"hwnd": hwnd, "seconds": seconds, "kwargs": kwargs})
+        return True
+
+    monkeypatch.setattr(login_module, "logout_login_break", fake_break)
+    ctx = BotRunContext(
+        hwnd=4321,
+        background=True,
+        stop_event=threading.Event(),
+        log=lambda _message: None,
+        rng=random.Random(1),
+        policy=AntibanPolicy(),
+    )
+    assert ctx.long_break(90.0, feed="FEED") is True
+    assert calls["hwnd"] == 4321 and calls["seconds"] == 90.0
+    kwargs = calls["kwargs"]
+    assert isinstance(kwargs, dict)
+    assert kwargs["sleep"] == ctx.sleep
+    assert kwargs["background"] is True
+    assert kwargs["feed"] == "FEED"
+    assert kwargs["stop_event"] is ctx.stop_event
+    assert kwargs["stop_fn"] == ctx.stopping
+
+
+def test_combat_long_break_uses_shared_logout_login_helper(monkeypatch) -> None:
+    import random
+    import threading
+
+    import opencvbot.login as login_module
+    from opencvbot.antiban import AntibanPolicy
+    from opencvbot.bot import GoblinBot
+
+    calls: dict[str, object] = {}
+
+    def fake_break(hwnd: int, seconds: float, **kwargs: object) -> bool:
+        calls.update({"hwnd": hwnd, "seconds": seconds, "kwargs": kwargs})
+        return True
+
+    monkeypatch.setattr(login_module, "logout_login_break", fake_break)
+    bot = object.__new__(GoblinBot)
+    bot.hwnd = 4321
+    bot.require_foreground = False  # background input mode
+    bot.feed = "FEED"
+    bot.rng = random.Random(1)
+    bot.policy = AntibanPolicy()
+    bot.stop_event = threading.Event()
+    bot._stopping = lambda: False
+    bot._sleep = lambda _seconds: True
+    bot.log = lambda _message: None
+    assert bot._take_long_break(45.0) is True
+    assert calls["hwnd"] == 4321 and calls["seconds"] == 45.0
+    kwargs = calls["kwargs"]
+    assert isinstance(kwargs, dict)
+    assert kwargs["sleep"] == bot._sleep
+    assert kwargs["background"] is True
+    assert kwargs["feed"] == "FEED"
+    assert kwargs["stop_event"] is bot.stop_event
+    assert kwargs["stop_fn"] == bot._stopping
+
+    bot._last_combat_at = 100.0
+    quiet = type("Snap", (), {"logged_in": True, "player": None, "npcs": ()})()
+    assert bot._long_break_blocked(quiet, now=105.0) is True
+    assert bot._long_break_blocked(quiet, now=116.0) is False
+    fighting = type(
+        "Snap",
+        (),
+        {
+            "logged_in": True,
+            "player": type("P", (), {"targeting_index": 7})(),
+            "npcs": (),
+        },
+    )()
+    assert bot._long_break_blocked(fighting, now=116.0) is True
 
 
 def test_combat_auto_bank_runs_after_configured_kills() -> None:

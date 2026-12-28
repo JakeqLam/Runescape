@@ -22,7 +22,9 @@ from opencvbot import win32
 from opencvbot.antiban import HumanMouse
 from opencvbot.bot import GoblinBot
 from opencvbot.hover import DEFAULT_HOVER_DIR, HoverVerifier
+from opencvbot.observability import Telemetry
 from opencvbot.probe import HoverScanner
+from opencvbot.storage import user_data_dir
 from opencvbot.vision import DEFAULT_TEMPLATES_DIR, GoblinVision
 
 
@@ -73,27 +75,70 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    telemetry = Telemetry(
+        user_data_dir(),
+        component="cli.run_bot",
+        initial_state="starting",
+        metadata={
+            "command": "run_bot",
+            "monster": args.monster,
+            "duration": args.duration,
+            "max_attacks": args.max_attacks,
+            "background": bool(args.background),
+            "layout": args.layout,
+        },
+    )
+
+    def finish(code: int) -> int:
+        telemetry.set_state(
+            "idle",
+            phase="idle",
+            details={
+                "outcome": "completed" if code == 0 else "error",
+                "exit_code": code,
+            },
+        )
+        telemetry.close(final_state="stopped")
+        return code
+
+    telemetry.set_state("running", phase="initializing")
     win32.enable_dpi_awareness()
     titles = tuple(args.titles) if args.titles else win32.DEFAULT_TITLE_HINTS
     hwnd = win32.find_game_window(title_hints=titles)
     if hwnd is None:
-        print(
+        message = (
             "No RuneLite / Old School RuneScape window found (or it is minimised). "
-            "Restore the client and try again.",
-            file=sys.stderr,
+            "Restore the client and try again."
         )
-        return 2
+        print(message, file=sys.stderr)
+        telemetry.record_error(
+            "RuneLite window not found",
+            context={"where": "find_game_window"},
+            message=message,
+            include_traceback=False,
+        )
+        return finish(2)
 
+    telemetry.log(
+        f"window {hwnd:#x} {win32.get_window_title(hwnd)!r}",
+        event="cli_log",
+    )
     print(f"window {hwnd:#x} {win32.get_window_title(hwnd)!r}")
     if not args.background:
         if not win32.focus_window(hwnd):
-            print(
+            message = (
                 "warning: could not focus the game window yet; the bot will keep trying"
             )
+            print(message)
+            telemetry.log(message, level="WARNING", event="cli_log")
         print(f"foreground: {win32.is_foreground(hwnd)}")
     else:
         print(
             "background input mode: using posted window messages (real cursor stays free)"
+        )
+        telemetry.log(
+            "background input mode: using posted window messages",
+            event="cli_log",
         )
 
     monster = args.monster.strip().lower()
@@ -101,21 +146,32 @@ def main(argv: list[str] | None = None) -> int:
         vision = GoblinVision(templates_dir=args.templates_dir)
         verifier = HoverVerifier(args.hover_dir)
     except (FileNotFoundError, ValueError) as exc:
-        print(f"cannot load assets: {exc}", file=sys.stderr)
-        return 2
-    if not vision.has_goblin_templates:
-        print(
-            "warning: no goblin_*.png templates loaded; hover probing will still work",
-            file=sys.stderr,
+        message = f"cannot load assets: {exc}"
+        print(message, file=sys.stderr)
+        telemetry.record_error(
+            exc, context={"where": "load_assets"}, include_traceback=False
         )
+        return finish(2)
+    if not vision.has_goblin_templates:
+        message = (
+            "warning: no goblin_*.png templates loaded; hover probing will still work"
+        )
+        print(message, file=sys.stderr)
+        telemetry.log(message, level="WARNING", event="cli_log")
     if monster not in verifier.labels():
-        print(
+        message = (
             f"error: no {monster!r} hover word template in {args.hover_dir} "
             f"(available: {verifier.labels() or 'none'}). Capture one with "
-            "tools/capture_hover.py.",
-            file=sys.stderr,
+            "tools/capture_hover.py."
         )
-        return 2
+        print(message, file=sys.stderr)
+        telemetry.record_error(
+            "missing hover template",
+            context={"monster": monster},
+            message=message,
+            include_traceback=False,
+        )
+        return finish(2)
     loot_words = [w for w in verifier.labels() if w != monster]
     print(
         f"assets: {vision.matcher.count('goblin')} goblin templates, "
@@ -160,17 +216,43 @@ def main(argv: list[str] | None = None) -> int:
                 verifier=verifier,
                 scanner=scanner,
                 rng=rng,
-                logger=lambda message: print(f"[bot] {message}", flush=True),
+                logger=lambda message: (
+                    print(f"[bot] {message}", flush=True),
+                    telemetry.log(message, event="bot_log"),
+                ),
                 layout=args.layout,
                 monster=monster,
                 require_foreground=not args.background,
             )
+            telemetry.set_state(
+                "running", phase="monster", details={"monster": monster}
+            )
             stats = bot.run(duration=args.duration, max_attacks=args.max_attacks)
+            if stats.timer is not None:
+                elapsed, active, antiban = stats.timer.times()
+                telemetry.set_metrics(
+                    {
+                        "elapsed_s": round(elapsed, 1),
+                        "active_s": round(active, 1),
+                        "antiban_s": round(antiban, 1),
+                        "attacks": stats.attacks,
+                        "kills": stats.kills,
+                        "breaks": stats.breaks,
+                    }
+                )
+            summary = stats.summary()
+            telemetry.log(summary, event="result")
     except KeyboardInterrupt:
         print("\ninterrupted")
-        return 130
+        telemetry.record_error(
+            "interrupted by user",
+            context={"where": "run_bot"},
+            message="interrupted by user",
+            include_traceback=False,
+        )
+        return finish(130)
     print("done: " + stats.summary())
-    return 0
+    return finish(0)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,237 @@
+{
+  "schema_version": 1,
+  "experiment": {
+    "id": "opencvbot-target-lens-targeting-v1",
+    "version": "1.0.0",
+    "title": "Resolution-independent Target Lens targeting for OpenCVBot",
+    "description": "Live and offline validation of logical-to-physical canvas mapping, client-area window capture, multi-axis hover tooltip verification across display/stretched scaling, and classic fixed 765x503 mode with Stretched Mode disabled."
+  },
+  "generated_at": "2026-12-26T18:14:01Z",
+  "environment": {
+    "platform": "Windows 11 x64",
+    "python": "3.12.16",
+    "runelite_client": "1.13.10",
+    "developer_window_pid": 20888,
+    "client_rect": [
+      141,
+      205,
+      1332,
+      744
+    ],
+    "awt_canvas_rect": [
+      145,
+      232,
+      1051,
+      713
+    ],
+    "target_lens_logical_canvas": [
+      765,
+      518
+    ],
+    "canvas_scale": [
+      1.3738562091503268,
+      1.3764478764478765
+    ],
+    "display_ui_scale": "~1.37x (stretched/DPI)"
+  },
+  "observations": {
+    "before": {
+      "feed_screen_hit_cursor_error_px": "~50 (raw logical screen_hit vs bridge canvas)",
+      "window_capture_border_shift_px": 8,
+      "hover_template_scale_axes": "horizontal only",
+      "live_combat_attacks": 0
+    },
+    "after": {
+      "mapped_feed_hit_vs_bridge_mouse": "within ~1px (canvas (250,309) vs hit (251,310))",
+      "mapped_feed_vs_visual_overlay_boxes": "~1-2px median error",
+      "window_capture_border_shift_px": 0,
+      "hover_scaled_goblin_strip_score": 0.817,
+      "hover_scaled_bg_goblin_strip_score": 0.757,
+      "hover_scroll_scale_range_tested": [
+        "0.75x",
+        "1.0x",
+        "1.25x",
+        "1.8x",
+        "2.0x"
+      ],
+      "cursor_mode_live_combat": {
+        "attacks": 1,
+        "kills": 1,
+        "verified_click_frame": [
+          386,
+          291
+        ],
+        "hover_score": 0.79,
+        "targeting_confirmed": true,
+        "goblin_health_ratio_after": 0
+      },
+      "background_mode_live_combat": {
+        "attacks": 1,
+        "kills": 1,
+        "verified_click_frame": [
+          547,
+          313
+        ],
+        "hover_score": 0.8,
+        "targeting_confirmed": true,
+        "goblin_health_ratio_after": 0
+      }
+    }
+  },
+  "aggregate": {
+    "feed_mapping_error_px_before": 50,
+    "feed_mapping_error_px_after": 1,
+    "capture_border_error_px_before": 8,
+    "capture_border_error_px_after": 0,
+    "hover_scale_axes_before": "horizontal",
+    "hover_scale_axes_after": "both",
+    "live_cursor_mode_attacks": 1,
+    "live_background_mode_attacks": 1,
+    "opencvbot_tests_passed": 163,
+    "ruff": "clean",
+    "opencvbot_tests": "164 total (163 passed, 1 environment-dependent skipped; final classic fixed-mode run)",
+    "classic_fixed_feed_mapping_error_px": 0,
+    "classic_fixed_overlay_median_error_px": 2.0,
+    "classic_fixed_cursor_attack_verified": true,
+    "classic_fixed_background_attack_verified": true
+  },
+  "decision": "accepted",
+  "supporting_artifacts": [
+    "opencvbot/plugin_feed.py",
+    "opencvbot/win32.py",
+    "opencvbot/hover.py",
+    "opencvbot/bot.py",
+    "opencvbot/bots/woodcutting.py",
+    "opencvbot/tests/test_plugin_feed.py",
+    "opencvbot/tests/test_win32.py",
+    "opencvbot/tests/test_hover.py",
+    "opencvbot/tests/fixtures/hover_scaled_goblin_strip.png",
+    "opencvbot/tests/fixtures/hover_scaled_bg_goblin_strip.png"
+  ],
+  "classic_fixed_mode": {
+    "configuration": {
+      "runelite_game_size": "765x503",
+      "stretched_mode_plugin": false,
+      "osrs_game_client_layout": "Fixed - Classic layout",
+      "window_client_rect": [
+        141,
+        205,
+        1046,
+        534
+      ]
+    },
+    "environment": {
+      "developer_window_pid": 20888,
+      "client_rect": [
+        141,
+        205,
+        1046,
+        534
+      ],
+      "awt_canvas_rect": [
+        145,
+        232,
+        765,
+        503
+      ],
+      "target_lens_logical_canvas": [
+        765,
+        503
+      ],
+      "target_lens_canvas_screen": [
+        145,
+        232
+      ],
+      "canvas_origin_in_client_frame": [
+        4,
+        27
+      ],
+      "canvas_scale": [
+        1.0,
+        1.0
+      ]
+    },
+    "observations": {
+      "feed_canvas_equals_awt_canvas": true,
+      "raw_feed_screen_hit_error_px": 0.0,
+      "overlay_box_error_px": {
+        "boxes_detected": 5,
+        "median": 2.0,
+        "min": 1.0,
+        "max": 5.099
+      },
+      "layout_defect_found": "Bot layout exclusions used the full 1046x534 client frame; auto selected resizable HUD zones and the resizable chatbox incorrectly excluded a fixed-mode playfield point, aborting a background click as moved before click.",
+      "layout_fix": "Added layout.frame_canvas_rect/frame_exclusions using live AWT canvas geometry and canvas coordinate shifting; GoblinBot and woodcutting now use it.",
+      "logout": {
+        "clicks": 2,
+        "elapsed_s": 3.78,
+        "desktop_points": [
+          [
+            789,
+            716
+          ],
+          [
+            788,
+            666
+          ]
+        ],
+        "final_state": "play_now"
+      },
+      "login": {
+        "clicks": 2,
+        "elapsed_s": 9.05,
+        "desktop_points": [
+          [
+            527,
+            495
+          ],
+          [
+            527,
+            578
+          ]
+        ],
+        "final_state": "in_game"
+      },
+      "cursor_mode_live_combat": {
+        "hover_score": 0.86,
+        "targeting_confirmed": true,
+        "goblin_health_ratio_after": 0,
+        "goblin_dead": true,
+        "attacks": 3,
+        "kills": 1,
+        "note": "Initial lens-box attack plus two walk-retry clicks on the same tracked goblin; health trace reached 0/dead."
+      },
+      "background_mode_live_combat": {
+        "hover_score": 0.88,
+        "targeting_confirmed": true,
+        "goblin_health_ratio_after": 0,
+        "goblin_dead": true,
+        "attacks": 1,
+        "kills": 1,
+        "health_trace": [
+          [
+            24,
+            30
+          ],
+          [
+            18,
+            30
+          ],
+          [
+            12,
+            30
+          ],
+          [
+            6,
+            30
+          ],
+          [
+            0,
+            30
+          ]
+        ]
+      }
+    },
+    "tests": "163 passed, 1 skipped (environment-dependent live-window test skipped); Ruff clean"
+  }
+}

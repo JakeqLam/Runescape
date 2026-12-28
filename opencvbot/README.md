@@ -212,13 +212,56 @@ are ignored by the bot.
 - **Scheduled breaks:** GUI row `Scheduled break: after [min] minutes, for a
   duration of [min] minutes (0 = off)`. Each break interval and duration is
   randomized ±1–30 minutes around the configured values (minimum 1 minute);
-  combat and woodcutting honour long breaks with no input while paused.
+  combat, woodcutting and travel log out for each scheduled long break, wait
+  with the character offline, log back in when the break finishes, and then
+  resume. In combat the break waits for the active fight and logout delay to
+  clear first; a failed logout aborts instead of idling online. Short idle
+  breaks stay in game.
+- **Run timer:** the GUI shows a live ticking `Active / Antiban time / Elapsed`
+  readout. `RunTimer` (`antiban.py`) accumulates breaks, idle breaks and
+  explicit bot sleep/pause waits as **antiban time**; `active = elapsed -
+  antiban`. Final `BotStats`/`Tally` summaries include `elapsed`, `active` and
+  `antiban` seconds.
+- **Observability:** `observability.py` publishes atomic
+  `opencvbot_data/runtime_status.json` (unique run/session IDs, PID/process
+  start, state/phase, heartbeats at 1 Hz, progress timestamp, structured
+  errors, metrics), bounded `logs/app.log`, and per-session structured
+  `logs/sessions/*.jsonl` journals. GUI, worker thread, and CLI tools share
+  this infrastructure; secrets are redacted and telemetry failures never crash
+  the app. See [`docs/observability.md`](../docs/observability.md) for the
+  supervisor-ready contract, validation, and limits.
 - **PlayerSense:** `playersense.py` persists a per-account profile in
   `opencvbot_data/player_sense.json`; deterministic traits tune `AntibanPolicy`
   timing/mouse speed, and the GUI logs a `PlayerSense ...` summary at start.
   The Antiban tab **Edit PlayerSense...** dialog lets you adjust every trait
   multiplier (clamped to its range), save edits, or re-roll a fresh random
   profile like RuneMate's PlayerSense.
+
+## Login / logout handler (`login.py`)
+
+`opencvbot/login.py` drives the normal RuneLite login screen using the same
+humanised mouse backends as the bots: `Play Now` -> lobby -> `Click Here To Play`
+-> in game, with recovery from the disconnected dialog (`OK` -> `Play Now`), and
+an optional logout flow (`minimap X` -> `Click here to logout`). It reads the
+fresh Target Lens `game_state` as a hint but still classifies the captured frame
+so it knows which control to click; a direct visual state always wins over a
+transient feed value. `LoginHandler.is_logged_in()` (and the module-level
+`is_logged_in(hwnd, ...)` helper) returns a boolean logged-in check;
+`logout_login_break(...)` / `LoginHandler.take_break(...)` provide the reusable
+logout → interruptible break → login cycle used by scheduled long breaks. If
+the break is stopped, the bot stays logged out and does not resume.
+
+The control panel's main status card has a **Log in to game** button. The module
+is also available from the CLI:
+
+```powershell
+uv run --locked python -m opencvbot.tools.login
+uv run --locked python -m opencvbot.tools.login --logout --settle-ms 5000
+uv run --locked python -m opencvbot.tools.login --background
+```
+
+It never launches RuneLite and never handles Jagex account credentials —
+authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
 
 ## Control panel (`gui.py`)
 
@@ -293,6 +336,8 @@ are ignored by the bot.
 ```text
 opencvbot/
   gui.py               # Tkinter control panel: bot picker, pages, recorder, settings/log
+  login.py             # RuneLite login/logout screen handler (Play Now/lobby/disconnect/logout)
+observability.py     # reusable atomic status/heartbeat/log/session-journal telemetry
   bots/
     __init__.py        # registry: list_specs() -> [combat, woodcutting, travel]
     base.py            # BotSpec, OptionField, BotRunContext, Tally, hover-word helpers

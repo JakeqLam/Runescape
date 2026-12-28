@@ -1,9 +1,9 @@
 # Offline CV Knowledge Report
 
 - **Schema version:** 1
-- **Updated:** 2026-12-25T18:52:49Z
-- **Entries:** 67 (research_finding=14, algorithm_description=8, hypothesis=5, validated_finding=6, failed_approach=3, known_limitation=10, architectural_decision=9, open_question=12)
-- **Experiments referenced:** color-distance-v1, color-generalization-v1, illumination-robustness-v1
+- **Updated:** 2026-12-26T18:14:21Z
+- **Entries:** 80 (research_finding=16, algorithm_description=8, hypothesis=6, validated_finding=11, failed_approach=4, known_limitation=11, architectural_decision=10, open_question=14)
+- **Experiments referenced:** color-distance-v1, color-generalization-v1, crosscode-environment-observations-v1, crosscode-login-handler-v1, illumination-robustness-v1, opencvbot-target-lens-targeting-v1
 
 This registry separates observations from interpretations. Entries marked `validated_finding` must cite one or more persisted experiments; failed approaches and negative results are preserved.
 
@@ -148,6 +148,26 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Source refs:** `docs/RUNELITE_BRIDGE_POC.md`, `docs/RUNELITE_AUTH_DEV_MODE.md`, `runelite-plugin/src/main/java/dev/visionstudio/bridge/VisionStudioBridgePlugin.java`, `backend/app/runelite_bridge.py`
 - **Related:** `RF-013`, `ADR-009`, `LIM-010`
 - **Limitations:** Single live observation window in one world/area; not a combat/loot or long-duration stability test.; Actor canvas projection returned null for player/NPC entries in this frame; ground-item projections worked.; health_ratio was populated for only 2 NPCs with active health bars; do not use it as universal HP truth yet.; No credentials/session files were inspected by the agent; authentication was performed manually by the operator.; Backend API on 127.0.0.1:8000 was not running at check time; plugin endpoint 127.0.0.1:8765 was verified directly.
+
+### XC-RF-001 — OpenCVBot login handler preserves the Vision Studio auth state machine while adapting observation and input ownership
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** The adapted opencvbot/login.py keeps the original CLICK_RATIOS, REGIONS, canvas-relative coordinate concept, state priorities and login/logout step sequence, while replacing AppServices/InputManager/WindowRegistry ownership with Win32 capture/canvas geometry, HumanMouse/BackgroundMouse, TargetFeed hints, a typed LoginResult and context-managed cleanup.
+- **Observation:** Static comparison of POC/backend/app/runelite_auth.py and opencvbot/login.py shows identical click ratios and state names (plus new login_choice), original functions require services.input armed with dry_run=false and call bring_window_to_front plus desktop move + click through perform(), while LoginHandler accepts injected capture/mouse/feed/clock/sleep/guard/stop_event/focus_fn and exposes LoginResult dataclass and close()/context manager.
+- **Interpretation:** The reusable core is the screen-state/click-ratio contract; destination integration boundaries (capture, input, feed, lifecycle, diagnostics) must be adapted rather than pasted, and dependency injection made the adapted handler offline-testable without the POC service stack.
+- **Source refs:** `docs/research/crosscode-login-handler-integration-report.md`, `../opencvbot/login.py`, `backend/app/runelite_auth.py`, `../opencvbot/tests/test_login.py`, `backend/tests/test_runelite_auth.py`
+- **Related:** `XC-ADR-001`, `XC-VAL-001`, `XC-RF-002`
+- **Limitations:** Static source comparison plus offline tests; module ownership differences are documented but no automated architectural diff metric was used.
+
+### XC-RF-002 — Prior RuneLite bridge, auth-boundary and environment findings transferred directly into the OpenCVBot validation harness
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Existing POC knowledge (manual Jagex authentication boundary, developer-mode launch requirement, read-only bridge /state snapshot contract and stale-feed caution) was reused instead of building new auth/instrumentation; existing opencvbot win32 capture/geometry and humanised input modules were reused instead of porting POC AppServices.
+- **Observation:** The validation session reused POC documented dev-mode launch/jagexauth findings and the running read-only Vision Studio bridge /health and /state endpoints, and reused opencvbot.win32.WindowCapture/find_game_canvas/get_client_rect plus TargetFeed and HumanMouse/BackgroundMouse. No new runtime dependencies were added and no credentials/session files were read.
+- **Interpretation:** Cross-codebase transfer is strongest at the contract/knowledge level; existing destination primitives prevented reimplementation and retained safety boundaries.
+- **Source refs:** `docs/research/crosscode-login-handler-integration-report.md`, `docs/RUNELITE_AUTH_DEV_MODE.md`, `docs/RUNELITE_BRIDGE_POC.md`, `../opencvbot/win32.py`, `../opencvbot/plugin_feed.py`, `experiments/knowledge/knowledge.json`
+- **Related:** `XC-VAL-002`, `XC-LIM-001`, `RF-013`, `RF-014`, `ADR-009`
+- **Limitations:** Knowledge reuse is evidenced by code/document inspection and session logs, not by a controlled before/after productivity experiment.
 
 ## Algorithm descriptions
 
@@ -296,6 +316,16 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Related:** `VAL-002`, `FAIL-003`, `ALG-008`
 - **Limitations:** Observation is limited to one brightness-shift fixture and one calibration frame.
 
+### XC-HYP-001 — Target Lens snapshots are not flushed on the login screen because sampling waits on ClientTick
+
+- **Evidence kind:** `interpretation` | **Status:** `proposed`
+- **Statement:** TargetLensPlugin samples and marks the JSON dirty only from @Subscribe onClientTick and writes via a scheduled thread; if ClientTick is not dispatched on the unauthenticated login screen, no snapshot is ever marked dirty, whereas the bridge also samples on BeforeRender/GameTick and stays fresh.
+- **Observation:** Source review shows TargetLensPlugin.startUp schedules flushFile every 40 ms and onClientTick calls sample(); flushFile returns early when !dirty || pendingJson == null. Plugin started with no errors but target-lens.json was absent. Bridge plugin subscribes to ClientTick, BeforeRender and GameTick and its snapshot sequence advanced at the login screen.
+- **Interpretation:** A smallest read-only diagnostic/fix would write an initial snapshot in startUp or subscribe BeforeRender for snapshot publication (keeping <=20 Hz sampling and no input). This could enable structured login-screen state without changing automation behavior.
+- **Source refs:** `docs/research/crosscode-login-handler-integration-report.md`, `../runelite_plugin/src/main/java/targetlens/TargetLensPlugin.java`, `runelite-plugin/src/main/java/dev/visionstudio/bridge/VisionStudioBridgePlugin.java`
+- **Related:** `XC-VAL-002`, `XC-Q-001`
+- **Limitations:** Not experimentally confirmed by modifying/rebuilding the plugin or instrumenting ClientTick delivery; alternative causes (e.g. event delivery/config injection) remain possible.
+
 ## Validated findings
 
 ### VAL-001 — LAB gives the strongest aggregate mask accuracy; RGB is fastest
@@ -364,6 +394,61 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Related:** `ADR-003`, `ADR-005`
 - **Limitations:** Reproduction covers deterministic metrics, not exact latency values.; Baseline file currently stores one run's environment/timings alongside deterministic metrics.
 
+### XC-VAL-001 — Real login fixtures exposed baseline state and canvas-geometry failures; adapted handler classifies both and resolves exact geometry
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** On sanitized real RuneLite frames, the original auth classifier returned disconnected for the Jagex Play Now screen and connecting for the legacy login choice, and detect_canvas_width returned full client widths including sidebar/chrome; the adapted classifier returns play_now and login_choice and resolves the real AWT canvas rects.
+- **Observation:** Fixture login_play_now_live.png (940x609 frame, real canvas 6,31,901x578, welcome.yellow=0.0006<0.01): original=disconnected, adapted=play_now, geometry exact; login_choice_live.png (804x534 frame, real canvas 58,166,765x503, play.yellow=0.0307, lobby.white=0.1041): original=connecting, adapted=login_choice, geometry exact. Original detect_canvas_width returned 940/804 (+39 px each). Tests: 12 opencvbot login tests passed, full OpenCVBot suite 156 passed, Ruff clean, POC auth tests 15 passed.
+- **Interpretation:** Synthetic fixtures were too idealized for live colour-region thresholds and frame-width sidebar exclusion; converting real observed failures into hashed fixtures plus runtime canvas geometry catches regressions offline while preserving live equivalence evidence.
+- **Source refs:** `docs/research/crosscode-login-handler-integration-report.md`, `../opencvbot/tests/fixtures/login_observations.json`, `../opencvbot/login.py`, `../opencvbot/tests/test_login.py`, `experiments/crosscode_login_validation_v1/results/latest.json`
+- **Experiment refs:** `crosscode-login-handler-v1`, `crosscode-environment-observations-v1`
+- **Related:** `XC-ADR-001`, `XC-FAIL-001`, `XC-LIM-001`, `XC-VAL-003`
+- **Limitations:** Only two live login-screen states/resolutions were available; lobby, in-game, disconnected, connecting and logout-panel states remain synthetic-only.; Normal-launcher and developer-mode windows differed in configuration and authentication state, so they are not treated as equivalent environments.
+
+### XC-VAL-002 — Target Lens JSON feed was absent on the login screen while the read-only Vision Studio bridge stayed fresh
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** The running developer-mode client logged Target Lens startup with no plugin errors and had the expected output path configured, yet ~/.runelite/target-lens.json was absent; the co-loaded Vision Studio bridge on 127.0.0.1:8765 remained healthy and fresh with LOGIN_SCREEN and canvas geometry.
+- **Observation:** Client log lines at 2026-12-25 14:07:22 CST show targetlens.TargetLensPlugin - Target Lens starting and Vision Studio Bridge 0.1.0 started (port 8765). A profile search found target-lens.outputPath=C:\Users\jlam2\.runelite\target-lens.json and writeIntervalMs=50. No target-lens.json existed under the user profile/.runelite during checks, and no Target Lens error was logged. Bridge /health returned ok=true snapshot_age_ms=65 and /state returned LOGIN_SCREEN, logged_in=false, canvas 765x503 at screen (58,166).
+- **Interpretation:** Visual frame classification is required as the primary observation path for login screens; structured feed hints in the adapted handler must remain optional/stale-safe. The bridge demonstrates that read-only structured state is operationally available, but only on the developer-mode client.
+- **Source refs:** `docs/research/crosscode-login-handler-integration-report.md`, `../runelite_plugin/src/main/java/targetlens/TargetLensPlugin.java`, `../runelite_plugin/src/main/java/targetlens/TargetLensConfig.java`, `experiments/crosscode_environment_observations_v1/results/latest.json`, `docs/RUNELITE_BRIDGE_POC.md`
+- **Experiment refs:** `crosscode-environment-observations-v1`
+- **Related:** `XC-HYP-001`, `XC-Q-001`, `XC-LIM-001`
+- **Limitations:** Root cause of the missing feed was not proven by instrumenting Java events; the ClientTick hypothesis remains unverified.; Bridge /state was observed only at LOGIN_SCREEN during this cross-codebase run; in-game bridge payloads are covered by prior POC experiments.
+
+### XC-VAL-003 — Live developer-client login and logout flows succeeded after runtime geometry, door-tab and logout-panel calibration fixes
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** After preferring the physical AWT canvas child over logical feed canvas dimensions and calibrating the fixed-layout logout door tab and logout panel button region, the adapted handler completed live disconnected/lobby/Play Now login and live in-game->logout_panel->Play Now logout transitions.
+- **Observation:** On developer client PID 20888 (physical canvas 1051x713, feed logical canvas 765x518): login from lobby 1 click/1.17s reached in_game; login from play_now 2 clicks/8.07s reached in_game; logout from open panel 1 click/1.60s reached play_now; full logout from in_game with settle_ms=1000 used logout door at desktop (1030,918) and Click here to logout at (1029,847), 2 clicks/3.14s, ended visual play_now and bridge LOGIN_SCREEN/logged_in=false. Offline login tests 13 passed; full OpenCVBot suite 155 passed, 1 skipped; Ruff clean.
+- **Interpretation:** Runtime physical canvas geometry must be authoritative over plugin logical dimensions when display/stretched scaling is active; fixed-mode logout lives in the bottom-right door tab and the logout panel button must be calibrated to the stretched layout. Live validation closes the earlier end-to-end transition gap for the adapted handler.
+- **Source refs:** `docs/research/crosscode-login-handler-integration-report.md`, `../opencvbot/login.py`, `../opencvbot/tests/test_login.py`, `experiments/crosscode_login_validation_v1/results/latest.json`
+- **Experiment refs:** `crosscode-login-handler-v1`, `crosscode-environment-observations-v1`
+- **Related:** `XC-VAL-001`, `XC-ADR-001`, `XC-LIM-001`
+- **Limitations:** Live validation covered the adapted handler on one developer client layout; original POC handler was not live-modified/re-tested after fixes.; Physical/logical canvas scale depends on local display/stretched settings; remaining UI states (logout panel variants) may differ across layouts.
+
+### XC-VAL-004 — Target Lens targeting works across logical/physical scaling once feed coordinates, client capture and hover matching are resolution-aware
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** OpenCVBot combat targeting failed on a stretched/high-DPI RuneLite client because feed hit/screen coordinates were logical 765x518 while the AWT canvas was 1051x713, WindowCapture included a border offset, and hover tooltip templates searched only horizontal scale; after mapping feed points through live AWT canvas geometry, capturing/cropping the client area, and searching both-axis UI scales in HoverVerifier, live cursor and background attacks against goblins succeeded.
+- **Observation:** On PID 20888, logical feed canvas 765x518 vs physical AWT canvas 1051x713 (scale ~1.374) at screen origin (145,232). Raw feed screen_hit moved cursor ~50px off; mapped point put bridge mouse canvas within ~1px of hit; captured overlay box centres matched mapped feed points within ~1-2px after WindowCapture client crop. HoverVerifier found live tooltip at ~1.37x vertical scale; cursor-mode attack verified a goblin at frame (386,291), score 0.79, targeting index confirmed, goblin died; background-mode attack verified goblin at (547,313), score 0.80, targeting confirmed, goblin died. Tests: 159+ OpenCVBot tests including mapping/capture/multi-scale hover fixtures; live goblin attack in both input modes.
+- **Interpretation:** Coordinate correctness must be resolution-aware at the observation boundary and at the UI text verifier boundary; runtime AWT component geometry + client-area capture crop + both-axis scale search is the transferable pattern, not hard-coded coordinates or thresholds.
+- **Source refs:** `../opencvbot/bot.py`, `../opencvbot/hover.py`, `../opencvbot/plugin_feed.py`, `../opencvbot/tests/fixtures/hover_scaled_goblin_strip.png`, `../opencvbot/tests/test_hover.py`, `../opencvbot/tests/test_plugin_feed.py`, `../opencvbot/win32.py`, `docs/research/crosscode-login-handler-integration-report.md`, `experiments/opencvbot_target_lens_targeting_v1/results/latest.json`
+- **Experiment refs:** `opencvbot-target-lens-targeting-v1`, `crosscode-login-handler-v1`
+- **Related:** `XC-VAL-003`
+- **Limitations:** Validated on one Windows client/display scaling (137%) plus synthetic rescaled hover strips 0.75-2.0x; other DPI values/resizable layouts not live-tested.; Target Lens plugin still emits logical coordinates; Python consumer transformation requires the live AWT canvas child geometry on Windows.
+
+### XC-VAL-005 — Classic fixed 765x503 mode gives 1:1 Target Lens targeting and fixes fixed-canvas layout exclusion geometry
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** With RuneLite Stretched Mode disabled and the OSRS client layout set to Fixed - Classic layout, Target Lens and the AWT game canvas are both 765x503 at the same screen origin, so feed targeting becomes 1:1; live cursor/background attacks and login/logout succeed once bot layout exclusions are computed from the live AWT canvas rectangle instead of the full client frame.
+- **Observation:** On developer client PID 20888 in classic fixed mode (client 1046x534, AWT canvas 765x503 at screen (145,232), canvas origin in frame (4,27), feed canvas 765x503 at (145,232), scale 1.0x1.0): raw feed screen_hit error was 0.0 px and five detected Target Lens box centres matched mapped goblin points with median 2.0 px error (1.0-5.1 px). Logout used 2 clicks/3.78 s to play_now; login used 2 clicks/9.05 s to in_game. Cursor-mode lens-box attack hover 0.86, targeting confirmed, tracked goblin health 0/dead after 2 walk-retry clicks (attacks=3, kills=1). Background-mode attack hover 0.88, targeting confirmed, health 24->18->12->6->0/dead (attacks=1, kills=1). A classic-layout failure (full-frame auto layout picked resizable chatbox exclusion and aborted a click as moved) was fixed via layout.frame_canvas_rect/frame_exclusions used by GoblinBot and woodcutting; final suite 163 passed, 1 skipped; Ruff clean.
+- **Interpretation:** Classic fixed mode is the most deterministic validation profile because logical and physical canvas coordinates collapse to identity and hover/scene scale stays 1:1. However, bot code must resolve the live game canvas inside the client frame: title bar, black margins and the RuneLite sidebar mean client-frame dimensions are not game-canvas dimensions.
+- **Source refs:** `../opencvbot/layout.py`, `../opencvbot/bot.py`, `../opencvbot/bots/woodcutting.py`, `../opencvbot/tests/test_layout.py`, `docs/research/crosscode-login-handler-integration-report.md`, `experiments/opencvbot_target_lens_targeting_v1/results/latest.json`
+- **Experiment refs:** `opencvbot-target-lens-targeting-v1`, `crosscode-login-handler-v1`
+- **Related:** `XC-VAL-003`, `XC-VAL-004`
+- **Limitations:** Validated on one Windows machine with classic fixed 765x503, compact 1046x534 client and RuneLite sidebar open on the right; other DPI values, sidebar placements and resizable modes were not part of this classic run.; Live canvas geometry lookup depends on Windows AWT child-window enumeration; offline or unavailable geometry falls back to the full captured frame.
+
 ## Failed approaches and negative results
 
 ### FAIL-001 — Reusing one clean-calibrated tolerance across global brightness shifts
@@ -398,6 +483,17 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Experiment refs:** `color-distance-v1`
 - **Related:** `HYP-005`, `VAL-002`
 - **Limitations:** Pixel AP can still be useful for ranking/retrieval experiments where a threshold is not fixed.
+
+### XC-FAIL-001 — Synthetic auth frames and frame-width sidebar heuristic did not transfer to live RuneLite login screens
+
+- **Evidence kind:** `observation` | **Status:** `recorded`
+- **Statement:** Using synthetic 1038x503 frames with a 273px sidebar and a welcome-yellow threshold of 0.01 failed on real 940x609 and 804x534 RuneLite windows; the original handler misclassified both live login screens and every click coordinate was computed from the wrong canvas geometry.
+- **Observation:** Baseline metrics on two live fixtures: 0/2 expected classifications, welcome.yellow 0.0006 and 0.0003 below 0.01, detect_canvas_width returned 940 and 804 instead of 901 and 765 because the live sidebar/chrome did not satisfy the heuristic dark-column run threshold. Synthetic tests alone still passed before the fix.
+- **Interpretation:** Tests that only synthesize pixels from the classifier regions can confirm code branches but not real rendering geometry; real-client screenshots must become versioned fixtures, and runtime canvas child geometry should be preferred over image heuristics.
+- **Source refs:** `docs/research/crosscode-login-handler-integration-report.md`, `../opencvbot/tests/fixtures/login_observations.json`, `../opencvbot/login.py`, `backend/app/runelite_auth.py`, `experiments/crosscode_login_validation_v1/results/latest.json`
+- **Experiment refs:** `crosscode-login-handler-v1`
+- **Related:** `XC-VAL-001`, `XC-ADR-001`
+- **Limitations:** Two live frames do not cover all client layouts, resizable modes or UI scales.
 
 ## Known limitations
 
@@ -506,6 +602,17 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Related:** `RF-013`, `ADR-009`
 - **Limitations:** The end-to-end Jagex login, character list and Play Now flow were not verified by the agent.; Account/session state is managed by RuneLite/Jagex and intentionally not inspected.
 
+### XC-LIM-001 — Live end-to-end login/logout transitions and equivalent dual-implementation environments were not fully available
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Live evidence originally covered Play Now and legacy login choice; follow-up closed adapted login/logout flows (disconnected/lobby/play_now/in_game/logout_panel/play_now) on one stretched fixed-layout dev client, while original-handler parity and other states/resolutions remain limited.
+- **Observation:** Only normal client PID 42976 at Jagex-authenticated Play Now and dev client PID 33620 at legacy login choice were observed; Target Lens JSON was absent on the dev client; the normal client did not expose the bridge. No hover/click/gameplay input was sent by the agent during cross-codebase validation. Other state transitions were validated only with synthetic unit tests from the earlier login handler work.
+- **Interpretation:** Acceptance evidence is sufficient for classification/geometry correctness on available real observations and for non-regression, but not for claiming full live end-to-end transition coverage or structured-vs-visual parity across all auth states.
+- **Source refs:** `docs/research/crosscode-login-handler-integration-report.md`, `experiments/crosscode_login_validation_v1/results/latest.json`, `experiments/crosscode_environment_observations_v1/results/latest.json`, `../opencvbot/tests/test_login.py`
+- **Experiment refs:** `crosscode-login-handler-v1`, `crosscode-environment-observations-v1`
+- **Related:** `XC-VAL-001`, `XC-VAL-002`, `XC-Q-002`
+- **Limitations:** Human operator participation is required for account authentication and live screen transitions; no credentials or session stores were inspected.
+
 ## Architectural decisions
 
 ### ADR-001 — Keep offline research under experiments/ and import-isolated from production/input code
@@ -601,6 +708,17 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Source refs:** `runelite-plugin/run_dev_client.ps1`, `runelite-plugin/README.md`, `docs/RUNELITE_AUTH_DEV_MODE.md`
 - **Related:** `RF-013`, `LIM-010`
 - **Limitations:** First launch requires network access if the Git-ignored jar cache is absent; -JagexAuthJar can supply a local copy.; The harness does not automate credential entry, read session files, or alter account security controls.
+
+### XC-ADR-001 — Resolve auth canvas geometry from runtime feed/AWT child with heuristic fallback, and model legacy login choice explicitly
+
+- **Evidence kind:** `interpretation` | **Status:** `recorded`
+- **Statement:** The adapted handler resolves click/canvas geometry from a fresh compatible feed canvas, then the real AWT game-canvas child via win32.find_game_canvas, then client rect plus heuristic fallback; it adds a login_choice state so the legacy New User/Existing User screen raises a clear manual-auth LoginError instead of being treated as connecting.
+- **Observation:** Implementation in opencvbot/login.py and regression tests: real fixture tests classify both screens, geometry-preference test mocks AWT canvas 6,31,901x578 and asserts click (456,333); full suite 156 passed and Ruff clean.
+- **Interpretation:** Runtime geometry is authoritative for click coordinate contracts while the heuristic remains an offline fallback; explicit unsupported-state failure prevents silently clicking a non-existent Play Now button during legacy authentication.
+- **Source refs:** `docs/research/crosscode-login-handler-integration-report.md`, `../opencvbot/login.py`, `../opencvbot/tests/test_login.py`, `../opencvbot/tests/fixtures/login_observations.json`
+- **Experiment refs:** `crosscode-login-handler-v1`
+- **Related:** `XC-VAL-001`, `XC-FAIL-001`
+- **Limitations:** Feed geometry is accepted without verifying it belongs to the specific hwnd when multiple clients are open; this is harmless when only one feed writer exists but should be guarded if multi-feed support is added.; Visual regions still use client-frame height including window chrome; two live sizes passed but more scales should be fixture-tested.
 
 ## Outstanding research questions
 
@@ -716,3 +834,21 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Source refs:** `docs/research/env-001-environment-architecture.md`, `experiments/knowledge/knowledge.json`, `experiments/harness/fixtures.py`, `Quest Helper 4.19.0 questhelpers/QuestHelper.java`
 - **Related:** `RF-009`, `RF-012`, `ADR-008`
 - **Limitations:** No ingestion pipeline/fixtures exist yet; transcript/keyframe rights and redaction must be handled first.
+
+### XC-Q-001 — Should Target Lens publish a login-screen snapshot from startup/BeforeRender while staying read-only?
+
+- **Evidence kind:** `interpretation` | **Status:** `proposed`
+- **Statement:** Can a minimal Target Lens change (initial snapshot in startUp and/or BeforeRender fallback) supply fresh LOGIN_SCREEN state and canvas geometry on the login screen without adding input, while preserving the <=20 Hz client-thread sampling and light CPU constraints?
+- **Interpretation:** This is a valuable environment-instrumentation follow-up because the adapted handler already supports optional fresh feed hints and geometry, but live login validation currently cannot exercise that path.
+- **Source refs:** `docs/research/crosscode-login-handler-integration-report.md`, `../runelite_plugin/src/main/java/targetlens/TargetLensPlugin.java`, `../opencvbot/plugin_feed.py`, `AGENTS.md`
+- **Related:** `XC-VAL-002`, `XC-HYP-001`
+- **Limitations:** Would modify Target Lens plugin assets/jars and require a rebuild/install/restart before validation; should stay on its own isolated branch/change set.
+
+### XC-Q-002 — Do accepted login/logout click coordinates and state transitions succeed on a human-operated live client?
+
+- **Evidence kind:** `interpretation` | **Status:** `proposed`
+- **Statement:** During a human-operated sequence (Play Now -> lobby -> in-game -> minimap X -> logout panel -> Play Now) on equivalent developer-mode/normal windows, do both implementations classify every transition, click the intended controls at the resolved canvas coordinates, and report consistent diagnostics/cleanup?
+- **Interpretation:** Use the sanitized fixture metadata and report as baseline; capture timestamped frames plus bridge snapshots at each human-controlled transition, then compare original vs adapted classifications and coordinate mappings without automating authentication.
+- **Source refs:** `docs/research/crosscode-login-handler-integration-report.md`, `../opencvbot/login.py`, `backend/app/runelite_auth.py`
+- **Related:** `XC-LIM-001`, `XC-VAL-001`
+- **Limitations:** Requires human participation for account auth and live interactions; account session secrets must not be read.

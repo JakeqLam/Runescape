@@ -21,10 +21,44 @@ def test_gui_can_switch_between_bots_and_back(tmp_path, monkeypatch) -> None:
         assert app.spec is None
         assert str(app.vscroll.cget("orient")) == "vertical"
         assert app.canvas.winfo_manager() == "pack"
+        assert app.login_button.winfo_exists()
+        assert app.login_status_label.winfo_exists()
+        assert app.telemetry is not None
+        from opencvbot.observability import read_runtime_status
+
+        status_snapshot = read_runtime_status(
+            app.telemetry.status_path, check_process=False
+        )
+        assert status_snapshot.status is not None
+        assert status_snapshot.status["state"] == "idle"
+        assert status_snapshot.status["component"] == "opencvbot-gui"
+        app._append_log("telemetry smoke token=GUI_SECRET_TOKEN")
+        log_text = app.telemetry.app_log_path.read_text(encoding="utf-8")
+        assert "telemetry smoke" in log_text
+        assert "GUI_SECRET_TOKEN" not in log_text
+        assert "[REDACTED]" in log_text
+        from opencvbot.login import LoginResult
+
+        app._on_login_done(
+            LoginResult(action="login", final_state="in_game", already_done=False)
+        )
+        assert "in_game" in app.login_status_label.cget("text")
         assert [spec.id for spec in app.specs] == ["combat", "woodcutting", "travel"]
         assert app.main_frame.winfo_manager() == "pack"
         app._select_bot(app.specs[0])
         assert hasattr(app, "bot_tabs")
+        assert app.timer_label.winfo_exists()
+        assert "Antiban time" in app.timer_label.cget("text")
+        from opencvbot.antiban import RunTimer
+
+        timer = RunTimer()
+        timer.start(now=100.0)
+        timer.begin_pause(now=110.0)
+        app._update_timer_label(*timer.times(now=115.0))
+        timer_text = app.timer_label.cget("text")
+        assert "Active 00:10" in timer_text
+        assert "Antiban time 00:05" in timer_text
+        assert "Elapsed 00:15" in timer_text
         assert app.bot_tabs.index("end") == 2
         assert app.bot_tabs.tab(0, "text") == "Bot"
         assert app.bot_tabs.tab(1, "text") == "Antiban"
@@ -64,5 +98,6 @@ def test_gui_can_switch_between_bots_and_back(tmp_path, monkeypatch) -> None:
         assert app.specs[2].antiban_details
         assert {"route", "repeat"} <= set(app.option_vars)
         app._back_to_main()
+        app.telemetry.close(final_state="closed")
     finally:
         root.destroy()

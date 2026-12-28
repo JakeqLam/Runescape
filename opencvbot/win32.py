@@ -49,6 +49,8 @@ if IS_WINDOWS:
     user32.GetClassNameW.restype = ctypes.c_int
     user32.GetClientRect.argtypes = [wt.HWND, ctypes.POINTER(wt.RECT)]
     user32.GetClientRect.restype = wt.BOOL
+    user32.GetWindowRect.argtypes = [wt.HWND, ctypes.POINTER(wt.RECT)]
+    user32.GetWindowRect.restype = wt.BOOL
     user32.ClientToScreen.argtypes = [wt.HWND, ctypes.POINTER(wt.POINT)]
     user32.ClientToScreen.restype = wt.BOOL
     user32.GetForegroundWindow.argtypes = []
@@ -256,6 +258,20 @@ def get_client_rect(hwnd: int) -> tuple[int, int, int, int] | None:
     return int(point.x), int(point.y), int(width), int(height)
 
 
+def get_window_rect(hwnd: int) -> tuple[int, int, int, int] | None:
+    """``(left, top, width, height)`` of the full window in screen pixels."""
+    _require_windows()
+    if not user32.IsWindow(hwnd):
+        return None
+    rect = wt.RECT()
+    if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+        return None
+    width, height = rect.right - rect.left, rect.bottom - rect.top
+    if width <= 0 or height <= 0:
+        return None
+    return int(rect.left), int(rect.top), int(width), int(height)
+
+
 def cursor_position() -> tuple[int, int]:
     """Screen coordinates of the real OS mouse cursor."""
     _require_windows()
@@ -448,6 +464,27 @@ def capture_screen(left: int, top: int, width: int, height: int) -> np.ndarray:
         user32.ReleaseDC(0, screen_dc)
 
 
+def _client_crop_bounds(
+    window_rect: tuple[int, int, int, int],
+    client_rect: tuple[int, int, int, int],
+) -> tuple[int, int, int, int] | None:
+    """Client crop inside a full-window image, or None when malformed."""
+    wleft, wtop, wwidth, wheight = window_rect
+    cleft, ctop, cwidth, cheight = client_rect
+    if wwidth <= 0 or wheight <= 0 or cwidth <= 0 or cheight <= 0:
+        return None
+    offset_x = cleft - wleft
+    offset_y = ctop - wtop
+    if (
+        offset_x < 0
+        or offset_y < 0
+        or offset_x + cwidth > wwidth
+        or offset_y + cheight > wheight
+    ):
+        return None
+    return int(offset_x), int(offset_y), int(cwidth), int(cheight)
+
+
 class WindowCapture:
     """Grab BGR frames of a window's client area.
 
@@ -480,14 +517,8 @@ class WindowCapture:
             raise RuntimeError("CreateCompatibleBitmap failed")
         self._width, self._height = width, height
 
-    def grab(self) -> np.ndarray:
-        """Capture the client area as a ``(h, w, 3)`` uint8 BGR array."""
-        rect = get_client_rect(self.hwnd)
-        if rect is None:
-            raise RuntimeError("game window is gone or minimised")
-        left, top, width, height = rect
+    def _print_window(self, width: int, height: int) -> np.ndarray | None:
         self._ensure_bitmap(width, height)
-
         old = gdi32.SelectObject(self._mem_dc, self._bitmap)
         try:
             printed = user32.PrintWindow(
@@ -495,12 +526,45 @@ class WindowCapture:
             )  # PW_RENDERFULLCONTENT
         finally:
             gdi32.SelectObject(self._mem_dc, old)
+        if not printed:
+            return None
+        frame = _dib_to_bgr(self._mem_dc, self._bitmap, width, height)
+        if float(frame.mean()) <= 0.5:
+            return None
+        return frame
 
-        if printed:
-            frame = _dib_to_bgr(self._mem_dc, self._bitmap, width, height)
-            if float(frame.mean()) > 0.5:
-                return frame
-        # Fallback: capture whatever is on screen at the client rectangle.
+    def grab(self) -> np.ndarray:
+        """Capture the client area as a ``(h, w, 3)`` uint8 BGR array.
+
+        ``PrintWindow`` draws the whole native window (including any custom
+        border) from the window origin, so capture the full window rectangle
+        and crop the client area from it.  Capturing the full window into a
+        client-sized bitmap shifted the image by the window border (e.g. 8 px)
+        and clipped the opposite edge, breaking frame/frame mouse alignment.
+        """
+        rect = get_client_rect(self.hwnd)
+        if rect is None:
+            raise RuntimeError("game window is gone or minimised")
+        left, top, width, height = rect
+        window = get_window_rect(self.hwnd)
+        if window is not None:
+            crop = _client_crop_bounds(window, rect)
+            if crop is not None:
+                offset_x, offset_y, crop_w, crop_h = crop
+                wwidth, wheight = window[2], window[3]
+                full = self._print_window(wwidth, wheight)
+                if full is not None:
+                    return np.ascontiguousarray(
+                        full[
+                            offset_y : offset_y + crop_h,
+                            offset_x : offset_x + crop_w,
+                        ]
+                    )
+        # Fallback: client-sized capture (some window managers do not render
+        # the border through PrintWindow), then screen BitBlt.
+        frame = self._print_window(width, height)
+        if frame is not None:
+            return frame
         return capture_screen(left, top, width, height)
 
     def close(self) -> None:

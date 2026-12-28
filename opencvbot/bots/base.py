@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from opencvbot import win32
-from opencvbot.antiban import AntibanPolicy, HumanMouse
+from opencvbot.antiban import AntibanPolicy, HumanMouse, RunTimer
 from opencvbot.background import BackgroundMouse
 from opencvbot.hover import ANY_MONSTER, DEFAULT_HOVER_DIR, HoverVerifier
 
@@ -87,6 +87,7 @@ class BotRunContext:
     break_for_minutes: float = 0.0
     occasional_camera_rotation: bool = True
     mouse_speed: float = 1.0
+    timer: RunTimer = field(default_factory=RunTimer)
 
     def stopping(self) -> bool:
         if self.stop_event.is_set():
@@ -95,12 +96,38 @@ class BotRunContext:
 
     def sleep(self, seconds: float) -> bool:
         """Interruptible sleep; False when stopping."""
-        deadline = time.monotonic() + max(0.0, float(seconds))
-        while time.monotonic() < deadline:
-            if self.stopping():
-                return False
-            time.sleep(min(0.04, max(0.0, deadline - time.monotonic())))
-        return not self.stopping()
+        self.timer.begin_pause()
+        try:
+            deadline = time.monotonic() + max(0.0, float(seconds))
+            while time.monotonic() < deadline:
+                if self.stopping():
+                    return False
+                time.sleep(min(0.04, max(0.0, deadline - time.monotonic())))
+            return not self.stopping()
+        finally:
+            self.timer.end_pause()
+
+    def long_break(self, seconds: float, *, feed: Any | None = None) -> bool:
+        """Take a scheduled long break with logout before and login after."""
+        from opencvbot.login import logout_login_break
+
+        self.timer.begin_pause()
+        try:
+            return logout_login_break(
+                self.hwnd,
+                seconds,
+                sleep=self.sleep,
+                background=self.background,
+                feed=feed,
+                rng=self.rng,
+                policy=self.policy,
+                stop_event=self.stop_event,
+                stop_fn=self.stopping,
+                guard=lambda: not self.stopping(),
+                log=self.log,
+            )
+        finally:
+            self.timer.end_pause()
 
 
 @dataclass(frozen=True)
@@ -126,14 +153,25 @@ class Tally:
     started_at: float = 0.0
     actions: int = 0
     items: dict[str, int] = field(default_factory=dict)
+    timer: RunTimer | None = None
 
     def bump(self, key: str, count: int = 1) -> None:
         self.items[key] = self.items.get(key, 0) + int(count)
 
     def summary(self, now: float | None = None) -> str:
-        current = time.monotonic() if now is None else now
-        elapsed = current - self.started_at if self.started_at else 0.0
-        parts = [f"elapsed={elapsed:.1f}s", f"{self.label}={self.actions}"]
+        current = time.monotonic() if now is None else float(now)
+        if self.timer is not None:
+            elapsed, active, antiban = self.timer.times(current)
+        else:
+            elapsed = current - self.started_at if self.started_at else 0.0
+            active = elapsed
+            antiban = 0.0
+        parts = [
+            f"elapsed={elapsed:.1f}s",
+            f"active={active:.1f}s",
+            f"antiban={antiban:.1f}s",
+            f"{self.label}={self.actions}",
+        ]
         parts.extend(f"{key}={value}" for key, value in self.items.items())
         return " ".join(parts)
 

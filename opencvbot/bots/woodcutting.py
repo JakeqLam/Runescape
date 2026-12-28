@@ -37,10 +37,14 @@ from opencvbot.bots.base import (
 )
 from opencvbot.candidates import Candidate, in_zones
 from opencvbot.hover import DEFAULT_HOVER_DIR, HoverVerifier
-from opencvbot.layout import resolve_layout
+from opencvbot.layout import frame_exclusions
 from opencvbot.macro import play_named_macro
 from opencvbot.pathing import SearchPath
-from opencvbot.plugin_feed import FeedSnapshot, TargetFeed
+from opencvbot.plugin_feed import (
+    FeedSnapshot,
+    TargetFeed,
+    feed_canvas_mapping,
+)
 from opencvbot.probe import HoverScanner
 from opencvbot.storage import list_macros
 
@@ -134,13 +138,18 @@ def feed_tree_candidates(
     exclude: Iterable[Sequence[int]],
     labels: Sequence[str],
     rng: Any,
+    *,
+    canvas_rect: tuple[int, int, int, int, int] | None = None,
 ) -> list[Candidate]:
     """Tree candidates from Target Lens exported objects (random order)."""
     wanted = {str(label).lower() for label in labels}
     candidates: list[Candidate] = []
     seen_points: set[tuple[int, int]] = set()
+    mapping = feed_canvas_mapping(
+        snapshot, canvas_rect=canvas_rect, client_rect=(left, top)
+    )
     for obj in snapshot.objects:
-        if not obj.reachable or obj.screen_hit is None:
+        if not obj.reachable:
             continue
         if not any("chop" in action.lower() for action in obj.actions):
             continue
@@ -149,7 +158,10 @@ def feed_tree_candidates(
         name = obj.name.lower()
         if wanted and not any(label in name for label in wanted):
             continue
-        sx, sy = obj.screen_hit
+        point = mapping.screen_point(hit=obj.hit, screen_hit=obj.screen_hit)
+        if point is None:
+            continue
+        sx, sy = point
         fx, fy = sx - left, sy - top
         if not (0 <= fx < width and 0 <= fy < height):
             continue
@@ -183,7 +195,12 @@ def _tree_labels(verifier: HoverVerifier, tree_word: str) -> list[str]:
 
 
 def run(options: dict[str, Any], ctx: BotRunContext) -> Tally:
-    tally = Tally(label="chops", started_at=time.monotonic())
+    ctx.timer.start()
+    tally = Tally(
+        label="chops",
+        started_at=ctx.timer.started_at,
+        timer=ctx.timer,
+    )
     tree_word = str(options.get("tree_word") or "any").strip().lower()
     bank_macro = str(options.get("bank_macro") or "(none)").strip()
     chop_seconds = max(10.0, _parse_float(options.get("chop_seconds"), 90.0))
@@ -229,7 +246,7 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> Tally:
             log("game window has no client area")
             return tally
         left, top, width, height = rect
-        exclude = resolve_layout(width, height, ctx.layout).exclusions(width, height)
+        exclude = list(frame_exclusions(ctx.hwnd, width, height, ctx.layout))
         scanner = HoverScanner(
             mouse=mouse,
             grab=capture.grab,
@@ -265,7 +282,7 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> Tally:
                     f"taking a scheduled break for {length / 60.0:.1f} min "
                     f"(configured {ctx.break_for_minutes:g} min, random +/- 1-30 min)"
                 )
-                if not ctx.sleep(length):
+                if not ctx.long_break(length, feed=feed_reader):
                     break
                 log("break finished - resuming")
                 continue
@@ -312,8 +329,17 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> Tally:
             snapshot = feed_reader.read()
             plugin_active = snapshot is not None and snapshot.logged_in
             if plugin_active:
+                canvas_rect = win32.find_game_canvas(ctx.hwnd)
                 candidates = feed_tree_candidates(
-                    snapshot, left, top, width, height, exclude, labels, ctx.rng
+                    snapshot,
+                    left,
+                    top,
+                    width,
+                    height,
+                    exclude,
+                    labels,
+                    ctx.rng,
+                    canvas_rect=canvas_rect,
                 )
                 if not candidates:
                     # Target Lens is active: never wander the mouse/camera

@@ -40,8 +40,9 @@ DEFAULT_BAND = (0.0, 0.022, 0.42, 0.060)
 
 #: Default search band in **client pixels** for full frames: (x1, y1, x2, y2).
 #: RuneLite's tooltip text is fixed-size interface UI just below the 22 px
-#: toolbar strip, so a pixel band works at every window size.
-DEFAULT_BAND_PX = (0, 22, 840, 68)
+#: toolbar strip, so a pixel band works at every window size.  The extra
+#: height/width headroom covers high-DPI/stretched interface scales.
+DEFAULT_BAND_PX = (0, 22, 840, 84)
 
 #: Masked NCC score needed to accept a match.  With the glyph+shadow mask,
 #: live "Attack Goblin" tooltips scored 0.64-0.86 (zoomed-out through default
@@ -68,9 +69,39 @@ DEFAULT_WORD_THRESHOLDS: dict[str, float] = {ATTACK_LABEL: 0.62, "goblin": 0.70}
 #: Horizontal scales tried for every word template.  RuneLite renders the
 #: interface text with slightly different letter advances depending on window
 #: size / UI scaling (a word can gain or lose 2-4 px over 6 characters), so a
-#: single-scale match drops from 1.0 to ~0.5 on another client size.  The
-#: glyph heights are unchanged, so only the width is rescaled.
-DEFAULT_H_SCALES: tuple[float, ...] = (0.98, 1.0, 1.04)
+#: single-scale match drops from 1.0 to ~0.5 on another client size.
+DEFAULT_H_SCALES: tuple[float, ...] = (1.0, 0.98, 1.04)
+
+#: Uniform interface/display scales tried for every word template (both axes).
+#: RuneLite stretches the whole UI under display scaling / stretched mode, so
+#: the tooltip glyph height scales too (e.g. 1.4x on a 137% fixed/stretched
+#: canvas).  Search a range from small resizable windows to 4K/200% scaling.
+DEFAULT_UI_SCALES: tuple[float, ...] = (
+    1.00,
+    1.05,
+    1.10,
+    1.15,
+    1.20,
+    1.25,
+    1.30,
+    1.35,
+    1.40,
+    1.45,
+    1.50,
+    0.95,
+    0.90,
+    0.85,
+    0.80,
+    0.75,
+    0.70,
+    1.55,
+    1.60,
+    1.70,
+    1.80,
+    1.90,
+    2.00,
+    2.15,
+)
 
 
 @dataclass(frozen=True)
@@ -82,6 +113,7 @@ class HoverResult:
     label: str | None
     location: tuple[int, int] | None  # top-left of the matched word in the frame
     scale: float = 1.0  # horizontal template scale that produced the match
+    vertical_scale: float = 1.0  # vertical template scale that produced the match
 
     @property
     def center(self) -> tuple[int, int] | None:
@@ -179,6 +211,7 @@ class HoverVerifier:
         word_thresholds: dict[str, float] | None = None,
         band_px: Sequence[int] | None = None,
         h_scales: Sequence[float] | None = None,
+        ui_scales: Sequence[float] | None = None,
     ) -> None:
         self.hover_dir = Path(hover_dir)
         if not self.hover_dir.is_dir():
@@ -209,6 +242,13 @@ class HoverVerifier:
         if not scales or any(s <= 0.2 for s in scales):
             raise ValueError("h_scales must be positive scales above 0.2")
         self.h_scales = scales
+        vscales = tuple(
+            float(s)
+            for s in (ui_scales if ui_scales is not None else DEFAULT_UI_SCALES)
+        )
+        if not vscales or any(s <= 0.2 for s in vscales):
+            raise ValueError("ui_scales must be positive scales above 0.2")
+        self.ui_scales = vscales
         # A label can have several renderings: ``<name>.png`` plus variants
         # ``<name>@<tag>.png`` (same word captured at another client size).
         self.words: dict[str, list[tuple[np.ndarray, np.ndarray]]] = {}
@@ -234,40 +274,56 @@ class HoverVerifier:
             else:
                 mask = derive_mask(image)
             self.words.setdefault(name, []).append((image, mask))
-        # Precompute horizontally rescaled grayscale templates + masks.
-        self._scaled: dict[str, list[tuple[np.ndarray, np.ndarray, float]]] = {}
+        # Precompute rescaled grayscale templates + masks (uniform UI scales
+        # plus small per-axis horizontal variations for font advance).
+        self._scaled: dict[
+            str, list[tuple[np.ndarray, np.ndarray, float, float, float]]
+        ] = {}
         for name, variants in self.words.items():
-            entries: list[tuple[np.ndarray, np.ndarray, float]] = []
+            entries: list[tuple[np.ndarray, np.ndarray, float, float, float]] = []
             for image, mask in variants:
-                seen: set[int] = set()
-                for scale in scales:
-                    width = max(3, round(image.shape[1] * scale))
-                    if width in seen:
-                        continue
-                    seen.add(width)
-                    if width == image.shape[1]:
-                        scaled_img, scaled_mask = image, mask
-                    else:
-                        scaled_img = cv2.resize(
-                            image,
-                            (width, image.shape[0]),
-                            interpolation=cv2.INTER_LINEAR,
-                        )
-                        scaled_mask = cv2.resize(
-                            mask,
-                            (width, image.shape[0]),
-                            interpolation=cv2.INTER_NEAREST,
-                        )
-                    entries.append(
-                        (
-                            cv2.cvtColor(scaled_img, cv2.COLOR_BGR2GRAY).astype(
-                                np.float32
-                            ),
-                            scaled_mask,
-                            float(scale),
-                        )
-                    )
+                entries.extend(self._scaled_entries(image, mask))
             self._scaled[name] = entries
+
+    def _scaled_entries(
+        self, image: np.ndarray, mask: np.ndarray
+    ) -> list[tuple[np.ndarray, np.ndarray, float, float, float]]:
+        """Build the multi-axis scaled grayscale/mask template variants.
+
+        Each entry stores ``(gray, mask, width_scale, height_scale, h_factor)``
+        where ``h_factor == 1.0`` marks the coarse uniform-scale pass.
+        """
+        base_h, base_w = image.shape[:2]
+        gray_base = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY).astype(np.float32)
+        entries: list[tuple[np.ndarray, np.ndarray, float, float, float]] = []
+        seen: set[tuple[int, int]] = set()
+        for vscale in self.ui_scales:
+            height = max(3, round(base_h * vscale))
+            for hscale in self.h_scales:
+                width = max(3, round(base_w * vscale * hscale))
+                key = (width, height)
+                if key in seen:
+                    continue
+                seen.add(key)
+                if width == base_w and height == base_h:
+                    scaled_gray, scaled_mask = gray_base, mask
+                else:
+                    scaled_gray = cv2.resize(
+                        gray_base, (width, height), interpolation=cv2.INTER_LINEAR
+                    )
+                    scaled_mask = cv2.resize(
+                        mask, (width, height), interpolation=cv2.INTER_NEAREST
+                    )
+                entries.append(
+                    (
+                        scaled_gray,
+                        scaled_mask,
+                        float(width) / float(base_w),
+                        float(height) / float(base_h),
+                        float(hscale),
+                    )
+                )
+        return entries
 
     def labels(self) -> list[str]:
         return sorted(self.words)
@@ -304,27 +360,85 @@ class HoverVerifier:
             np.float32
         )
 
-        best_score = -1.0
-        best_label: str | None = None
-        best_loc: tuple[int, int] | None = None
-        best_scale = 1.0
-        for name in labels if labels is not None else self.labels():
+        candidates: list[tuple[str, np.ndarray, np.ndarray, float, float, float]] = []
+        label_names = tuple(labels) if labels is not None else tuple(self.labels())
+        for name in label_names:
             entries = self._scaled.get(name)
             if not entries:
                 continue
-            for tpl_gray, scaled_mask, scale in entries:
+            for tpl_gray, scaled_mask, scale, vscale, hfactor in entries:
+                candidates.append((name, tpl_gray, scaled_mask, scale, vscale, hfactor))
+        if not candidates:
+            return HoverResult(False, 0.0, None, None)
+
+        def rank(score: float, scale: float, vscale: float) -> float:
+            # Prefer the canonical rendering when scores are nearly tied across
+            # rounded rescalings (keeps capture/slice coordinates stable).
+            canonical = (
+                0.01 if abs(vscale - 1.0) <= 1e-6 and abs(scale - 1.0) <= 0.021 else 0.0
+            )
+            return score + canonical
+
+        def evaluate(
+            entries: Sequence[tuple[str, np.ndarray, np.ndarray, float, float, float]],
+            current: tuple[float, str | None, tuple[int, int] | None, float, float],
+        ) -> tuple[float, str | None, tuple[int, int] | None, float, float]:
+            best = current
+            best_rank = rank(best[0], best[3], best[4])
+            for name, tpl_gray, scaled_mask, scale, vscale, _hf in entries:
                 score, (ox, oy) = masked_ncc(region, tpl_gray, scaled_mask)
-                if score > best_score:
-                    best_score = score
-                    best_label = name
-                    best_loc = (x1 + ox, y1 + oy)
-                    best_scale = scale
+                ranked = rank(score, scale, vscale)
+                if ranked > best_rank:
+                    best_rank = ranked
+                    best = (score, name, (x1 + ox, y1 + oy), scale, vscale)
+            return best
+
+        state: tuple[float, str | None, tuple[int, int] | None, float, float] = (
+            -1.0,
+            None,
+            None,
+            1.0,
+            1.0,
+        )
+        if labels is None:
+            state = evaluate(candidates, state)
+        else:
+            # Two-pass search for responsiveness: first the uniform UI scales,
+            # then the small horizontal font-advance variations only at the
+            # best-scoring vertical scales.
+            coarse = [c for c in candidates if abs(c[5] - 1.0) <= 1e-6]
+            fine = [c for c in candidates if abs(c[5] - 1.0) > 1e-6]
+            per_vscale: dict[float, float] = {}
+            best_rank = rank(state[0], state[3], state[4])
+            for name, tpl_gray, scaled_mask, scale, vscale, _hf in coarse:
+                score, (ox, oy) = masked_ncc(region, tpl_gray, scaled_mask)
+                if score > per_vscale.get(vscale, -1.0):
+                    per_vscale[vscale] = score
+                ranked = rank(score, scale, vscale)
+                if ranked > best_rank:
+                    best_rank = ranked
+                    state = (score, name, (x1 + ox, y1 + oy), scale, vscale)
+            top_vscales = {
+                v
+                for v, _score in sorted(
+                    per_vscale.items(), key=lambda item: item[1], reverse=True
+                )[:3]
+            }
+            fine_focus = [c for c in fine if c[4] in top_vscales]
+            state = evaluate(fine_focus, state)
+
+        best_score, best_label, best_loc, best_scale, best_vscale = state
         matched = best_score >= 0.0 and best_label is not None
         if best_label is not None:
             needed = self.word_thresholds.get(best_label, self.threshold)
             matched = best_score >= needed
         return HoverResult(
-            bool(matched), float(best_score), best_label, best_loc, float(best_scale)
+            bool(matched),
+            float(best_score),
+            best_label,
+            best_loc,
+            float(best_scale),
+            float(best_vscale),
         )
 
     def save_word(self, name: str, crop_bgr: np.ndarray) -> tuple[Path, Path]:
@@ -345,31 +459,7 @@ class HoverVerifier:
             old.unlink(missing_ok=True)
             old_mask.unlink(missing_ok=True)
         self.words[name] = [(crop_bgr, mask)]
-        gray = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY).astype(np.float32)
-        entries: list[tuple[np.ndarray, np.ndarray, float]] = []
-        seen: set[int] = set()
-        for scale in self.h_scales:
-            width = max(3, round(crop_bgr.shape[1] * scale))
-            if width in seen:
-                continue
-            seen.add(width)
-            if width == crop_bgr.shape[1]:
-                entries.append((gray, mask, float(scale)))
-            else:
-                entries.append(
-                    (
-                        cv2.resize(
-                            gray, (width, gray.shape[0]), interpolation=cv2.INTER_LINEAR
-                        ),
-                        cv2.resize(
-                            mask,
-                            (width, mask.shape[0]),
-                            interpolation=cv2.INTER_NEAREST,
-                        ),
-                        float(scale),
-                    )
-                )
-        self._scaled[name] = entries
+        self._scaled[name] = self._scaled_entries(crop_bgr, mask)
         return image_path, mask_path
 
 
@@ -400,8 +490,11 @@ def slice_monster_name(
     th, tw = template.shape[:2]
     mask_rows = np.where((template_mask > 0).any(axis=1))[0]
     height, width = frame.shape[:2]
-    gy0 = max(0, ay + int(mask_rows.min()))
-    gy1 = min(height, ay + int(mask_rows.max()) + 1)
+    gy0 = max(0, ay + round(int(mask_rows.min()) * result.vertical_scale))
+    gy1 = min(
+        height,
+        ay + round((int(mask_rows.max()) + 1) * result.vertical_scale),
+    )
     start = ax + max(3, round(tw * result.scale))
     if start >= width or gy1 <= gy0:
         return None
@@ -432,4 +525,4 @@ def slice_monster_name(
     x2 = min(width, run[-1] + 4)
     if x2 - x1 < 4:
         return None
-    return x1, ay, x2, min(height, ay + th)
+    return x1, ay, x2, min(height, ay + round(th * result.vertical_scale))

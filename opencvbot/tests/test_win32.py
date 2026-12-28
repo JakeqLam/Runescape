@@ -54,6 +54,17 @@ def test_window_capture_rejects_invalid_handle() -> None:
         win32.WindowCapture(0)
 
 
+def test_get_window_rect_of_invalid_handle_is_none() -> None:
+    assert win32.get_window_rect(0) is None
+
+
+def test_client_crop_bounds_accounts_for_custom_window_border() -> None:
+    window = (133, 205, 1348, 752)
+    client = (141, 205, 1332, 744)
+    assert win32._client_crop_bounds(window, client) == (8, 0, 1332, 744)
+    assert win32._client_crop_bounds((0, 0, 100, 100), (10, 10, 95, 95)) is None
+
+
 def test_get_client_rect_of_invalid_handle_is_none() -> None:
     assert win32.get_client_rect(0) is None
 

@@ -417,6 +417,100 @@ def parse_snapshot(data: object) -> FeedSnapshot | None:
     )
 
 
+@dataclass(frozen=True)
+class FeedCanvasMapping:
+    """Map Target Lens logical canvas coordinates to physical pixels.
+
+    RuneLite reports ``canvas.w/h`` and screen-space points in its logical
+    rendering coordinate system.  Under display scaling or stretched mode the
+    AWT canvas component on screen can be larger/smaller, so the logical canvas
+    must be scaled to the physical canvas rectangle before converting to
+    desktop screen pixels or captured-frame pixels.
+    """
+
+    origin: Point  # physical desktop origin of the game canvas
+    scale_x: float
+    scale_y: float
+    logical_origin: Point | None = None
+    client_origin: Point = (0, 0)
+
+    def screen_point(
+        self,
+        *,
+        hit: Point | None = None,
+        screen_hit: Point | None = None,
+    ) -> Point | None:
+        """Return the physical desktop point for a feed point, or None."""
+        if screen_hit is not None and self.logical_origin is not None:
+            lx = int(screen_hit[0]) - int(self.logical_origin[0])
+            ly = int(screen_hit[1]) - int(self.logical_origin[1])
+        elif hit is not None:
+            lx, ly = int(hit[0]), int(hit[1])
+        elif screen_hit is not None:
+            lx, ly = int(screen_hit[0]), int(screen_hit[1])
+        else:
+            return None
+        return (
+            round(self.origin[0] + lx * self.scale_x),
+            round(self.origin[1] + ly * self.scale_y),
+        )
+
+    def frame_point(
+        self,
+        *,
+        hit: Point | None = None,
+        screen_hit: Point | None = None,
+    ) -> Point | None:
+        """Return the physical point relative to the captured client area."""
+        point = self.screen_point(hit=hit, screen_hit=screen_hit)
+        if point is None:
+            return None
+        return point[0] - int(self.client_origin[0]), point[1] - int(
+            self.client_origin[1]
+        )
+
+
+def feed_canvas_mapping(
+    snapshot: FeedSnapshot,
+    *,
+    canvas_rect: tuple[int, int, int, int, int] | None = None,
+    client_rect: tuple[int, int, ...] | None = None,
+) -> FeedCanvasMapping:
+    """Build the logical-to-physical transform for the live game canvas.
+
+    ``canvas_rect`` is the live AWT child rectangle ``(hwnd, left, top, w, h)``
+    from :func:`opencvbot.win32.find_game_canvas`.  When it is unavailable
+    (offline tests / minimized window) the feed's own canvas geometry is used
+    unscaled, preserving the raw plugin behavior.
+    """
+    logical_origin = snapshot.canvas_screen
+    client_origin = (
+        (int(client_rect[0]), int(client_rect[1]))
+        if client_rect is not None and len(client_rect) >= 2
+        else (0, 0)
+    )
+    logical_w = int(snapshot.canvas_w) if snapshot.canvas_w else 0
+    logical_h = int(snapshot.canvas_h) if snapshot.canvas_h else 0
+    if canvas_rect is not None and len(canvas_rect) >= 5:
+        _hwnd, left, top, width, height = canvas_rect[:5]
+        if logical_w > 0 and logical_h > 0 and width > 0 and height > 0:
+            return FeedCanvasMapping(
+                origin=(int(left), int(top)),
+                scale_x=float(width) / float(logical_w),
+                scale_y=float(height) / float(logical_h),
+                logical_origin=logical_origin,
+                client_origin=client_origin,
+            )
+    origin = logical_origin if logical_origin is not None else client_origin
+    return FeedCanvasMapping(
+        origin=(int(origin[0]), int(origin[1])),
+        scale_x=1.0,
+        scale_y=1.0,
+        logical_origin=logical_origin,
+        client_origin=client_origin,
+    )
+
+
 class TargetFeed:
     """Reads the plugin's JSON file safely; returns ``None`` when unusable."""
 

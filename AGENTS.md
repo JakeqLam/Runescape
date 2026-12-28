@@ -66,8 +66,18 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   paths, timing policy, short/long breaks, per-account persistent traits.
 - `opencvbot/background.py` / `antiban.HumanMouse` / `input.py` — background
   posted-message input vs cursor `SendInput`.
+- `opencvbot/observability.py` — reusable, app-independent atomic runtime
+  status/heartbeat, bounded log rotation, per-session JSONL event journals,
+  structured errors and secret redaction; `docs/observability.md` documents
+  the contract, validation and supervisor-next-step. Telemetry must never
+  crash the app, persist secrets, or alter gameplay behaviour.
 - `opencvbot/win32.py`, `layout.py`, `minimap.py`, `chat.py`, `candidates.py`,
   `vision.py`, `hover.py`, `probe.py` — capture/window/layout/vision primitives.
+- `opencvbot/login.py` — RuneLite login/logout screen handler (Play Now, lobby,
+  disconnect recovery, logout) using the existing humanised mouse backends,
+  `is_logged_in()` boolean check, and reusable `logout_login_break()` /
+  `take_break()` long-break cycle; optional `opencvbot/tools/login.py` CLI and
+  main-panel **Log in to game** button.
 - `opencvbot/tools/` — `run_ui.py`, `run_bot.py`, `capture_hover.py`,
   `capture_template.py`, `detect_preview.py`, `update_loot_db.py`.
 - `opencvbot/assets/` — bundled hover words/masks, templates, loot DB, icon and
@@ -185,7 +195,15 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   forever if a drop stays in the feed.
 - Break UI wording/grouping: `Scheduled break: after [min] minutes, for a
   duration of [min] minutes (0 = off)`, both fields persisted. Each long break
-  randomises ±1–30 minutes around configured after/duration. Idle breaks have
+  randomises ±1–30 minutes around configured after/duration. Scheduled long
+  breaks log out before the pause and log back in afterwards across combat,
+  woodcutting and travel; combat waits for the active fight and post-combat
+  logout delay to clear first, a failed logout aborts the run (never idles
+  online), and stopping during the break leaves the character logged out and
+  aborts the run. `RunTimer` (`antiban.py`) tracks total elapsed, active time
+  and **antiban time** (breaks, idle breaks and explicit sleep/pause waits);
+  the GUI shows a live ticking `Active / Antiban time / Elapsed` readout and
+  final `BotStats`/`Tally` summaries include all three. Idle breaks have
   `Idle break: after [min] minutes, for [sec] seconds (0 = off)` fields in the
   same Antiban tab (short breaks ±25% around them; both 0 disables them; use
   the same fields on combat, woodcutting and travel).

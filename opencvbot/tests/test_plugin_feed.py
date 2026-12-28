@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from opencvbot.antiban import AntibanPolicy
 from opencvbot.bot import BotStats, GoblinBot
@@ -340,6 +341,57 @@ def test_feed_candidates_filter_and_order() -> None:
     bot._rejected = [(560.0, 250.0, time.monotonic() + 30.0)]
     remaining = bot._feed_candidates(snapshot, 100, 200, 1282, 812, exclude, tried=())
     assert [c[0].index for c in remaining] == [2]
+
+
+def test_feed_canvas_mapping_scales_logical_coordinates_to_physical_canvas(
+    monkeypatch,
+) -> None:
+    from dataclasses import replace
+
+    from opencvbot import win32
+    from opencvbot.plugin_feed import feed_canvas_mapping
+
+    # Logical 765x518 canvas reported by Target Lens with a physical 1051x713
+    # AWT canvas (115%+ scaling/stretched mode), like the live client.
+    npc = replace(_npc(1, screen_hit=(545, 482)), hit=(400, 250))
+    snapshot = FeedSnapshot(
+        timestamp=time.time(),
+        game_state="LOGGED_IN",
+        canvas_w=765,
+        canvas_h=518,
+        canvas_screen=(145, 232),
+        player=FeedPlayer(
+            name="Qwilogo",
+            world_x=3222,
+            world_y=3219,
+            hit=(300, 200),
+            screen_hit=(445, 432),
+        ),
+        npcs=(npc,),
+    )
+    canvas = (16255822, 145, 232, 1051, 713)
+    mapping = feed_canvas_mapping(
+        snapshot, canvas_rect=canvas, client_rect=(141, 205, 1332, 744)
+    )
+    assert mapping.scale_x == pytest.approx(1051 / 765)
+    assert mapping.scale_y == pytest.approx(713 / 518)
+    assert mapping.screen_point(hit=(400, 250)) == (695, 576)
+    assert mapping.screen_point(screen_hit=(545, 482)) == (695, 576)
+    assert mapping.frame_point(hit=(400, 250)) == (554, 371)
+
+    bot = object.__new__(GoblinBot)
+    bot.hwnd = 0x1234
+    bot.kill_radius = 8.0
+    bot._start_world = None
+    bot._unreachable = []
+    bot._rejected = []
+    bot.target_label = ATTACK_LABEL
+    monkeypatch.setattr(win32, "find_game_canvas", lambda _hwnd: canvas)
+    candidates = bot._feed_candidates(snapshot, 141, 205, 1332, 744, [])
+    assert len(candidates) == 1
+    _npc_out, sx, sy, fx, fy = candidates[0]
+    assert (sx, sy) == (695, 576)
+    assert (fx, fy) == (554, 371)
 
 
 def test_find_target_with_feed_tracks_moved_npc_and_verifies() -> None:

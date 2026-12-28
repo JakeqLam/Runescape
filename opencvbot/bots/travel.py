@@ -39,7 +39,12 @@ def _parse_repeat(value: Any) -> int:
 
 
 def run(options: dict[str, Any], ctx: BotRunContext) -> Tally:
-    tally = Tally(label="routes", started_at=time.monotonic())
+    ctx.timer.start()
+    tally = Tally(
+        label="routes",
+        started_at=ctx.timer.started_at,
+        timer=ctx.timer,
+    )
     name = str(options.get("route") or "").strip()
     repeat = _parse_repeat(options.get("repeat", 1))
     macro = get_macro(name) if name else None
@@ -84,7 +89,7 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> Tally:
                 f"taking a scheduled break for {length / 60.0:.1f} min "
                 f"(configured {ctx.break_for_minutes:g} min, random +/- 1-30)"
             )
-            if not ctx.sleep(length):
+            if not ctx.long_break(length):
                 break
             ctx.log("break finished - resuming")
             continue
