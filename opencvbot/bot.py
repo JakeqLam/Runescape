@@ -80,11 +80,12 @@ from opencvbot.banking import (
 from opencvbot.candidates import Candidate, in_zones
 from opencvbot.chat import ChatWatcher
 from opencvbot.hover import ANY_MONSTER, ATTACK_LABEL, HoverVerifier
-<<<<<<< Updated upstream
-from opencvbot.layout import frame_canvas_rect, frame_exclusions, resolve_layout
-=======
-from opencvbot.layout import exclusions_in_frame, is_fixed_classic_canvas
->>>>>>> Stashed changes
+from opencvbot.layout import (
+    exclusions_in_frame,
+    frame_canvas_rect,
+    is_fixed_classic_canvas,
+    resolve_layout,
+)
 from opencvbot.lens import detect_enemy_boxes
 from opencvbot.loot import (
     DEFAULT_LOOT_DB,
@@ -532,18 +533,9 @@ class GoblinBot:
         self.scanner.set_offset((rect[0], rect[1]))
         return rect
 
-<<<<<<< Updated upstream
     def _canvas_rect(self, width: int, height: int) -> tuple[int, int, int, int]:
         """Live game-canvas ``(x, y, width, height)`` inside a client frame."""
         return frame_canvas_rect(getattr(self, "hwnd", None), width, height)
-
-    def _layout_exclusions(
-        self, width: int, height: int
-    ) -> list[tuple[int, int, int, int]]:
-        """HUD exclusions in captured client-frame coordinates."""
-        return list(
-            frame_exclusions(getattr(self, "hwnd", None), width, height, self.layout)
-        )
 
     def _canvas_view(
         self, frame: np.ndarray, width: int, height: int
@@ -553,7 +545,7 @@ class GoblinBot:
         if x == 0 and y == 0 and cw == frame.shape[1] and ch == frame.shape[0]:
             return frame, x, y, cw, ch
         return frame[y : y + ch, x : x + cw], x, y, cw, ch
-=======
+
     def _clear_selected_item(self) -> bool:
         """Cancel an active inventory-item 'Use' selection with Escape.
 
@@ -584,7 +576,6 @@ class GoblinBot:
             return True
         except Exception:  # noqa: BLE001 - best effort
             return False
->>>>>>> Stashed changes
 
     # ------------------------------------------------------------------- actions
     def _send_camera_turn(self, direction: int, hold: float) -> bool:
@@ -1106,7 +1097,7 @@ class GoblinBot:
         )
         return True
 
-    def _bank_layout_supported(self) -> bool:
+    def _bank_layout_supported(self, snapshot: FeedSnapshot | None = None) -> bool:
         """Auto-banking only supports the resizable minimap layout."""
         refresh = getattr(self, "_refresh_offset", None)
         if not callable(refresh) or getattr(self, "hwnd", None) is None:
@@ -1117,9 +1108,20 @@ class GoblinBot:
             return True
         if rect is None:
             return True
-        layout_name = resolve_layout(
-            int(rect[2]), int(rect[3]), getattr(self, "layout", "auto")
-        ).name
+        if snapshot is None:
+            feed = getattr(self, "feed", None)
+            if feed is not None:
+                try:
+                    snapshot = feed.read()
+                except Exception:  # noqa: BLE001 - optional telemetry
+                    snapshot = None
+        layout_name = self._effective_layout(snapshot)
+        if layout_name == "auto":
+            configured = getattr(self, "layout", "auto")
+            layout_name = resolve_layout(int(rect[2]), int(rect[3]), configured).name
+            if str(configured).lower() == "auto" and int(rect[2]) < 1000:
+                # Legacy no-feed fallback: narrow clients were classic fixed.
+                layout_name = "fixed"
         if layout_name == "resizable":
             return True
         self._bank_disabled = True
@@ -1136,12 +1138,16 @@ class GoblinBot:
             return False
         if not self._focus_ok():
             return False
-<<<<<<< Updated upstream
-        if not self._bank_layout_supported():
-=======
-        snapshot = self.feed.read()
+        snapshot = None
+        feed = getattr(self, "feed", None)
+        if feed is not None:
+            try:
+                snapshot = feed.read()
+            except Exception:  # noqa: BLE001 - optional telemetry
+                snapshot = None
         if not self._bank_due(snapshot):
->>>>>>> Stashed changes
+            return False
+        if not self._bank_layout_supported(snapshot):
             return False
         kills = getattr(self, "_kills_since_bank", 0)
         target = int(getattr(self, "bank_after_kills", 0))
@@ -1773,12 +1779,8 @@ class GoblinBot:
             if rect is None:
                 return None, any_boxes_seen
             left, top, width, height = rect
-<<<<<<< Updated upstream
             mapping = self._feed_mapping(snapshot, left, top)
-            exclude = self._layout_exclusions(width, height)
-=======
             exclude = self._layout_exclusions(snapshot, left, top, width, height)
->>>>>>> Stashed changes
             try:
                 frame = self.capture.grab()
             except RuntimeError:
@@ -2110,11 +2112,7 @@ class GoblinBot:
             if rect is None:
                 return None
             left, top, width, height = rect
-<<<<<<< Updated upstream
-            exclude = self._layout_exclusions(width, height)
-=======
             exclude = self._layout_exclusions(snapshot, left, top, width, height)
->>>>>>> Stashed changes
             candidates = self._feed_candidates(
                 snapshot, left, top, width, height, exclude, tried
             )
@@ -2208,13 +2206,9 @@ class GoblinBot:
             mode_label = self.loot_mode
         if not wanted_names:
             return
-<<<<<<< Updated upstream
-        exclude = self._layout_exclusions(width, height)
+        exclude = self._layout_exclusions(snapshot, left, top, width, height)
         cx, cy, cw, ch = self._canvas_rect(width, height)
         mapping = self._feed_mapping(snapshot, left, top)
-=======
-        exclude = self._layout_exclusions(snapshot, left, top, width, height)
->>>>>>> Stashed changes
         pickups: list[tuple[float, int, int, int, int, str, int, Any]] = []
         seen: set[tuple[int, int, int]] = set()
         for item in snapshot.items:
@@ -2832,10 +2826,6 @@ class GoblinBot:
                 loot_frame = self.capture.grab()
             except RuntimeError:
                 return
-<<<<<<< Updated upstream
-            view, _cx, _cy, _cw, _ch = self._canvas_view(loot_frame, width, height)
-            item_dots = detect_item_dots(view, self.layout)
-=======
             dot_canvas: dict[str, object] = {}
             if (
                 fallback_snapshot is not None
@@ -2858,7 +2848,6 @@ class GoblinBot:
                 self._effective_layout(fallback_snapshot),
                 **dot_canvas,
             )
->>>>>>> Stashed changes
             if not any(dot.distance <= self.minimap_item_radius for dot in item_dots):
                 if self._loot_gate_logged < 3:
                     self._loot_gate_logged += 1
@@ -2866,11 +2855,7 @@ class GoblinBot:
                         "minimap shows no red item dot near the player - skipping loot probes"
                     )
                 return
-<<<<<<< Updated upstream
-        exclude = self._layout_exclusions(width, height)
-=======
         exclude = self._layout_exclusions(fallback_snapshot, left, top, width, height)
->>>>>>> Stashed changes
 
         def excluded(px: int, py: int) -> bool:
             return any(x1 <= px < x2 and y1 <= py < y2 for x1, y1, x2, y2 in exclude)
@@ -2991,11 +2976,7 @@ class GoblinBot:
             or not (cx <= point[0] < cx + cw and cy <= point[1] < cy + ch)
         ):
             return False, npc.name
-<<<<<<< Updated upstream
-        exclude = self._layout_exclusions(width, height)
-=======
         exclude = self._layout_exclusions(snapshot, left, top, width, height)
->>>>>>> Stashed changes
         if in_zones(point[0], point[1], exclude):
             return False, npc.name
         sx = int(screen_point[0]) + self.rng.randint(-2, 2)
@@ -3343,16 +3324,10 @@ class GoblinBot:
                     f"target #{target.npc_index} moved before click - re-acquiring"
                 )
                 return False
-<<<<<<< Updated upstream
-            exclusions = self._layout_exclusions(width, height)
-            cx, cy, cw, ch = self._canvas_rect(width, height)
-            if not (cx <= point[0] < cx + cw and cy <= point[1] < cy + ch) or in_zones(
-=======
             exclusions = self._layout_exclusions(
                 fresh_snapshot, left, top, width, height
             )
             if not (0 <= point[0] < width and 0 <= point[1] < height) or in_zones(
->>>>>>> Stashed changes
                 point[0], point[1], exclusions
             ):
                 self.log(
@@ -3428,16 +3403,9 @@ class GoblinBot:
                     "- re-acquiring"
                 )
                 return False
-<<<<<<< Updated upstream
-        before_counts = None
-        if before_frame is not None:
-            view, _cx, _cy, _cw, _ch = self._canvas_view(before_frame, width, height)
-            before_counts = self.chat_watcher.reach_fail_counts(view, self.layout)
-=======
         before_counts = (
             self._reach_fail_counts(before_frame) if before_frame is not None else None
         )
->>>>>>> Stashed changes
         if not self.mouse.click_current("left", dwell=dwell, hold=self.policy.hold):
             self.log("click aborted (mouse guard)")
             return False
@@ -3458,12 +3426,7 @@ class GoblinBot:
         except RuntimeError:
             after_frame = None
         if have_after and after_frame is not None:
-<<<<<<< Updated upstream
-            view, _cx, _cy, _cw, _ch = self._canvas_view(after_frame, width, height)
-            after_counts = self.chat_watcher.reach_fail_counts(view, self.layout)
-=======
             after_counts = self._reach_fail_counts(after_frame)
->>>>>>> Stashed changes
             if self.chat_watcher.new_reach_failure(before_counts, after_counts):
                 self._unreachable.append(
                     (float(click_x), float(click_y), time.monotonic() + 60.0)
@@ -3640,10 +3603,6 @@ class GoblinBot:
                         break
                     continue
                 self.stats.scans += 1
-<<<<<<< Updated upstream
-                exclude = self._layout_exclusions(width, height)
-=======
->>>>>>> Stashed changes
                 feed_active = False
                 feed_snapshot: FeedSnapshot | None = None
                 if self.use_plugin_feed:
@@ -3787,14 +3746,6 @@ class GoblinBot:
                 ax, ay = player_anchor(None, canvas_cw, canvas_ch)
                 anchor = (float(canvas_cx + ax), float(canvas_cy + ay))
                 if minimap_on:
-<<<<<<< Updated upstream
-                    canvas_frame, _cx, _cy, _cw, _ch = self._canvas_view(
-                        frame, width, height
-                    )
-                    npc_dots = detect_npc_dots(canvas_frame, self.layout)
-                    ax, ay = player_anchor(canvas_frame, canvas_cw, canvas_ch)
-                    anchor = (float(canvas_cx + ax), float(canvas_cy + ay))
-=======
                     dot_canvas: dict[str, object] = {}
                     if (
                         feed_snapshot is not None
@@ -3818,7 +3769,6 @@ class GoblinBot:
                         **dot_canvas,
                     )
                     anchor = player_anchor(frame, width, height)
->>>>>>> Stashed changes
                     nearest_npc, npc_in_front = choose_npc_dot(
                         npc_dots,
                         self.minimap_near_radius,

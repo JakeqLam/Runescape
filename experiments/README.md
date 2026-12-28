@@ -16,12 +16,24 @@ Nothing here imports live capture/input/network code or modifies the archived `P
   occupancy contracts/observer, chatbox/dialogue abstention observer, frozen POC v0.5 entity wrapper,
   minimap/layout spatial observer, QH-001 adapter and deterministic real-screenshot benchmark. See
   `quest_grounding/README.md` and `docs/research/qh-002-grounding-audit.md`.
-- `knowledge/` — persistent machine-validated reconciled knowledge registry (`knowledge.json`, 98+
+- `knowledge/` — persistent machine-validated reconciled knowledge registry (`knowledge.json`, 114
   entries), generated `REPORT.md`, and validation/report CLI. See `knowledge/README.md`.
 - `../opencvbot/tests/test_quest_harness.py` and `../opencvbot/tests/test_quest_grounding.py` — tests
   for QH contracts, grounding observers, benchmark, import isolation and frozen POC artifact hashes.
 
 Experiment ledger records QH experiments live locally in `logs/experiments.jsonl` (git-ignored).
+
+## TI-001 Tutorial Island Agent Lab
+
+- `tutorial_island/` contains the manifest-hashed RuneScape/Gielinor Guide curriculum, optional
+  recorded reference guidance, explicitly labeled authorized reasoning simulation, real
+  `RuneLite - SuperHehe` post-guide capture/annotations, capture plan and benchmark results.
+- The standalone application lives in `../tutorialisland/` and persists user data outside the
+  repo/exe (`TUTORIAL_ISLAND_DATA`, `%LOCALAPPDATA%\Tutorial Island Agent Lab\data` when frozen).
+- Real guide-stage perception is unmeasured (`real_guide_stage_perception_measured=false`);
+  see `tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json`.
+- Tests: `../opencvbot/tests/test_tutorial_island.py`. See `../tutorialisland/README.md` and
+  `../docs/research/ti-001-quest-helper-discovery.md`.
 
 ## Commands
 
@@ -37,7 +49,7 @@ uv run --locked python -m experiments.knowledge validate --registry experiments/
 uv run --locked python -m experiments.knowledge report --registry experiments/knowledge/knowledge.json --output experiments/knowledge/REPORT.md
 
 # Run the quest tests
-uv run --locked pytest -q opencvbot/tests/test_quest_harness.py opencvbot/tests/test_quest_grounding.py
+uv run --locked pytest -q opencvbot/tests/test_quest_harness.py opencvbot/tests/test_quest_grounding.py opencvbot/tests/test_tutorial_island.py
 ```
 
 ## Boundaries

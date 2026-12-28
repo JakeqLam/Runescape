@@ -69,7 +69,6 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   paths, timing policy, short/long breaks, per-account persistent traits.
 - `opencvbot/background.py` / `antiban.HumanMouse` / `input.py` — background
   posted-message input vs cursor `SendInput`.
-<<<<<<< Updated upstream
 - **RuneLite client binding:** the GUI lists every visible game window in a
   main-screen dropdown (`PID · title · size`), persists the chosen client in
   `gui_settings.json["client"]`, honors `OPENCVBOT_CLIENT_PID` at startup and
@@ -88,19 +87,15 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   `docs/observability.md` documents the contract, Milestone 1.1 assessment,
   validation and supervisor-next-step. Telemetry must never crash the app,
   persist secrets, or alter gameplay behaviour.
-- `opencvbot/win32.py`, `layout.py`, `minimap.py`, `chat.py`, `candidates.py`,
-  `vision.py`, `hover.py`, `probe.py` — capture/window/layout/vision primitives.
+- `opencvbot/win32.py`, `layout.py`, `viewport.py`, `minimap.py`, `chat.py`,
+  `candidates.py`, `vision.py`, `hover.py`, `probe.py` — capture/window/layout/
+  logical-canvas mapping (Stretched Mode scaling + normalized frames)/vision
+  primitives.
 - `opencvbot/login.py` — RuneLite login/logout screen handler (Play Now, lobby,
   disconnect recovery, logout) using the existing humanised mouse backends,
   `is_logged_in()` boolean check, and reusable `logout_login_break()` /
   `take_break()` long-break cycle; optional `opencvbot/tools/login.py` CLI and
   main-panel **Log in to game** button.
-=======
-- `opencvbot/win32.py`, `layout.py`, `viewport.py`, `minimap.py`, `chat.py`,
-  `candidates.py`, `vision.py`, `hover.py`, `probe.py` — capture/window/layout/
-  logical-canvas mapping (Stretched Mode scaling + normalized frames)/vision
-  primitives.
->>>>>>> Stashed changes
 - `opencvbot/tools/` — `run_ui.py`, `run_bot.py`, `capture_hover.py`,
   `capture_template.py`, `detect_preview.py`, `update_loot_db.py`.
 - `opencvbot/assets/` — bundled hover words/masks, templates, loot DB, icon and
@@ -339,6 +334,12 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   WindMouse/`human_path`, randomised timing, no random camera sweeping while
   idle under Target Lens feed except the opt-in occasional ±10° pitch tilt,
   idle breaks, long breaks).
+- `tutorialisland/` + `experiments/tutorial_island/` — TI-001 standalone Tutorial
+  Island Agent Lab (read-only live observation, QH-001/002-backed
+  curriculum/benchmark, optional recorded reference guidance) and its
+  manifest-hashed curriculum, authorized simulation, real SuperHehe
+  capture/annotation and capture plan. See `tutorialisland/README.md` and
+  `docs/research/ti-001-quest-helper-discovery.md`.
 - `opencvbot/` is the active application (GUI, bots, vision, input, storage) and
   `runelite_plugin/` is its Target Lens plugin. **`POC/` is archived and unused**:
   do not run, modify, document or add features under `POC/`.

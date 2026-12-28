@@ -31,3 +31,6 @@ Thumbs.db
 
 # Bot user data (recorded routes / bank macros)
 opencvbot_data/
+
+# Tutorial Island Agent Lab independent user data
+tutorial_island_data/

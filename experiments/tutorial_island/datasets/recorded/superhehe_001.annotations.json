@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "dataset_id": "ti001_superhehe_recorded_v1",
+  "version": "1.0.0",
+  "description": "Real read-only RuneLite - SuperHehe capture crop with manually verified interface annotations. Capture is local evidence, not synthetic.",
+  "provenance": {
+    "source_window": "RuneLite - SuperHehe",
+    "window_pid": 40096,
+    "capture_method": "opencvbot.win32.capture_window read-only PrintWindow; cropped to non-black content 1036x493",
+    "captured_local_date": "2026-12-28",
+    "redacted": true,
+    "notes": "Cropped to visible game/interface content; no account credential or desktop content."
+  },
+  "frames": [
+    {
+      "id": "superhehe_001",
+      "path": "superhehe_001.png",
+      "sha256": "9ebe8d25a7f3bec5de09991d6393438a0f4d41ff6524be19865bf56743683903",
+      "width": 1036,
+      "height": 493,
+      "annotations": {
+        "stage": "tutorial_after_gielinor_guide_moving_on",
+        "dialogue_panel_present": true,
+        "dialogue_text_manual": [
+          "Moving on",
+          "It's time to meet your first instructor. To continue, all you need to do is click on the door. It's indicated by a flashing yellow arrow. Remember, you can use your arrow keys to rotate the camera."
+        ],
+        "dialogue_options_manual": [],
+        "controls_guide_present": true,
+        "quest_helper_sidebar_present": true,
+        "inventory_panel_open": false,
+        "notes": "Real Tutorial Island frame after the Gielinor Guide stage; real dialogue text is manually annotated for gap analysis, not auto-transcribed."
+      }
+    }
+  ]
+}

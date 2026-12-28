@@ -1,9 +1,9 @@
 # Offline CV Knowledge Report
 
 - **Schema version:** 1
-- **Updated:** 2026-12-28T04:45:55Z
-- **Entries:** 107 (research_finding=22, algorithm_description=12, hypothesis=6, validated_finding=17, failed_approach=7, known_limitation=14, architectural_decision=12, open_question=17)
-- **Experiments referenced:** color-distance-v1, color-generalization-v1, cooks-assistant-quest-harness-v1, crosscode-environment-observations-v1, crosscode-login-handler-v1, illumination-robustness-v1, opencvbot-target-lens-targeting-v1, quest-grounding-benchmark-v1
+- **Updated:** 2026-12-28T00:35:00Z
+- **Entries:** 114 (research_finding=23, algorithm_description=12, hypothesis=6, validated_finding=19, failed_approach=8, known_limitation=15, architectural_decision=13, open_question=18)
+- **Experiments referenced:** color-distance-v1, color-generalization-v1, cooks-assistant-quest-harness-v1, crosscode-environment-observations-v1, crosscode-login-handler-v1, illumination-robustness-v1, opencvbot-target-lens-targeting-v1, quest-grounding-benchmark-v1, ti-001-runescape-guide-benchmark-v1
 
 This registry separates observations from interpretations. Entries marked `validated_finding` must cite one or more persisted experiments; failed approaches and negative results are preserved.
 
@@ -208,6 +208,16 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Source refs:** `docs/RUNELITE_BRIDGE_POC.md`, `docs/RUNELITE_AUTH_DEV_MODE.md`, `runelite-plugin/src/main/java/dev/visionstudio/bridge/VisionStudioBridgePlugin.java`, `backend/app/runelite_bridge.py`
 - **Related:** `RF-013`, `ADR-009`, `LIM-010`
 - **Limitations:** Single live observation window in one world/area; not a combat/loot or long-duration stability test.; Actor canvas projection returned null for player/NPC entries in this frame; ground-item projections worked.; health_ratio was populated for only 2 NPCs with active health bars; do not use it as universal HP truth yet.; No credentials/session files were inspected by the agent; authentication was performed manually by the operator.; Backend API on 127.0.0.1:8000 was not running at check time; plugin endpoint 127.0.0.1:8765 was verified directly.
+
+### TI-RF-001 — Upstream Quest Helper v4.19.0 has no Tutorial Island helper or verified external API; TI reference guidance is a local recorded artifact
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** TI-001 must not depend on an assumed Quest Helper API or claim upstream Tutorial Island coverage; an optional locally recorded reference provider is the compatible integration boundary.
+- **Observation:** Static review of upstream Quest Helper commit b7cd9948b4c8ecadaa6856e5b9df5c089f75bc33 (v4.19.0, BSD-2-Clause) found Cook's Assistant but no Tutorial Island helper/enum entry and no supported headless API. The tsps bridge README/catalog describes Tutorial Island as a server-native route rather than an upstream Quest Helper route. The local optional provider is a versioned wiki-derived recorded JSON artifact.
+- **Interpretation:** Keep Quest Helper reference-only and independently disableable; a future bridge provider would require separate review and cannot be required for QH-001 reasoning.
+- **Source refs:** `docs/research/ti-001-quest-helper-discovery.md`, `experiments/tutorial_island/reference/quest_helper_tutorial_island_reference_v1.json`, `tutorialisland/reference.py`
+- **Related:** `TI-ADR-001`, `TI-FAIL-001`
+- **Limitations:** Upstream inspection was static; the Plugin Hub jar was not decompiled or invoked.; The bridge coverage finding is reported from its README/catalog and was not executed live.
 
 ### XC-RF-001 — OpenCVBot login handler preserves the Vision Studio auth state machine while adapting observation and input ownership
 
@@ -491,6 +501,28 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Related:** `QH2-LIM-001`, `QH2-RF-001`
 - **Limitations:** No real annotated NPC dialogue-modal or choice-list screenshot is present, so dialogue text/option accuracy is unavailable.; Only the known 'I can't reach that!' chat template was validated; arbitrary chat/dialogue text is not recognized.; Abstention is mandatory because existing OCR is UpText/template-only.
 
+### TI-VAL-001 — TI-001 authorized reasoning simulation achieved 1.0 decision and discrepancy accuracy across independent, reference-assisted and comparative modes
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** QH-001 declarative reasoning and the optional reference comparison behave consistently on the authorized simulation curriculum while preserving fail-closed completion semantics.
+- **Observation:** On 11 explicitly authorized reasoning-simulation observations across 4 episodes and 3 modes, independent/reference-assisted/comparative decision accuracy was 1.0, comparative discrepancy accuracy was 1.0 with 2 expected discrepancy events, reference hint availability was 1.0, independent vs reference progression was identical true, reference never changed completion true, and baseline regression passed.
+- **Interpretation:** This validates only the reasoning/comparative mechanics on curated semantic observations; it is not pixel perception evidence and must remain labeled as authorized simulation.
+- **Source refs:** `experiments/tutorial_island/benchmark/latest.json`, `experiments/tutorial_island/benchmark/report.md`, `experiments/tutorial_island/datasets/simulation/runescape_guide_reasoning_sim_v1.json`, `tutorialisland/benchmark.py`
+- **Experiment refs:** `ti-001-runescape-guide-benchmark-v1`
+- **Related:** `TI-ADR-001`, `TI-FAIL-001`, `TI-VAL-002`
+- **Limitations:** Observations are authorized synthetic/curated semantic payloads, not captured real perception measurements.; The simulation covers four authored episodes for the four Gielinor Guide setup steps and does not measure general Tutorial Island reasoning.
+
+### TI-VAL-002 — Real SuperHehe post-guide frame measured dialogue panel/inventory presence at 1.0 with expected dialogue abstention and fail-closed QH decision
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** The pixel-only observation path correctly detects the present dialogue panel and absent inventory panel on one real Tutorial Island frame while abstaining on dialogue text and refusing to claim progression without world evidence.
+- **Observation:** On recorded real RuneLite - SuperHehe frame superhehe_001 (1036x493, post-guide Moving on, SHA-256 9ebe8d25...): dialogue panel accuracy 1.0, dialogue semantic abstention rate 1.0, dialogue text recall 0.0 on 2 manually annotated lines with 0 extracted and 0 false transcriptions, inventory panel accuracy 1.0, manual semantic input used false, and QH-001 failed closed with status blocked_unknown and completion false.
+- **Interpretation:** Supports the fail-closed grounding contract on a real frame and confirms the existing capability gap in general dialogue OCR; it does not establish Gielinor Guide stage perception.
+- **Source refs:** `experiments/tutorial_island/benchmark/latest.json`, `experiments/tutorial_island/benchmark/report.md`, `experiments/tutorial_island/datasets/recorded/superhehe_001.png`, `experiments/tutorial_island/datasets/recorded/superhehe_001.annotations.json`, `tutorialisland/observations.py`
+- **Experiment refs:** `ti-001-runescape-guide-benchmark-v1`
+- **Related:** `TI-VAL-001`, `TI-LIM-001`, `QH2-VAL-003`
+- **Limitations:** Only one real post-guide frame is annotated; no Gielinor Guide welcome/experience/settings dialogue frames are measured.; Dialogue text recall is 0.0 because no general dialogue transcription is available; the observer abstains rather than fabricating text.; Real guide-stage perception remains unmeasured and is blocked on the capture plan.
+
 ### VAL-001 — LAB gives the strongest aggregate mask accuracy; RGB is fastest
 
 - **Evidence kind:** `observation` | **Status:** `supported`
@@ -680,6 +712,17 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Related:** `QH2-RF-001`, `QH2-LIM-001`
 - **Limitations:** The milestone remains incomplete until a real dataset is captured; this negative result records why synthetic substitution was not accepted.
 
+### TI-FAIL-001 — Rejected: treating TI-001 reasoning simulation as real perception evidence or assuming upstream Quest Helper supplies Tutorial Island guidance
+
+- **Evidence kind:** `observation` | **Status:** `recorded`
+- **Statement:** Synthetic reasoning episodes cannot support real perception accuracy claims, and upstream Quest Helper cannot be assumed to provide a Tutorial Island provider/API.
+- **Observation:** TI-001 benchmark schema labels the simulation provenance as authorized_simulation with perception_evidence=false and reports real_guide_stage_perception_measured=false. Upstream Quest Helper v4.19.0 static review has no Tutorial Island helper and no verified external API.
+- **Interpretation:** Keep simulation and real-capture metrics separate, fail closed on unmeasured real stages, and use an explicitly optional local recorded reference provider with provenance.
+- **Source refs:** `experiments/tutorial_island/benchmark/report.md`, `experiments/tutorial_island/datasets/simulation/runescape_guide_reasoning_sim_v1.json`, `docs/research/ti-001-quest-helper-discovery.md`
+- **Experiment refs:** `ti-001-runescape-guide-benchmark-v1`
+- **Related:** `TI-VAL-001`, `TI-RF-001`, `TI-LIM-001`
+- **Limitations:** The negative result records why real capture is still required; it does not measure or refute any specific OCR implementation.
+
 ### XC-FAIL-001 — Synthetic auth frames and frame-width sidebar heuristic did not transfer to live RuneLite login screens
 
 - **Evidence kind:** `observation` | **Status:** `recorded`
@@ -828,6 +871,17 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Related:** `QH2-RF-001`, `QH2-VAL-003`, `QH2-Q-001`
 - **Limitations:** Without captures, only sub-domain grounding on unrelated real frames is measured; no claim is made about Cook's Assistant accuracy, world position truth or item identity.
 
+### TI-LIM-001 — Real Gielinor Guide stage perception is unmeasured and blocked on annotated real dialogue frames
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** TI-001 cannot claim measured real-world perception or completion accuracy for the four Gielinor Guide steps until annotated real frames are captured and evaluated.
+- **Observation:** The TI-001 aggregate reports real_guide_stage_perception_measured=false; the capture plan status is required_missing_real_guide_frames with minimum_frames 6 and blocking_reason recording the missing annotated welcome/experience/settings dialogue frames. Only the post-guide SuperHehe Moving on frame exists in the tracked TI dataset.
+- **Interpretation:** Next work is operator-captured read-only real frames with independent annotations per the capture plan, followed by rerunning the real pixel observation benchmark; do not substitute reasoning simulation for this evidence.
+- **Source refs:** `experiments/tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json`, `experiments/tutorial_island/benchmark/latest.json`, `experiments/tutorial_island/benchmark/report.md`
+- **Experiment refs:** `ti-001-runescape-guide-benchmark-v1`
+- **Related:** `TI-VAL-002`, `TI-Q-001`
+- **Limitations:** The required Gielinor Guide dialogue frames are not present locally; no fabricated or synthetic frames were substituted.; Dialogue OCR/option extraction capability gap also blocks full real dialogue semantics.
+
 ### XC-LIM-001 — Live end-to-end login/logout transitions and equivalent dual-implementation environments were not fully available
 
 - **Evidence kind:** `observation` | **Status:** `supported`
@@ -954,6 +1008,16 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Experiment refs:** `quest-grounding-benchmark-v1`
 - **Related:** `QH2-RF-001`, `QH-ADR-001`, `QH-Q-002`
 - **Limitations:** No real Cook's Assistant episode has yet exercised the full adapter-to-QuestSession replay path.
+
+### TI-ADR-001 — Standalone Tutorial Island Agent Lab isolates TI datasets/data and keeps reference guidance outside independent completion checks
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** A standalone read-only application can reuse QH-001/QH-002 and OpenCV primitives while preserving existing OpenCVBot/Cook's Assistant artifacts and keeping optional reference guidance informational only.
+- **Observation:** tutorialisland/ owns the Tkinter UI, observation wrapper, reasoning modes, benchmark and entry point; experiments/tutorial_island/ holds the manifest-hashed curriculum, reference, authorized simulation, real SuperHehe capture annotation and capture plan. User data uses TUTORIAL_ISLAND_DATA, frozen %LOCALAPPDATA%\Tutorial Island Agent Lab\data, or source tutorial_island_data/. QH-002 pixel observations are adapted into QH-001 observations, and reference guidance is never passed as a completion predicate input.
+- **Interpretation:** Keep the app independent of live game control and avoid new runtime dependencies; continue treating missing/abstained perception as unknown rather than negative evidence.
+- **Source refs:** `tutorialisland/README.md`, `tutorialisland/paths.py`, `tutorialisland/reasoning.py`, `tutorialisland/tutorialisland.spec`, `experiments/tutorial_island/manifest.json`
+- **Related:** `TI-RF-001`, `TI-VAL-001`, `TI-VAL-002`, `TI-LIM-001`
+- **Limitations:** The standalone exe does not bundle the archived POC detector, so the frozen entity observer degrades to an explicitly unavailable block in the frozen build.; Live capture remains a read-only human-operated RuneLite window workflow; no automated gameplay input was implemented.
 
 ### XC-ADR-001 — Resolve auth canvas geometry from runtime feed/AWT child with heuristic fallback, and model legacy login choice explicitly
 
@@ -1107,6 +1171,15 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Source refs:** `experiments/quest_grounding/dialogue.py`, `experiments/quest_grounding/annotations/cooks_assistant_capture_plan.json`, `POC/docs/research/env-001-environment-architecture.md`
 - **Related:** `QH2-LIM-001`, `QH2-VAL-003`, `QH-Q-002`
 - **Limitations:** Cannot be answered until annotated real dialogue-choice screenshots and optional read-only provider snapshots are captured.
+
+### TI-Q-001 — What read-only dialogue text/choice provider should ground real Gielinor Guide conversation semantics for TI-001?
+
+- **Evidence kind:** `interpretation` | **Status:** `proposed`
+- **Statement:** Which clean-room pixel-font OCR benchmark or optional recorded read-only RuneLite widget/chat provider should supply Tutorial Island dialogue lines and options while preserving abstention and provenance?
+- **Interpretation:** Evaluate a separate measured provider seam that preserves raw/uncertain text and never treats absent detection as negative evidence; record the provider kind separately from pixel-only perception.
+- **Source refs:** `experiments/tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json`, `tutorialisland/observations.py`, `experiments/quest_grounding/dialogue.py`
+- **Related:** `TI-LIM-001`, `QH2-Q-001`
+- **Limitations:** Cannot be resolved until annotated real Gielinor Guide frames exist and the capture plan is executed.
 
 ### XC-Q-001 — Should Target Lens publish a login-screen snapshot from startup/BeforeRender while staying read-only?
 
