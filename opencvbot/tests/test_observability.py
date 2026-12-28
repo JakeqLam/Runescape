@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -18,6 +19,9 @@ from opencvbot.observability import (
     ObservabilityConfig,
     Telemetry,
     atomic_write_json,
+    inspect_process,
+    list_run_statuses,
+    process_start_time_for_pid,
     read_runtime_status,
     read_status,
     sanitize_text,
@@ -60,7 +64,15 @@ def test_status_contract_unique_sessions_pid_and_process_metadata(
         assert status["state"] == "idle"
         assert status["heartbeat_active"] is True
         assert status["heartbeat_interval_s"] == 0.05
-        assert status["last_progress_epoch"] > 0
+        assert status["last_progress_at"] is None
+        assert status["last_progress_epoch"] is None
+        assert status["progress_seq"] == 0
+        assert status["completed_work"] == 0
+        assert status["last_activity_epoch"] > 0
+        assert status["legacy_status_owner"] is True
+        assert status["run_status_file"] == f"runs/{status['session_id']}.json"
+        assert telemetry.run_status_path is not None
+        assert telemetry.run_status_path.exists()
         assert status["metadata"]["worker"] == "synthetic"
         assert status["metadata"]["nested"]["token"] == "[REDACTED]"
         first_run_id = status["run_id"]
@@ -69,14 +81,30 @@ def test_status_contract_unique_sessions_pid_and_process_metadata(
         assert first_journal is not None and first_journal.exists()
         assert first_session in first_journal.name
 
-        # State transitions are written immediately, without waiting for a beat.
+        # State transitions are written immediately, without waiting for a beat,
+        # and are activity (not meaningful forward progress).
         telemetry.set_state("running", phase="phase-a", details={"step": 1})
         status2 = read_status(telemetry.status_path)
         assert status2 is not None
         assert status2["state"] == "running"
         assert status2["phase"] == "phase-a"
         assert status2["details"]["step"] == 1
-        assert status2["last_progress_epoch"] >= status["last_progress_epoch"]
+        assert status2["last_activity_epoch"] >= status["last_activity_epoch"]
+        assert status2["last_progress_epoch"] is None
+        assert status2["progress_seq"] == 0
+
+        # Explicit progress advances the monotonic sequence/completed counter.
+        telemetry.progress("unit done", fields={"units": 1}, completed=2)
+        status_progress = read_status(telemetry.status_path)
+        assert status_progress is not None
+        assert status_progress["progress_seq"] == 1
+        assert status_progress["completed_work"] == 2
+        assert status_progress["last_progress_epoch"] is not None
+        assert status_progress["last_progress_note"] == "unit done"
+        assert (
+            status_progress["last_activity_epoch"]
+            == status_progress["last_progress_epoch"]
+        )
 
         # A new run/session gets unique identifiers and its own journal.
         telemetry.new_session(
@@ -95,6 +123,9 @@ def test_status_contract_unique_sessions_pid_and_process_metadata(
         assert status3["state"] == "starting"
         assert status3["phase"] == "phase-b"
         assert status3["metadata"] == {"operation": "second"}
+        assert status3["progress_seq"] == 0
+        assert status3["completed_work"] == 0
+        assert status3["last_progress_epoch"] is None
     finally:
         telemetry.close()
     final = read_status(telemetry.status_path)
@@ -421,7 +452,11 @@ def test_synthetic_worker_lifecycle_heartbeat_progress_and_error_events(
     assert status["error_count"] == 1
     assert status["last_error"]["type"] == "TimeoutError"
     assert status["last_error"]["context"] == {"item": 2, "phase": "work"}
-    assert status["last_progress_epoch"] >= status["heartbeat_epoch"]
+    assert status["last_progress_epoch"] is not None
+    assert status["last_activity_epoch"] >= status["last_progress_epoch"]
+    assert status["progress_seq"] == 3
+    assert status["completed_work"] == 3
+    assert status["last_progress_note"] == "item processed"
     assert telemetry.journal_path is not None
     events = [
         json.loads(line)
@@ -500,7 +535,319 @@ def test_abrupt_process_termination_leaves_parseable_stale_status(
         assert snapshot.heartbeat_age_s is not None
         assert snapshot.heartbeat_age_s >= 2.0
         assert snapshot.process_alive is False
+        assert snapshot.process_identity_ok is False
     finally:
         if process.poll() is None:
             process.kill()
             process.wait(timeout=5.0)
+
+
+def test_alive_logging_worker_without_progress_tracks_activity_only(
+    tmp_path: Path,
+) -> None:
+    telemetry = Telemetry(
+        tmp_path,
+        component="no-progress-worker",
+        heartbeat_interval_s=0.03,
+    )
+    try:
+        initial = read_status(telemetry.status_path)
+        assert initial is not None
+        assert initial["last_progress_epoch"] is None
+        assert initial["progress_seq"] == 0
+        assert initial["completed_work"] == 0
+        assert initial["last_activity_epoch"] is not None
+        initial_activity = float(initial["last_activity_epoch"])
+
+        time.sleep(0.05)
+        for index in range(5):
+            telemetry.log(f"alive log line {index}")
+            time.sleep(0.01)
+        telemetry.heartbeat_once()
+        after_logs = read_runtime_status(telemetry.status_path, check_process=False)
+        assert after_logs.status is not None
+        assert after_logs.fresh is True
+        assert after_logs.status["last_log"] == "alive log line 4"
+        assert after_logs.status["last_progress_epoch"] is None
+        assert after_logs.status["last_progress_at"] is None
+        assert after_logs.status["progress_seq"] == 0
+        assert after_logs.status["completed_work"] == 0
+        assert float(after_logs.status["last_activity_epoch"]) > initial_activity
+
+        # Heartbeats update liveness only, not activity or progress.
+        hb = float(after_logs.status["heartbeat_epoch"])
+        _wait_until(
+            lambda: (
+                (read_status(telemetry.status_path) or {}).get("heartbeat_epoch", 0)
+                > hb
+            )
+        )
+        heartbeat_only = read_status(telemetry.status_path)
+        assert heartbeat_only is not None
+        assert float(heartbeat_only["heartbeat_epoch"]) > hb
+        assert heartbeat_only["last_progress_epoch"] is None
+        assert (
+            heartbeat_only["last_activity_epoch"]
+            == after_logs.status["last_activity_epoch"]
+        )
+
+        # Explicit progress advances a monotonic sequence + completed counter.
+        telemetry.progress("killed goblin", fields={"kills": 1}, completed=2)
+        progressed = read_status(telemetry.status_path)
+        assert progressed is not None
+        assert progressed["progress_seq"] == 1
+        assert progressed["completed_work"] == 2
+        assert progressed["last_progress_note"] == "killed goblin"
+        progress_epoch = progressed["last_progress_epoch"]
+        assert progress_epoch is not None
+        activity_epoch = progressed["last_activity_epoch"]
+
+        telemetry.log("routine diagnostic after progress")
+        telemetry.heartbeat_once()
+        after_more_logs = read_status(telemetry.status_path)
+        assert after_more_logs is not None
+        assert after_more_logs["last_progress_epoch"] == progress_epoch
+        assert after_more_logs["progress_seq"] == 1
+        assert after_more_logs["completed_work"] == 2
+        assert float(after_more_logs["last_activity_epoch"]) >= float(activity_epoch)
+
+        telemetry.progress("looted drop", completed=1)
+        final = read_status(telemetry.status_path)
+        assert final is not None
+        assert final["progress_seq"] == 2
+        assert final["completed_work"] == 3
+        assert final["last_progress_note"] == "looted drop"
+
+        assert telemetry.journal_path is not None
+        events = [
+            json.loads(line)
+            for line in telemetry.journal_path.read_text(encoding="utf-8").splitlines()
+        ]
+        progress_events = [e for e in events if e["event"] == "progress"]
+        assert [e["progress_seq"] for e in progress_events] == [1, 2]
+        assert [e["completed_work"] for e in progress_events] == [2, 3]
+        assert any(e["event"] == "log" for e in events)
+    finally:
+        telemetry.close()
+
+
+def test_process_identity_detects_pid_reuse_by_start_time(tmp_path: Path) -> None:
+    telemetry = Telemetry(
+        tmp_path,
+        component="identity-test",
+        heartbeat_interval_s=0.05,
+    )
+    try:
+        snapshot = read_runtime_status(telemetry.status_path)
+        assert snapshot.status is not None
+        assert snapshot.process_alive is True
+        assert snapshot.process_identity_ok is True
+        assert snapshot.process_check_reason is None
+        actual_start = process_start_time_for_pid(os.getpid())
+        assert actual_start is not None
+        assert snapshot.process_start_observed_epoch == pytest.approx(
+            actual_start, abs=1.0
+        )
+        status = snapshot.status
+        assert float(status["process_started_epoch"]) == pytest.approx(
+            actual_start, abs=2.0
+        )
+
+        # Same PID, different start time => PID was reused, not our process.
+        reused = dict(status)
+        reused["process_started_epoch"] = float(status["process_started_epoch"]) - 3600
+        reused_path = tmp_path / "reused_pid_status.json"
+        atomic_write_json(reused_path, reused)
+        check = read_runtime_status(
+            reused_path,
+            check_process=True,
+            process_start_tolerance_s=2.0,
+        )
+        assert check.status is not None
+        assert check.process_alive is True
+        assert check.process_identity_ok is False
+        assert check.process_check_reason == "process_start_time_mismatch"
+        assert check.process_start_observed_epoch == pytest.approx(
+            actual_start, abs=1.0
+        )
+
+        # Missing PID is not alive and fails identity.
+        missing = inspect_process(2_147_000_000, expected_start_epoch=1.0)
+        assert missing.alive is False
+        assert missing.identity_ok is False
+    finally:
+        telemetry.close()
+
+
+def test_run_status_files_are_bounded_by_retention(tmp_path: Path) -> None:
+    config = ObservabilityConfig(
+        heartbeat_interval_s=0,
+        run_status_retention=2,
+    )
+    telemetry = Telemetry(tmp_path, component="run-retention", config=config)
+    try:
+        for index in range(5):
+            telemetry.new_session(state="running", metadata={"index": index})
+        files = list(telemetry.runs_dir.glob("*.json"))
+        assert len(files) <= 2
+        assert telemetry.run_status_path is not None
+        assert telemetry.run_status_path.exists()
+        assert telemetry.run_status_path in files
+    finally:
+        telemetry.close()
+
+
+def test_multiple_worker_processes_single_legacy_owner_and_safe_log_rotation(
+    tmp_path: Path,
+) -> None:
+    script = r"""
+import os, sys, time
+from opencvbot.observability import ObservabilityConfig, Telemetry
+base = sys.argv[1]
+label = sys.argv[2]
+config = ObservabilityConfig(
+    heartbeat_interval_s=0.05,
+    max_log_bytes=350,
+    log_backup_count=2,
+    max_journal_bytes=700,
+    journal_backup_count=1,
+    journal_retention=10,
+    run_status_retention=10,
+)
+telemetry = Telemetry(
+    base,
+    component=f"worker-{label}",
+    config=config,
+    initial_state="running",
+    metadata={"worker": label},
+)
+sys.stdout.write("READY\n")
+sys.stdout.flush()
+index = 0
+while True:
+    message = f"log-marker-{os.getpid()}-{index}"
+    if index == 0:
+        message += " token=LEAKVALUE"
+    telemetry.log(message)
+    index += 1
+    time.sleep(0.03)
+"""
+    python = getattr(sys, "_base_executable", None) or sys.executable
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(REPO_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
+    processes: list[subprocess.Popen[str]] = []
+    try:
+        for label in ("A", "B", "C"):
+            proc = subprocess.Popen(
+                [python, "-c", script, str(tmp_path), label],
+                cwd=str(REPO_ROOT),
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            processes.append(proc)
+            assert proc.stdout is not None
+            assert proc.stdout.readline().strip() == "READY"
+        child_pids = {proc.pid for proc in processes}
+
+        _wait_until(
+            lambda: (
+                len(
+                    [
+                        s
+                        for s in list_run_statuses(tmp_path, check_process=False)
+                        if s.status is not None
+                    ]
+                )
+                >= 3
+            )
+        )
+        _wait_until(
+            lambda: (
+                sum(p.stat().st_size for p in (tmp_path / "logs").glob("app.log*"))
+                >= 500
+            )
+        )
+        snapshots = [
+            s
+            for s in list_run_statuses(tmp_path, check_process=False)
+            if s.status is not None
+        ]
+        assert {int(s.status["pid"]) for s in snapshots} == child_pids
+        assert len({s.status["run_id"] for s in snapshots}) == 3
+        assert len({s.status["session_id"] for s in snapshots}) == 3
+        owners = [s for s in snapshots if s.status["legacy_status_owner"] is True]
+        assert len(owners) == 1
+        owner = owners[0]
+        legacy = read_status(tmp_path / "runtime_status.json")
+        assert legacy is not None
+        assert legacy["run_id"] == owner.status["run_id"]
+        assert legacy["pid"] == owner.status["pid"]
+        for snap in snapshots:
+            run_file = tmp_path / snap.status["run_status_file"]
+            assert run_file.exists()
+            assert read_status(run_file) is not None
+
+        log_files = sorted((tmp_path / "logs").glob("app.log*"))
+        assert 1 <= len(log_files) <= 3
+        line_re = re.compile(
+            r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z "
+            r"(?:INFO  |WARNING |ERROR )worker-[A-Z]: .+$"
+        )
+        all_text = ""
+        marker_lines = 0
+        for path in log_files:
+            assert path.stat().st_size <= 350
+            text = path.read_text(encoding="utf-8")
+            all_text += text
+            for line in text.splitlines():
+                assert line_re.match(line), repr(line)
+                if "log-marker-" in line:
+                    marker_lines += 1
+        assert marker_lines >= 3
+        assert "LEAKVALUE" not in all_text
+        assert "[REDACTED]" in all_text
+
+        # Kill the legacy owner; another independent worker takes over the
+        # single-writer legacy snapshot while keeping its own per-run file.
+        old_owner_pid = int(owner.status["pid"])
+        old_owner_run = owner.status["run_id"]
+        owner_proc = next(p for p in processes if p.pid == old_owner_pid)
+        owner_proc.kill()
+        owner_proc.wait(timeout=5.0)
+        _wait_until(lambda: not observability.pid_is_alive(old_owner_pid), timeout=5.0)
+
+        def new_owner_ready() -> bool:
+            status = read_status(tmp_path / "runtime_status.json")
+            if not status:
+                return False
+            return status.get("run_id") != old_owner_run and status.get(
+                "legacy_status_owner"
+            )
+
+        _wait_until(new_owner_ready, timeout=5.0)
+        new_legacy = read_status(tmp_path / "runtime_status.json")
+        assert new_legacy is not None
+        assert int(new_legacy["pid"]) in child_pids - {old_owner_pid}
+        alive_snapshots = [
+            s
+            for s in list_run_statuses(tmp_path, check_process=False)
+            if s.status is not None
+            and s.status.get("pid") != old_owner_pid
+            and s.status.get("legacy_status_owner") is True
+        ]
+        assert len(alive_snapshots) == 1
+        assert alive_snapshots[0].status["run_id"] == new_legacy["run_id"]
+    finally:
+        for proc in processes:
+            if proc.poll() is None:
+                proc.kill()
+        for proc in processes:
+            try:
+                proc.wait(timeout=5.0)
+            except Exception:  # noqa: BLE001, S110
+                pass
+            for stream in (proc.stdout, proc.stderr):
+                if stream is not None:
+                    stream.close()

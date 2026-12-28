@@ -395,6 +395,10 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> Tally:
                 continue
             tally.actions += 1
             tally.bump(target.label)
+            ctx.record_progress(
+                "chop",
+                {"chops": tally.actions, "tree": target.label},
+            )
             log(
                 f"chop #{tally.actions}: clicked verified tree word "
                 f"'{target.label}' at ({target.x},{target.y}) "

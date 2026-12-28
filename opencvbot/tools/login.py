@@ -156,6 +156,11 @@ def main(argv: list[str] | None = None) -> int:
         },
     )
     telemetry.log(summary, event="result")
+    if result.ok:
+        telemetry.progress(
+            "login",
+            fields={"action": result.action, "final_state": result.final_state},
+        )
     print(summary)
     for step in result.steps:
         print(f"  {step}")

@@ -1448,6 +1448,7 @@ class BotApp:
             occasional_camera_rotation=bool(self.camera_rotation_var.get()),
             mouse_speed=sense.trait("mouse_speed_bias"),
             timer=self.run_timer,
+            progress=self._on_bot_progress,
         )
         if break_after > 0:
             break_msg = (
@@ -1586,6 +1587,14 @@ class BotApp:
                         "steps": list(result.steps),
                     },
                 )
+                if result.ok:
+                    telemetry.progress(
+                        "login",
+                        fields={
+                            "action": result.action,
+                            "final_state": result.final_state,
+                        },
+                    )
             self.q.put(("login_done", result))
         except Exception as exc:  # noqa: BLE001 - report login failure in the panel
             telemetry = getattr(self, "telemetry", None)
@@ -1704,6 +1713,11 @@ class BotApp:
                 self.root.lift()
             except tk.TclError:
                 pass
+
+    def _on_bot_progress(self, note: str, fields: dict[str, Any]) -> None:
+        telemetry = getattr(self, "telemetry", None)
+        if telemetry is not None:
+            telemetry.progress(note, fields=fields)
 
     def _on_stop(self) -> None:
         self._save_settings()

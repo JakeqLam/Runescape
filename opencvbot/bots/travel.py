@@ -116,6 +116,10 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> Tally:
         )
         tally.actions += 1
         tally.bump("clicks", played)
+        ctx.record_progress(
+            "route",
+            {"routes": tally.actions, "clicks": played, "route": name},
+        )
         if ctx.max_actions and tally.actions >= ctx.max_actions:
             break
         if index + 1 < repeat and not ctx.sleep(ctx.rng.uniform(0.4, 0.9)):

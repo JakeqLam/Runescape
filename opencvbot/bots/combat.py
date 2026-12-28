@@ -167,6 +167,7 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> BotStats:
                 break_after_minutes=ctx.break_after_minutes,
                 break_for_minutes=ctx.break_for_minutes,
                 timer=ctx.timer,
+                progress_callback=ctx.record_progress,
             )
             return bot.run(
                 duration=ctx.duration or None,

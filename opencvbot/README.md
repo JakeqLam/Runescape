@@ -222,14 +222,17 @@ are ignored by the bot.
   explicit bot sleep/pause waits as **antiban time**; `active = elapsed -
   antiban`. Final `BotStats`/`Tally` summaries include `elapsed`, `active` and
   `antiban` seconds.
-- **Observability:** `observability.py` publishes atomic
-  `opencvbot_data/runtime_status.json` (unique run/session IDs, PID/process
-  start, state/phase, heartbeats at 1 Hz, progress timestamp, structured
-  errors, metrics), bounded `logs/app.log`, and per-session structured
-  `logs/sessions/*.jsonl` journals. GUI, worker thread, and CLI tools share
-  this infrastructure; secrets are redacted and telemetry failures never crash
-  the app. See [`docs/observability.md`](../docs/observability.md) for the
-  supervisor-ready contract, validation, and limits.
+- **Observability:** `observability.py` publishes per-run atomic
+  `runs/<session_id>.json` snapshots plus a single-owner legacy
+  `runtime_status.json` mirror (OS lock with owner takeover), bounded
+  `logs/app.log` (cross-process lock), and per-session structured
+  `logs/sessions/*.jsonl` journals. Heartbeats describe liveness only;
+  `last_activity_at` tracks logs/diagnostics; explicit `progress()` advances
+  `progress_seq` / `completed_work` / `last_progress_at`. Reads verify process
+  start time (`process_identity_ok`) to detect PID reuse. GUI, worker, and CLI
+  share the infrastructure; secrets are redacted and telemetry failures never
+  crash the app. See [`docs/observability.md`](../docs/observability.md) for
+  the supervisor-ready contract, assessment, validation and limits.
 - **PlayerSense:** `playersense.py` persists a per-account profile in
   `opencvbot_data/player_sense.json`; deterministic traits tune `AntibanPolicy`
   timing/mouse speed, and the GUI logs a `PlayerSense ...` summary at start.

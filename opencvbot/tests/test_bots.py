@@ -82,6 +82,43 @@ def test_run_timer_tracks_active_and_antiban_time() -> None:
     assert "elapsed=20.0s active=11.0s antiban=9.0s" in tally_summary
 
 
+def test_progress_callbacks_forward_meaningful_work_without_changing_stats() -> None:
+    import random
+    import threading
+
+    from opencvbot.antiban import AntibanPolicy
+    from opencvbot.bot import BotStats, GoblinBot
+    from opencvbot.bots.base import BotRunContext
+
+    calls: list[tuple[str, dict[str, object]]] = []
+    ctx = BotRunContext(
+        hwnd=1,
+        background=False,
+        stop_event=threading.Event(),
+        log=lambda _message: None,
+        rng=random.Random(1),
+        policy=AntibanPolicy(),
+        progress=lambda note, fields: calls.append((note, dict(fields))),
+    )
+    ctx.record_progress("chop", {"chops": 2})
+    assert calls == [("chop", {"chops": 2})]
+
+    bot = object.__new__(GoblinBot)
+    bot.stats = BotStats(attacks=1)
+    bot._kills_since_bank = 0
+    bot._progress_callback = ctx.record_progress
+    bot._record_kill()
+    assert bot.stats.kills == 1
+    assert calls[-1] == ("kill", {"kills": 1, "attacks": 1})
+
+    def broken_progress(_note: str, _fields: object) -> None:
+        raise RuntimeError("telemetry down")
+
+    bot._progress_callback = broken_progress
+    bot._record_kill()
+    assert bot.stats.kills == 2
+
+
 def test_hover_word_choices_are_categorised() -> None:
     from opencvbot.hover import ANY_MONSTER
 

@@ -66,11 +66,15 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   paths, timing policy, short/long breaks, per-account persistent traits.
 - `opencvbot/background.py` / `antiban.HumanMouse` / `input.py` — background
   posted-message input vs cursor `SendInput`.
-- `opencvbot/observability.py` — reusable, app-independent atomic runtime
-  status/heartbeat, bounded log rotation, per-session JSONL event journals,
-  structured errors and secret redaction; `docs/observability.md` documents
-  the contract, validation and supervisor-next-step. Telemetry must never
-  crash the app, persist secrets, or alter gameplay behaviour.
+- `opencvbot/observability.py` — reusable, app-independent observability:
+  per-run status snapshots (`runs/<session_id>.json`), single-writer legacy
+  `runtime_status.json` ownership lock, cross-process log rotation lock,
+  per-session JSONL journals, explicit progress (`progress_seq` /
+  `completed_work`, separate from liveness/activity), structured errors,
+  process start-time identity checks and secret redaction;
+  `docs/observability.md` documents the contract, Milestone 1.1 assessment,
+  validation and supervisor-next-step. Telemetry must never crash the app,
+  persist secrets, or alter gameplay behaviour.
 - `opencvbot/win32.py`, `layout.py`, `minimap.py`, `chat.py`, `candidates.py`,
   `vision.py`, `hover.py`, `probe.py` — capture/window/layout/vision primitives.
 - `opencvbot/login.py` — RuneLite login/logout screen handler (Play Now, lobby,

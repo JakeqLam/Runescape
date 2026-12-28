@@ -13,7 +13,7 @@ import os
 import random
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -88,6 +88,7 @@ class BotRunContext:
     occasional_camera_rotation: bool = True
     mouse_speed: float = 1.0
     timer: RunTimer = field(default_factory=RunTimer)
+    progress: Callable[[str, Mapping[str, Any]], None] | None = None
 
     def stopping(self) -> bool:
         if self.stop_event.is_set():
@@ -106,6 +107,23 @@ class BotRunContext:
             return not self.stopping()
         finally:
             self.timer.end_pause()
+
+    def record_progress(
+        self,
+        note: str,
+        fields: Mapping[str, Any] | None = None,
+        **extra: Any,
+    ) -> None:
+        """Report explicit meaningful forward progress (no-op by default)."""
+        callback = self.progress
+        if callback is None:
+            return
+        payload = dict(fields or {})
+        payload.update(extra)
+        try:
+            callback(note, payload)
+        except Exception:  # noqa: BLE001 - telemetry hooks must not affect bots
+            return
 
     def long_break(self, seconds: float, *, feed: Any | None = None) -> bool:
         """Take a scheduled long break with logout before and login after."""

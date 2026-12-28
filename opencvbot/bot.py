@@ -265,6 +265,7 @@ class GoblinBot:
         break_after_minutes: float = 0.0,
         break_for_minutes: float = 0.0,
         timer: RunTimer | None = None,
+        progress_callback: Callable[[str, dict[str, Any]], None] | None = None,
     ) -> None:
         self.hwnd = int(hwnd)
         self.capture = capture
@@ -273,6 +274,7 @@ class GoblinBot:
         self.verifier = verifier
         self.scanner = scanner
         self.timer = timer if timer is not None else RunTimer()
+        self._progress_callback = progress_callback
         self.rng = rng or random.Random()
         self.policy = policy or AntibanPolicy()
         self.realistic_search = not str(search_style).lower().startswith("thorough")
@@ -956,10 +958,25 @@ class GoblinBot:
         if player is not None and (player.world_x != 0 or player.world_y != 0):
             self._start_world = (player.world_x, player.world_y, player.plane)
 
+    def _record_progress(self, note: str, **fields: Any) -> None:
+        """Report meaningful forward progress without affecting gameplay."""
+        callback = getattr(self, "_progress_callback", None)
+        if callback is None:
+            return
+        try:
+            callback(note, dict(fields))
+        except Exception:  # noqa: BLE001 - telemetry hooks must not affect bots
+            return
+
     def _record_kill(self) -> None:
         """Count a confirmed kill and advance the bank trip counter."""
         self.stats.kills += 1
         self._kills_since_bank = getattr(self, "_kills_since_bank", 0) + 1
+        self._record_progress(
+            "kill",
+            kills=self.stats.kills,
+            attacks=self.stats.attacks,
+        )
 
     def _bank_due(self) -> bool:
         return (

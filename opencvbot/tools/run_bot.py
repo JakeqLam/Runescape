@@ -223,6 +223,9 @@ def main(argv: list[str] | None = None) -> int:
                 layout=args.layout,
                 monster=monster,
                 require_foreground=not args.background,
+                progress_callback=lambda note, fields: telemetry.progress(
+                    note, fields=fields
+                ),
             )
             telemetry.set_state(
                 "running", phase="monster", details={"monster": monster}
@@ -242,6 +245,10 @@ def main(argv: list[str] | None = None) -> int:
                 )
             summary = stats.summary()
             telemetry.log(summary, event="result")
+            telemetry.progress(
+                "run_complete",
+                fields={"kills": stats.kills, "attacks": stats.attacks},
+            )
     except KeyboardInterrupt:
         print("\ninterrupted")
         telemetry.record_error(
