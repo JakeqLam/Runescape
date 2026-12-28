@@ -10,12 +10,6 @@ Target Lens for reliable screen-space target detection.
 > The active application is `opencvbot/` (with the Target Lens plugin in
 > `runelite_plugin/`).
 
-> **Risk note:** Botting violates Jagex's rules and can get your account banned.
-> The Target Lens plugin itself is read-only and informational, but feeding its
-> output into the Python auto-clicker is still automation. Humanisation, PlayerSense
-> and scheduled breaks only reduce obvious patterns; they do not make botting safe.
-> Use only on your own account and at your own risk.
-
 ## Requirements
 
 - Windows (live window capture, input and RuneLite integration are Windows-only).
