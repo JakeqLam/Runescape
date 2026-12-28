@@ -20,39 +20,69 @@ DEFAULT_CHAT_THRESHOLD = 0.78
 
 
 def chat_region(
-    width: int, height: int, layout: str = "auto"
+    width: int,
+    height: int,
+    layout: str = "auto",
+    *,
+    canvas_offset: tuple[int, int] | None = None,
+    canvas_size: tuple[int, int] | None = None,
 ) -> tuple[int, int, int, int]:
     """Pixel rectangle of the chat message area (excluding the tab bar)."""
     if width <= 0 or height <= 0:
         raise ValueError("width and height must be positive")
     resolved = resolve_layout(width, height, layout).name
+    ox = oy = 0
+    cw, ch = width, height
+    if (
+        canvas_offset is not None
+        and canvas_size is not None
+        and int(canvas_size[0]) > 0
+        and int(canvas_size[1]) > 0
+    ):
+        ox, oy = int(canvas_offset[0]), int(canvas_offset[1])
+        cw, ch = int(canvas_size[0]), int(canvas_size[1])
     if resolved == "fixed":
         return (
-            0,
-            max(0, round(0.66 * height)),
-            min(width, round(0.70 * width)),
-            height,
+            ox,
+            oy + max(0, round(0.66 * ch)),
+            ox + min(cw, round(0.70 * cw)),
+            oy + ch,
         )
     # Resizable UI is fixed-pixel: chatbox is 535x212 anchored bottom-left
     # (measured on 1920x1032), tab/filter bar is the bottom ~28 px.
-    x2 = min(width, 535)
-    y1 = max(0, height - 212)
-    y2 = max(y1 + 1, height - 28)
-    return 0, y1, max(1, x2), y2
+    x2 = min(cw, 535)
+    y1 = max(0, ch - 212)
+    y2 = max(y1 + 1, ch - 28)
+    return ox, oy + y1, ox + max(1, x2), oy + y2
 
 
 def newest_lines_region(
-    width: int, height: int, layout: str = "auto"
+    width: int,
+    height: int,
+    layout: str = "auto",
+    *,
+    canvas_offset: tuple[int, int] | None = None,
+    canvas_size: tuple[int, int] | None = None,
 ) -> tuple[int, int, int, int]:
     """Pixel rectangle covering roughly the latest two chat lines."""
     resolved = resolve_layout(width, height, layout).name
+    ox = oy = 0
+    cw, ch = width, height
+    if (
+        canvas_offset is not None
+        and canvas_size is not None
+        and int(canvas_size[0]) > 0
+        and int(canvas_size[1]) > 0
+    ):
+        ox, oy = int(canvas_offset[0]), int(canvas_offset[1])
+        cw, ch = int(canvas_size[0]), int(canvas_size[1])
     if resolved == "fixed":
-        y1 = max(0, round(0.90 * height))
-        y2 = max(y1 + 1, min(height, round(0.975 * height)))
-        return 0, y1, min(width, round(0.68 * width)), y2
-    y2 = max(1, height - 30)
+        y1 = max(0, round(0.90 * ch))
+        y2 = max(y1 + 1, min(ch, round(0.975 * ch)))
+        return ox, oy + y1, ox + min(cw, round(0.68 * cw)), oy + y2
+    y2 = max(1, ch - 30)
     y1 = max(0, y2 - 46)
-    return 0, y1, min(width, 470), max(y1 + 1, y2)
+    return ox, oy + y1, ox + min(cw, 470), oy + max(y1 + 1, y2)
 
 
 class ChatWatcher:
@@ -104,16 +134,39 @@ class ChatWatcher:
         return int(np.count_nonzero(local_max))
 
     def reach_fail_counts(
-        self, frame: np.ndarray, layout: str = "auto"
+        self,
+        frame: np.ndarray,
+        layout: str = "auto",
+        *,
+        canvas_offset: tuple[int, int] | None = None,
+        canvas_size: tuple[int, int] | None = None,
     ) -> tuple[int, int]:
         """``(matches in the whole chatbox, matches in the newest lines)``."""
         name = "reach_fail"
         if name not in self.templates or not isinstance(frame, np.ndarray):
             return 0, 0
         height, width = frame.shape[:2]
-        whole = self.count_in_region(frame, name, chat_region(width, height, layout))
+        whole = self.count_in_region(
+            frame,
+            name,
+            chat_region(
+                width,
+                height,
+                layout,
+                canvas_offset=canvas_offset,
+                canvas_size=canvas_size,
+            ),
+        )
         latest = self.count_in_region(
-            frame, name, newest_lines_region(width, height, layout)
+            frame,
+            name,
+            newest_lines_region(
+                width,
+                height,
+                layout,
+                canvas_offset=canvas_offset,
+                canvas_size=canvas_size,
+            ),
         )
         return whole, latest
 

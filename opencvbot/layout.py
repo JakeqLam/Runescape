@@ -85,15 +85,15 @@ _RESIZABLE_ANCHORED: tuple[AnchoredRect, ...] = (
 )
 
 _FIXED_FRACTIONS: tuple[tuple[float, float, float, float], ...] = (
-    # minimap, compass and orbs (top-left in fixed mode)
-    (0.0, 0.0, 0.300, 0.360),
-    # chatbox (bottom-left)
-    (0.0, 0.660, 0.700, 1.0),
-    # side panel and tab bar (whole right side)
-    (0.670, 0.0, 1.0, 1.0),
+    # minimap, compass and orbs (top of the right side panel in the
+    # Fixed - Classic 765x503 interface)
+    (0.700, 0.0, 1.0, 0.340),
+    # chatbox and chat tabs (bottom-left)
+    (0.0, 0.680, 0.700, 1.0),
+    # side panel, tab bar and minimap column (whole right side)
+    (0.700, 0.0, 1.0, 1.0),
 )
 
-_AUTO_RESIZABLE_MIN_WIDTH = 1000
 
 #: Resizable minimap circle in fixed UI pixels: (distance of centre from
 #: right edge, centre y, radius).  Re-measured by fitting the minimap ring on
@@ -101,7 +101,15 @@ _AUTO_RESIZABLE_MIN_WIDTH = 1000
 #: inner ring radius ~76, outer rim ~82 (the old width-102 value was ~8 px too
 #: far right and biased every minimap dot offset / projection).
 _RESIZABLE_MINIMAP_PX = (110, 110, 82)
-_FIXED_MINIMAP_FRACTIONS = (0.137, 0.160, 0.094)
+#: In current RuneLite resizable captures the minimap is anchored to the game
+#: canvas (not the outer client frame): its centre is a fixed distance from the
+#: canvas top/right edges.  Measuring against the canvas avoids being shifted
+#: by the right sidebar width.
+_RESIZABLE_MINIMAP_CANVAS_MARGIN = 83
+#: Fixed - Classic 765x503 minimap geometry, fitted from Target Lens NPC
+#: minimap coordinates (centre ~642,83; 2 px per world tile) and the on-screen
+#: map disc (~70 px radius).
+_FIXED_MINIMAP_FRACTIONS = (0.840, 0.164, 0.092)
 
 
 @dataclass(frozen=True)
@@ -137,14 +145,41 @@ class UiLayout:
 RESIZABLE = UiLayout("resizable", anchored=_RESIZABLE_ANCHORED)
 FIXED = UiLayout("fixed", fractions=_FIXED_FRACTIONS)
 LAYOUTS: dict[str, UiLayout] = {"resizable": RESIZABLE, "fixed": FIXED}
+FIXED_CLASSIC_CANVAS = (765, 503)
+
+
+def is_fixed_classic_canvas(width: int, height: int) -> bool:
+    """True when the feed reports the Fixed - Classic 765x503 canvas."""
+    return (int(width), int(height)) == FIXED_CLASSIC_CANVAS
+
+
+def is_fixed_classic_snapshot(snapshot: object | None) -> bool:
+    """True when a Target Lens snapshot is in Fixed - Classic layout.
+
+    The plugin reports ``client.isResized()``; a resizable client can also
+    have a 765x503 canvas right after switching layout (RuneLite keeps the
+    current game size), so the explicit resized flag wins when present.  The
+    canvas-size check remains as a fallback for older plugin jars.
+    """
+    if snapshot is None:
+        return False
+    resized = getattr(snapshot, "is_resized", None)
+    if resized is True:
+        return False
+    if resized is False:
+        return True
+    return is_fixed_classic_canvas(
+        int(getattr(snapshot, "canvas_w", 0) or 0),
+        int(getattr(snapshot, "canvas_h", 0) or 0),
+    )
 
 
 def resolve_layout(width: int, height: int, name: str = "auto") -> UiLayout:
     """Pick a UI layout.
 
-    ``name`` is ``"resizable"``, ``"fixed"``, ``"auto"`` (resizable for clients
-    at least 1000 px wide, fixed otherwise) or ``"none"``.  For ``"none"`` an
-    empty layout is returned so nothing is excluded.
+    ``name`` is ``"resizable"``, ``"fixed"``, ``"auto"`` (resizable at any
+    canvas size; fixed must be selected explicitly) or ``"none"``.  For
+    ``"none"`` an empty layout is returned so nothing is excluded.
     """
     key = name.lower()
     if key == "none":
@@ -152,12 +187,13 @@ def resolve_layout(width: int, height: int, name: str = "auto") -> UiLayout:
     if key in LAYOUTS:
         return LAYOUTS[key]
     if key == "auto":
-        return RESIZABLE if width >= _AUTO_RESIZABLE_MIN_WIDTH else FIXED
+        return RESIZABLE
     raise ValueError(
         f"unknown layout {name!r}; expected auto, resizable, fixed or none"
     )
 
 
+<<<<<<< Updated upstream
 def frame_canvas_rect(
     hwnd: int | None, frame_width: int, frame_height: int
 ) -> tuple[int, int, int, int]:
@@ -230,6 +266,86 @@ def frame_exclusions(
     if y + height < frame_height:
         zones.append((0, y + height, frame_width, frame_height))
     return tuple(zones)
+=======
+def minimap_geometry_in_canvas(
+    canvas_width: int,
+    canvas_height: int,
+    canvas_offset: tuple[int, int] = (0, 0),
+    layout: str = "auto",
+) -> tuple[int, int, int]:
+    """Return minimap geometry in client/frame pixels for the game canvas.
+
+    ``canvas_offset`` is the canvas top-left in client/frame pixels.  In the
+    resizable layout the RuneLite minimap sits a fixed 83 px from the canvas
+    top and right edges, independent of the surrounding sidebar/toolbar
+    width.  In Fixed - Classic the minimap is anchored to the top of the
+    right-hand side panel and scales with the 765x503 canvas.
+    """
+    ox, oy = int(canvas_offset[0]), int(canvas_offset[1])
+    resolved = resolve_layout(
+        max(1, int(canvas_width)), max(1, int(canvas_height)), layout
+    ).name
+    ox, oy = int(canvas_offset[0]), int(canvas_offset[1])
+    if resolved == "fixed":
+        fx, fy, fr = _FIXED_MINIMAP_FRACTIONS
+        return (
+            ox + max(0, round(fx * int(canvas_width))),
+            oy + max(0, round(fy * int(canvas_height))),
+            max(8, round(fr * int(canvas_width))),
+        )
+    margin = _RESIZABLE_MINIMAP_CANVAS_MARGIN
+    cx = ox + max(0, int(canvas_width) - margin)
+    cy = oy + margin
+    return cx, cy, _RESIZABLE_MINIMAP_PX[2]
+
+
+def exclusions_in_frame(
+    width: int,
+    height: int,
+    layout: str = "auto",
+    *,
+    canvas_offset: tuple[int, int] | None = None,
+    canvas_size: tuple[int, int] | None = None,
+) -> list[Rect]:
+    """HUD exclusion rectangles in captured client-frame pixels.
+
+    The game canvas can sit inside a larger RuneLite window (custom chrome,
+    toolbar and an expandable RuneLite sidebar).  Both the resizable HUD and
+    the fixed classic HUD are anchored to the *canvas* edges, so compute their
+    rectangles in canvas coordinates and shift them into the client frame.
+    """
+    resolved = resolve_layout(width, height, layout)
+    if canvas_offset is None or canvas_size is None:
+        return resolved.exclusions(width, height)
+    cw, ch = int(canvas_size[0]), int(canvas_size[1])
+    if cw <= 0 or ch <= 0:
+        return resolved.exclusions(width, height)
+    if layout.lower() == "auto":
+        resolved = resolve_layout(cw, ch, "auto")
+    if resolved.name == "none":
+        return []
+    ox, oy = int(canvas_offset[0]), int(canvas_offset[1])
+    rects: list[Rect] = []
+    for x1, y1, x2, y2 in resolved.exclusions(cw, ch):
+        if (
+            resolved.name == "resizable"
+            and x1 == 0
+            and x2 == cw
+            and y1 == 0
+            and y2 == 22
+        ):
+            # RuneLite's top toolbar lives in client-frame pixels above the
+            # canvas; keep it excluded without eating the top of the playfield.
+            rects.append((0, 0, width, min(height, 22)))
+            continue
+        nx1 = max(0, min(width, x1 + ox))
+        nx2 = max(0, min(width, x2 + ox))
+        ny1 = max(0, min(height, y1 + oy))
+        ny2 = max(0, min(height, y2 + oy))
+        if nx2 > nx1 and ny2 > ny1:
+            rects.append((nx1, ny1, nx2, ny2))
+    return rects
+>>>>>>> Stashed changes
 
 
 def minimap_geometry(

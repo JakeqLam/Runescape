@@ -6,10 +6,11 @@ route to every supported ground-floor bank, picks the nearest one and walks
 there with live Target Lens telemetry, clicks a reachable bank booth, deposits
 the inventory and walks back to the starting spot.
 
-The bank interface in resizable RuneLite is a fixed pixel-size window at a
-fixed canvas-relative position; the click targets below were measured on a
-live 1282x785 client capture (canvas origin offset (4, 27) inside the client
-frame).
+The open bank interface is located dynamically in each captured frame: its
+large brown interior rectangle keeps a fixed width in the resized UI while
+shifting horizontally with the viewport and stretching vertically with the
+window, so the Deposit inventory and close controls are derived from that
+detected box rather than fixed canvas coordinates.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
+import cv2
 import numpy as np
 
 
@@ -104,44 +106,69 @@ def nearest_bank(
     return fallback, distance
 
 
-#: Canvas-relative bank-window interior used to recognise the open interface
-#: (large uniform brown item area); the same patch on the game world has a
-#: brown-pixel fraction around 0.02-0.04 instead of ~1.0.
-_BANK_INTERIOR = (346, 223, 726, 493)
+#: Bank interior fill colour (uniform dark brown in the classic UI).
 _BANK_BROWN_BGR = (52, 62, 72)
 _BROWN_TOLERANCE = 12
-_BROWN_FRACTION = 0.5
 
-#: Canvas-relative clicks for the bank bottom row and close button.
-DEPOSIT_INVENTORY_BUTTON = (677, 561)
-BANK_CLOSE_BUTTON = (729, 18)
+#: Offsets of the Deposit inventory (brown backpack + green arrow) and close
+#: X controls relative to the detected bank-interior rectangle: deposit is
+#: ``(x + 415, bottom - 14)`` and close is ``(x + 464, y - 20)``.
+_BANK_DEPOSIT_OFFSET = (415, -14)
+_BANK_CLOSE_OFFSET = (464, -20)
+
+
+def find_bank_interior_box(
+    frame: np.ndarray | None,
+) -> tuple[int, int, int, int] | None:
+    """Locate the open bank's large brown interior rectangle in a frame.
+
+    The bank window keeps a fixed ~476 px interior width in the classic UI
+    but its horizontal position follows the resizable viewport (and its
+    height stretches with the window), so detect it from the brown fill
+    instead of hardcoding canvas coordinates.  Returns frame coordinates
+    ``(x, y, width, height)``.
+    """
+    if frame is None or getattr(frame, "ndim", 0) != 3 or frame.shape[2] < 3:
+        return None
+    target = np.array(_BANK_BROWN_BGR, dtype=np.int16)
+    difference = np.abs(frame[:, :, :3].astype(np.int16) - target).max(axis=2)
+    mask = (difference <= _BROWN_TOLERANCE).astype(np.uint8)
+    count, _labels, stats, _centroids = cv2.connectedComponentsWithStats(mask, 8)
+    best: tuple[int, int, int, int, int] | None = None
+    for index in range(1, count):
+        x, y, width, height, area = (int(v) for v in stats[index])
+        if width < 350 or height < 180 or area < 60000:
+            continue
+        if best is None or area > best[4]:
+            best = (x, y, width, height, area)
+    if best is None:
+        return None
+    return best[0], best[1], best[2], best[3]
+
+
+def bank_deposit_point(box: tuple[int, int, int, int]) -> tuple[int, int]:
+    """Frame-pixel centre of Deposit inventory inside an interior box."""
+    x, y, _width, height = box
+    dx, dy = _BANK_DEPOSIT_OFFSET
+    return x + dx, y + height + dy
+
+
+def bank_close_point(box: tuple[int, int, int, int]) -> tuple[int, int]:
+    """Frame-pixel centre of the bank close X inside an interior box."""
+    x, y, _width, _height = box
+    dx, dy = _BANK_CLOSE_OFFSET
+    return x + dx, y + dy
 
 
 def bank_interface_open(
     frame: np.ndarray | None,
-    canvas_origin: tuple[int, int] | None,
+    canvas_origin: tuple[int, int] | None = None,
+    *,
+    layout: str | None = None,
+    canvas_size: tuple[int, int] | None = None,
 ) -> bool:
-    """True when ``frame`` shows the resizable full-bank interface open."""
-    if frame is None or canvas_origin is None:
-        return False
-    if getattr(frame, "ndim", 0) != 3 or frame.shape[2] < 3:
-        return False
-    origin_x, origin_y = int(canvas_origin[0]), int(canvas_origin[1])
-    x1 = origin_x + _BANK_INTERIOR[0]
-    y1 = origin_y + _BANK_INTERIOR[1]
-    x2 = origin_x + _BANK_INTERIOR[2]
-    y2 = origin_y + _BANK_INTERIOR[3]
-    height, width = frame.shape[:2]
-    x1 = max(0, min(width, x1))
-    x2 = max(0, min(width, x2))
-    y1 = max(0, min(height, y1))
-    y2 = max(0, min(height, y2))
-    if x2 - x1 < 8 or y2 - y1 < 8:
-        return False
-    patch = frame[y1:y2, x1:x2, :3].astype(np.int16)
-    target = np.array(_BANK_BROWN_BGR, dtype=np.int16)
-    difference = np.abs(patch - target).max(axis=2)
-    return float((difference <= _BROWN_TOLERANCE).mean()) > _BROWN_FRACTION
+    """True when ``frame`` shows the full-bank interface open."""
+    return find_bank_interior_box(frame) is not None
 
 
 def find_bank_booth(snapshot: Any) -> Any | None:
