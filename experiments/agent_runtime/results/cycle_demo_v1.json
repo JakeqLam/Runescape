@@ -1,0 +1,1244 @@
+{
+  "tool": "agent_runtime",
+  "version": "1.0.0",
+  "simulation_cycle": {
+    "objective_id": "tutorial_island_gielinor_guide_v1",
+    "environment": "authorized_simulation",
+    "completed": true,
+    "final_verification": {
+      "objective_id": "tutorial_island_gielinor_guide_v1",
+      "observation_id": "sim_full_05_final_signal",
+      "verified": true,
+      "status": "true",
+      "detail": "all 4 predicates are true",
+      "completion_result": {
+        "type": "all",
+        "status": "true",
+        "detail": "all 4 predicates are true",
+        "evidence_ids": [
+          "sim_full_05_final_signal"
+        ],
+        "spec": {
+          "type": "all",
+          "predicates": [
+            {
+              "type": "dialogue_topic_seen",
+              "topic": "guide_welcome"
+            },
+            {
+              "type": "dialogue_topic_seen",
+              "topic": "guide_experience_question"
+            },
+            {
+              "type": "dialogue_topic_seen",
+              "topic": "guide_settings_briefing"
+            },
+            {
+              "type": "signal_equals",
+              "name": "tutorial.runescape_guide_stage_complete",
+              "value": true
+            }
+          ]
+        },
+        "children": [
+          {
+            "type": "dialogue_topic_seen",
+            "status": "true",
+            "detail": "dialogue topic 'guide_welcome' was observed previously or now",
+            "evidence_ids": [
+              "sim_full_05_final_signal"
+            ],
+            "spec": {
+              "type": "dialogue_topic_seen",
+              "topic": "guide_welcome"
+            }
+          },
+          {
+            "type": "dialogue_topic_seen",
+            "status": "true",
+            "detail": "dialogue topic 'guide_experience_question' was observed previously or now",
+            "evidence_ids": [
+              "sim_full_05_final_signal"
+            ],
+            "spec": {
+              "type": "dialogue_topic_seen",
+              "topic": "guide_experience_question"
+            }
+          },
+          {
+            "type": "dialogue_topic_seen",
+            "status": "true",
+            "detail": "dialogue topic 'guide_settings_briefing' was observed previously or now",
+            "evidence_ids": [
+              "sim_full_05_final_signal"
+            ],
+            "spec": {
+              "type": "dialogue_topic_seen",
+              "topic": "guide_settings_briefing"
+            }
+          },
+          {
+            "type": "signal_equals",
+            "status": "true",
+            "detail": "signal tutorial.runescape_guide_stage_complete=True (expected True)",
+            "evidence_ids": [],
+            "spec": {
+              "type": "signal_equals",
+              "name": "tutorial.runescape_guide_stage_complete",
+              "value": true
+            }
+          }
+        ]
+      }
+    },
+    "observations": [
+      {
+        "observation_id": "sim_full_01_locate",
+        "source": "authorized_simulation",
+        "captured_at_ms": 1798500000000,
+        "environment": {
+          "simulation": {
+            "index": 0,
+            "state_count": 5,
+            "terminal": false,
+            "authorized_simulation": true
+          },
+          "world": {
+            "logged_in": true,
+            "game_state": "logged_in"
+          },
+          "dialogue": {
+            "active": false,
+            "speaker": null,
+            "lines": [],
+            "options": [],
+            "confidence": 0.95
+          },
+          "entities": [
+            {
+              "id": "npc:gielinor_guide",
+              "name": "Gielinor Guide",
+              "kind": "npc",
+              "position": [
+                3094,
+                3107
+              ],
+              "plane": 0,
+              "confidence": 0.97,
+              "actions": [
+                "Talk-to"
+              ]
+            }
+          ],
+          "spatial": {
+            "position": [
+              3094,
+              3106
+            ],
+            "plane": 0,
+            "region": "tutorial_island_starting_house",
+            "reachable": [
+              [
+                3094,
+                3106
+              ],
+              [
+                3094,
+                3107
+              ]
+            ]
+          },
+          "signals": {
+            "tutorial.runescape_guide_stage_complete": {
+              "value": false,
+              "confidence": 0.96
+            }
+          }
+        },
+        "provenance": {
+          "source_id": "ti001_runescape_guide_reasoning_sim_v1",
+          "source_kind": "authorized_simulation",
+          "simulation_index": 0,
+          "authorized_simulation": true,
+          "sequence": 1
+        },
+        "signals": {
+          "tutorial.runescape_guide_stage_complete": {
+            "value": false,
+            "confidence": 0.96
+          }
+        }
+      },
+      {
+        "observation_id": "sim_full_02_welcome",
+        "source": "authorized_simulation",
+        "captured_at_ms": 1798500001000,
+        "environment": {
+          "simulation": {
+            "index": 1,
+            "state_count": 5,
+            "terminal": false,
+            "authorized_simulation": true
+          },
+          "world": {
+            "logged_in": true,
+            "game_state": "logged_in"
+          },
+          "dialogue": {
+            "active": true,
+            "speaker": "Gielinor Guide",
+            "lines": [
+              "Welcome to the world of Gielinor! I am the Gielinor Guide."
+            ],
+            "options": [],
+            "confidence": 0.95
+          },
+          "entities": [
+            {
+              "id": "npc:gielinor_guide",
+              "name": "Gielinor Guide",
+              "kind": "npc",
+              "position": [
+                3094,
+                3107
+              ],
+              "plane": 0,
+              "confidence": 0.97,
+              "actions": [
+                "Talk-to"
+              ]
+            }
+          ],
+          "spatial": {
+            "position": [
+              3094,
+              3106
+            ],
+            "plane": 0,
+            "region": "tutorial_island_starting_house",
+            "reachable": [
+              [
+                3094,
+                3106
+              ],
+              [
+                3094,
+                3107
+              ]
+            ]
+          },
+          "signals": {
+            "tutorial.runescape_guide_stage_complete": {
+              "value": false,
+              "confidence": 0.96
+            }
+          }
+        },
+        "provenance": {
+          "source_id": "ti001_runescape_guide_reasoning_sim_v1",
+          "source_kind": "authorized_simulation",
+          "simulation_index": 1,
+          "authorized_simulation": true,
+          "sequence": 1
+        },
+        "signals": {
+          "tutorial.runescape_guide_stage_complete": {
+            "value": false,
+            "confidence": 0.96
+          }
+        }
+      },
+      {
+        "observation_id": "sim_full_03_experience",
+        "source": "authorized_simulation",
+        "captured_at_ms": 1798500002000,
+        "environment": {
+          "simulation": {
+            "index": 2,
+            "state_count": 5,
+            "terminal": false,
+            "authorized_simulation": true
+          },
+          "world": {
+            "logged_in": true,
+            "game_state": "logged_in"
+          },
+          "dialogue": {
+            "active": true,
+            "speaker": "Gielinor Guide",
+            "lines": [
+              "Have you played RuneScape before?"
+            ],
+            "options": [
+              "I am brand new",
+              "I have played in the past"
+            ],
+            "confidence": 0.95
+          },
+          "entities": [
+            {
+              "id": "npc:gielinor_guide",
+              "name": "Gielinor Guide",
+              "kind": "npc",
+              "position": [
+                3094,
+                3107
+              ],
+              "plane": 0,
+              "confidence": 0.97,
+              "actions": [
+                "Talk-to"
+              ]
+            }
+          ],
+          "spatial": {
+            "position": [
+              3094,
+              3106
+            ],
+            "plane": 0,
+            "region": "tutorial_island_starting_house",
+            "reachable": [
+              [
+                3094,
+                3106
+              ],
+              [
+                3094,
+                3107
+              ]
+            ]
+          },
+          "signals": {
+            "tutorial.runescape_guide_stage_complete": {
+              "value": false,
+              "confidence": 0.96
+            }
+          }
+        },
+        "provenance": {
+          "source_id": "ti001_runescape_guide_reasoning_sim_v1",
+          "source_kind": "authorized_simulation",
+          "simulation_index": 2,
+          "authorized_simulation": true,
+          "sequence": 1
+        },
+        "signals": {
+          "tutorial.runescape_guide_stage_complete": {
+            "value": false,
+            "confidence": 0.96
+          }
+        }
+      },
+      {
+        "observation_id": "sim_full_04_settings",
+        "source": "authorized_simulation",
+        "captured_at_ms": 1798500003000,
+        "environment": {
+          "simulation": {
+            "index": 3,
+            "state_count": 5,
+            "terminal": false,
+            "authorized_simulation": true
+          },
+          "world": {
+            "logged_in": true,
+            "game_state": "logged_in"
+          },
+          "dialogue": {
+            "active": true,
+            "speaker": "Gielinor Guide",
+            "lines": [
+              "Remember to check your settings menu. Click the wrench icon if you ever get stuck."
+            ],
+            "options": [],
+            "confidence": 0.95
+          },
+          "entities": [
+            {
+              "id": "npc:gielinor_guide",
+              "name": "Gielinor Guide",
+              "kind": "npc",
+              "position": [
+                3094,
+                3107
+              ],
+              "plane": 0,
+              "confidence": 0.97,
+              "actions": [
+                "Talk-to"
+              ]
+            }
+          ],
+          "spatial": {
+            "position": [
+              3094,
+              3106
+            ],
+            "plane": 0,
+            "region": "tutorial_island_starting_house",
+            "reachable": [
+              [
+                3094,
+                3106
+              ],
+              [
+                3094,
+                3107
+              ]
+            ]
+          },
+          "signals": {
+            "tutorial.runescape_guide_stage_complete": {
+              "value": false,
+              "confidence": 0.96
+            }
+          }
+        },
+        "provenance": {
+          "source_id": "ti001_runescape_guide_reasoning_sim_v1",
+          "source_kind": "authorized_simulation",
+          "simulation_index": 3,
+          "authorized_simulation": true,
+          "sequence": 1
+        },
+        "signals": {
+          "tutorial.runescape_guide_stage_complete": {
+            "value": false,
+            "confidence": 0.96
+          }
+        }
+      },
+      {
+        "observation_id": "sim_full_05_final_signal",
+        "source": "authorized_simulation",
+        "captured_at_ms": 1798500004000,
+        "environment": {
+          "simulation": {
+            "index": 4,
+            "state_count": 5,
+            "terminal": true,
+            "authorized_simulation": true
+          },
+          "world": {
+            "logged_in": true,
+            "game_state": "logged_in"
+          },
+          "dialogue": {
+            "active": false,
+            "speaker": null,
+            "lines": [],
+            "options": [],
+            "confidence": 0.95
+          },
+          "entities": [
+            {
+              "id": "npc:gielinor_guide",
+              "name": "Gielinor Guide",
+              "kind": "npc",
+              "position": [
+                3094,
+                3107
+              ],
+              "plane": 0,
+              "confidence": 0.97,
+              "actions": [
+                "Talk-to"
+              ]
+            }
+          ],
+          "spatial": {
+            "position": [
+              3094,
+              3106
+            ],
+            "plane": 0,
+            "region": "tutorial_island_starting_house",
+            "reachable": [
+              [
+                3094,
+                3106
+              ],
+              [
+                3094,
+                3107
+              ]
+            ]
+          },
+          "signals": {
+            "tutorial.runescape_guide_stage_complete": {
+              "value": true,
+              "confidence": 0.96
+            }
+          }
+        },
+        "provenance": {
+          "source_id": "ti001_runescape_guide_reasoning_sim_v1",
+          "source_kind": "authorized_simulation",
+          "simulation_index": 4,
+          "authorized_simulation": true,
+          "sequence": 1
+        },
+        "signals": {
+          "tutorial.runescape_guide_stage_complete": {
+            "value": true,
+            "confidence": 0.96
+          }
+        }
+      }
+    ],
+    "references": [
+      {
+        "record_id": "TI5-LIM-001",
+        "source": "knowledge_registry:C:\\Users\\jlam2\\code\\Runescape\\experiments\\knowledge\\knowledge.json",
+        "title": "Real Gielinor Guide dialogue stages and independently verified guide objective completion remain blocked; fixed-classic OCR abstains and no Guide entity detector exists",
+        "text": "Real Gielinor Guide dialogue stages and independently verified guide objective completion remain blocked; fixed-classic OCR abstains and no Guide entity detector exists TI-005 demonstrates real perception/precondition improvement on post-guide exit frames but does not establish Gielinor Guide dialogue perception, fixed-font OCR, or completed objective progression. Next meaningful real evidence requires a fresh user-operated Tutorial Island character/session at the Gielinor Guide welcome/experience/settings dialogue (or separately captured annotated frames), followed by dedicated fixed-font OCR and Guide entity detection evaluation; explicitly report blocked rather than substituting synthetic observations.",
+        "score": 12,
+        "metadata": {
+          "type": "known_limitation",
+          "status": "supported"
+        }
+      },
+      {
+        "record_id": "talk_to_gielinor_guide",
+        "source": "tutorial_island_reference:C:\\Users\\jlam2\\code\\Runescape\\experiments\\tutorial_island\\reference\\quest_helper_tutorial_island_reference_v1.json",
+        "title": "talk to gielinor guide",
+        "text": "Talk to the Gielinor Guide; he welcomes new arrivals to Gielinor and teaches dialogue.",
+        "score": 8,
+        "metadata": {
+          "expected_observation": {
+            "type": "dialogue_topic",
+            "topic": "guide_welcome"
+          },
+          "confidence": 0.85,
+          "reference_source": "wiki_summary"
+        }
+      },
+      {
+        "record_id": "TI-LIM-001",
+        "source": "knowledge_registry:C:\\Users\\jlam2\\code\\Runescape\\experiments\\knowledge\\knowledge.json",
+        "title": "Real Gielinor Guide stage perception is unmeasured and blocked on annotated real dialogue frames",
+        "text": "Real Gielinor Guide stage perception is unmeasured and blocked on annotated real dialogue frames TI-001 cannot claim measured real-world perception or completion accuracy for the four Gielinor Guide steps until annotated real frames are captured and evaluated. Next work is operator-captured read-only real frames with independent annotations per the capture plan, followed by rerunning the real pixel observation benchmark; do not substitute reasoning simulation for this evidence.",
+        "score": 6,
+        "metadata": {
+          "type": "known_limitation",
+          "status": "supported"
+        }
+      }
+    ],
+    "actions": [
+      {
+        "kind": "interact_npc",
+        "target": "Gielinor Guide",
+        "parameters": {
+          "action": "Talk-to"
+        },
+        "reason": "verified guide entity present and dialogue inactive",
+        "live_control_allowed": false
+      },
+      {
+        "kind": "continue_dialogue",
+        "target": null,
+        "parameters": {},
+        "reason": "verified active dialogue lines with no options",
+        "live_control_allowed": false
+      },
+      {
+        "kind": "select_option",
+        "target": "i am brand new",
+        "parameters": {
+          "observed_options": [
+            "i am brand new",
+            "i have played in the past"
+          ]
+        },
+        "reason": "verified observed option matches configured new-player preference",
+        "live_control_allowed": false
+      },
+      {
+        "kind": "observe",
+        "target": null,
+        "parameters": {},
+        "reason": "all observed steps verified; waiting for independent completion signal",
+        "live_control_allowed": false
+      }
+    ],
+    "action_evaluations": [
+      {
+        "allowed": true,
+        "executed": true,
+        "advanced": true,
+        "acknowledged": true,
+        "reason": "authorized simulation transition applied; acknowledgement is not independent completion",
+        "environment": "authorized_simulation",
+        "previous_observation_id": "sim_full_01_locate",
+        "next_observation_id": "sim_full_02_welcome"
+      },
+      {
+        "allowed": true,
+        "executed": true,
+        "advanced": true,
+        "acknowledged": true,
+        "reason": "authorized simulation transition applied; acknowledgement is not independent completion",
+        "environment": "authorized_simulation",
+        "previous_observation_id": "sim_full_02_welcome",
+        "next_observation_id": "sim_full_03_experience"
+      },
+      {
+        "allowed": true,
+        "executed": true,
+        "advanced": true,
+        "acknowledged": true,
+        "reason": "authorized simulation transition applied; acknowledgement is not independent completion",
+        "environment": "authorized_simulation",
+        "previous_observation_id": "sim_full_03_experience",
+        "next_observation_id": "sim_full_04_settings"
+      },
+      {
+        "allowed": true,
+        "executed": true,
+        "advanced": true,
+        "acknowledged": true,
+        "reason": "authorized simulation transition applied; acknowledgement is not independent completion",
+        "environment": "authorized_simulation",
+        "previous_observation_id": "sim_full_04_settings",
+        "next_observation_id": "sim_full_05_final_signal"
+      }
+    ],
+    "trace": [
+      {
+        "phase": "observe",
+        "observation_id": "sim_full_01_locate",
+        "source": "authorized_simulation",
+        "environment_summary": null
+      },
+      {
+        "phase": "reference",
+        "query": "Gielinor Guide settings experience welcome",
+        "hits": [
+          {
+            "record_id": "TI5-LIM-001",
+            "source": "knowledge_registry:C:\\Users\\jlam2\\code\\Runescape\\experiments\\knowledge\\knowledge.json",
+            "title": "Real Gielinor Guide dialogue stages and independently verified guide objective completion remain blocked; fixed-classic OCR abstains and no Guide entity detector exists",
+            "text": "Real Gielinor Guide dialogue stages and independently verified guide objective completion remain blocked; fixed-classic OCR abstains and no Guide entity detector exists TI-005 demonstrates real perception/precondition improvement on post-guide exit frames but does not establish Gielinor Guide dialogue perception, fixed-font OCR, or completed objective progression. Next meaningful real evidence requires a fresh user-operated Tutorial Island character/session at the Gielinor Guide welcome/experience/settings dialogue (or separately captured annotated frames), followed by dedicated fixed-font OCR and Guide entity detection evaluation; explicitly report blocked rather than substituting synthetic observations.",
+            "score": 12,
+            "metadata": {
+              "type": "known_limitation",
+              "status": "supported"
+            }
+          },
+          {
+            "record_id": "talk_to_gielinor_guide",
+            "source": "tutorial_island_reference:C:\\Users\\jlam2\\code\\Runescape\\experiments\\tutorial_island\\reference\\quest_helper_tutorial_island_reference_v1.json",
+            "title": "talk to gielinor guide",
+            "text": "Talk to the Gielinor Guide; he welcomes new arrivals to Gielinor and teaches dialogue.",
+            "score": 8,
+            "metadata": {
+              "expected_observation": {
+                "type": "dialogue_topic",
+                "topic": "guide_welcome"
+              },
+              "confidence": 0.85,
+              "reference_source": "wiki_summary"
+            }
+          },
+          {
+            "record_id": "TI-LIM-001",
+            "source": "knowledge_registry:C:\\Users\\jlam2\\code\\Runescape\\experiments\\knowledge\\knowledge.json",
+            "title": "Real Gielinor Guide stage perception is unmeasured and blocked on annotated real dialogue frames",
+            "text": "Real Gielinor Guide stage perception is unmeasured and blocked on annotated real dialogue frames TI-001 cannot claim measured real-world perception or completion accuracy for the four Gielinor Guide steps until annotated real frames are captured and evaluated. Next work is operator-captured read-only real frames with independent annotations per the capture plan, followed by rerunning the real pixel observation benchmark; do not substitute reasoning simulation for this evidence.",
+            "score": 6,
+            "metadata": {
+              "type": "known_limitation",
+              "status": "supported"
+            }
+          }
+        ]
+      },
+      {
+        "phase": "reason",
+        "observation_id": "sim_full_01_locate",
+        "status": "ready",
+        "active_step": "talk_to_gielinor_guide",
+        "completion": false,
+        "diagnostics": [
+          "step_completed"
+        ]
+      },
+      {
+        "phase": "verify",
+        "observation_id": "sim_full_01_locate",
+        "verified": false,
+        "status": "false",
+        "detail": "4 of 4 predicates are false"
+      },
+      {
+        "phase": "act",
+        "observation_id": "sim_full_01_locate",
+        "action": {
+          "kind": "interact_npc",
+          "target": "Gielinor Guide",
+          "parameters": {
+            "action": "Talk-to"
+          },
+          "reason": "verified guide entity present and dialogue inactive",
+          "live_control_allowed": false
+        },
+        "evaluation": {
+          "allowed": true,
+          "executed": true,
+          "advanced": true,
+          "acknowledged": true,
+          "reason": "authorized simulation transition applied; acknowledgement is not independent completion",
+          "environment": "authorized_simulation",
+          "previous_observation_id": "sim_full_01_locate",
+          "next_observation_id": "sim_full_02_welcome"
+        }
+      },
+      {
+        "phase": "observe",
+        "observation_id": "sim_full_02_welcome",
+        "source": "authorized_simulation",
+        "environment_summary": null
+      },
+      {
+        "phase": "reason",
+        "observation_id": "sim_full_02_welcome",
+        "status": "ready",
+        "active_step": "choose_experience_path",
+        "completion": false,
+        "diagnostics": [
+          "step_completed"
+        ]
+      },
+      {
+        "phase": "verify",
+        "observation_id": "sim_full_02_welcome",
+        "verified": false,
+        "status": "false",
+        "detail": "3 of 4 predicates are false"
+      },
+      {
+        "phase": "act",
+        "observation_id": "sim_full_02_welcome",
+        "action": {
+          "kind": "continue_dialogue",
+          "target": null,
+          "parameters": {},
+          "reason": "verified active dialogue lines with no options",
+          "live_control_allowed": false
+        },
+        "evaluation": {
+          "allowed": true,
+          "executed": true,
+          "advanced": true,
+          "acknowledged": true,
+          "reason": "authorized simulation transition applied; acknowledgement is not independent completion",
+          "environment": "authorized_simulation",
+          "previous_observation_id": "sim_full_02_welcome",
+          "next_observation_id": "sim_full_03_experience"
+        }
+      },
+      {
+        "phase": "observe",
+        "observation_id": "sim_full_03_experience",
+        "source": "authorized_simulation",
+        "environment_summary": null
+      },
+      {
+        "phase": "reason",
+        "observation_id": "sim_full_03_experience",
+        "status": "ready",
+        "active_step": "review_settings_briefing",
+        "completion": false,
+        "diagnostics": [
+          "step_completed"
+        ]
+      },
+      {
+        "phase": "verify",
+        "observation_id": "sim_full_03_experience",
+        "verified": false,
+        "status": "false",
+        "detail": "2 of 4 predicates are false"
+      },
+      {
+        "phase": "act",
+        "observation_id": "sim_full_03_experience",
+        "action": {
+          "kind": "select_option",
+          "target": "i am brand new",
+          "parameters": {
+            "observed_options": [
+              "i am brand new",
+              "i have played in the past"
+            ]
+          },
+          "reason": "verified observed option matches configured new-player preference",
+          "live_control_allowed": false
+        },
+        "evaluation": {
+          "allowed": true,
+          "executed": true,
+          "advanced": true,
+          "acknowledged": true,
+          "reason": "authorized simulation transition applied; acknowledgement is not independent completion",
+          "environment": "authorized_simulation",
+          "previous_observation_id": "sim_full_03_experience",
+          "next_observation_id": "sim_full_04_settings"
+        }
+      },
+      {
+        "phase": "observe",
+        "observation_id": "sim_full_04_settings",
+        "source": "authorized_simulation",
+        "environment_summary": null
+      },
+      {
+        "phase": "reason",
+        "observation_id": "sim_full_04_settings",
+        "status": "awaiting_final_completion",
+        "active_step": null,
+        "completion": false,
+        "diagnostics": [
+          "step_completed",
+          "final_completion_not_observed"
+        ]
+      },
+      {
+        "phase": "verify",
+        "observation_id": "sim_full_04_settings",
+        "verified": false,
+        "status": "false",
+        "detail": "1 of 4 predicates are false"
+      },
+      {
+        "phase": "act",
+        "observation_id": "sim_full_04_settings",
+        "action": {
+          "kind": "observe",
+          "target": null,
+          "parameters": {},
+          "reason": "all observed steps verified; waiting for independent completion signal",
+          "live_control_allowed": false
+        },
+        "evaluation": {
+          "allowed": true,
+          "executed": true,
+          "advanced": true,
+          "acknowledged": true,
+          "reason": "authorized simulation transition applied; acknowledgement is not independent completion",
+          "environment": "authorized_simulation",
+          "previous_observation_id": "sim_full_04_settings",
+          "next_observation_id": "sim_full_05_final_signal"
+        }
+      },
+      {
+        "phase": "observe",
+        "observation_id": "sim_full_05_final_signal",
+        "source": "authorized_simulation",
+        "environment_summary": null
+      },
+      {
+        "phase": "reason",
+        "observation_id": "sim_full_05_final_signal",
+        "status": "completed",
+        "active_step": null,
+        "completion": true,
+        "diagnostics": [
+          "objective_completed"
+        ]
+      },
+      {
+        "phase": "verify",
+        "observation_id": "sim_full_05_final_signal",
+        "verified": true,
+        "status": "true",
+        "detail": "all 4 predicates are true"
+      }
+    ]
+  },
+  "live_observation": {
+    "ok": true,
+    "observation": {
+      "observation_id": "live_validation",
+      "source": "live_read_only",
+      "captured_at_ms": 1798489914709,
+      "environment": {
+        "session": {
+          "visual_state": "in_game",
+          "effective_state": "in_game",
+          "logged_in": true,
+          "confidence": 0.9,
+          "canvas_width": 765,
+          "mean_brightness": 102.1,
+          "feed_used": false,
+          "label": "in_game (logged_in)",
+          "guidance": "Character is logged in and in game.",
+          "diagnostics": [
+            "visual_state=in_game",
+            "effective_state=in_game",
+            "state_from_visual_or_feed"
+          ]
+        },
+        "frame": {
+          "sha256": "1a81d10abb2e552cd2a8787acd3db0aa30d2e65cb5f43210c430c562be733dd2",
+          "width": 1046,
+          "height": 534
+        },
+        "feed": {
+          "available": true,
+          "reason": "",
+          "age_s": 0.112,
+          "game_state": "LOGGED_IN",
+          "player": {
+            "name": "SuperHehe",
+            "world": [
+              3095,
+              3108
+            ],
+            "plane": 0
+          },
+          "objects": [
+            {
+              "name": "Door",
+              "kind": "wall",
+              "category": "door",
+              "world": [
+                3098,
+                3107
+              ],
+              "plane": 0,
+              "distance": 3,
+              "reachable": true,
+              "actions": [
+                "Open"
+              ],
+              "hull": [
+                175,
+                106,
+                24,
+                51
+              ],
+              "hit": [
+                187,
+                131
+              ]
+            },
+            {
+              "name": "Oak tree",
+              "kind": "game",
+              "category": "tree",
+              "world": [
+                3099,
+                3103
+              ],
+              "plane": 0,
+              "distance": 5,
+              "reachable": false,
+              "actions": [
+                "Chop down"
+              ],
+              "hull": [
+                124,
+                -24,
+                90,
+                97
+              ],
+              "hit": [
+                169,
+                24
+              ]
+            },
+            {
+              "name": "Oak tree",
+              "kind": "game",
+              "category": "tree",
+              "world": [
+                3100,
+                3110
+              ],
+              "plane": 0,
+              "distance": 5,
+              "reachable": false,
+              "actions": [
+                "Chop down"
+              ],
+              "hull": [
+                34,
+                150,
+                113,
+                107
+              ],
+              "hit": [
+                90,
+                203
+              ]
+            },
+            {
+              "name": "Tree",
+              "kind": "game",
+              "category": "tree",
+              "world": [
+                3087,
+                3109
+              ],
+              "plane": 0,
+              "distance": 8,
+              "reachable": false,
+              "actions": [
+                "Chop down"
+              ],
+              "hull": [
+                460,
+                205,
+                82,
+                50
+              ],
+              "hit": [
+                501,
+                230
+              ]
+            },
+            {
+              "name": "Tree",
+              "kind": "game",
+              "category": "tree",
+              "world": [
+                3084,
+                3105
+              ],
+              "plane": 0,
+              "distance": 11,
+              "reachable": false,
+              "actions": [
+                "Chop down"
+              ],
+              "hull": [
+                533,
+                105,
+                59,
+                53
+              ],
+              "hit": [
+                562,
+                131
+              ]
+            },
+            {
+              "name": "Tree",
+              "kind": "game",
+              "category": "tree",
+              "world": [
+                3106,
+                3104
+              ],
+              "plane": 0,
+              "distance": 11,
+              "reachable": false,
+              "actions": [
+                "Chop down"
+              ],
+              "hull": [
+                -6,
+                76,
+                47,
+                53
+              ],
+              "hit": [
+                17,
+                102
+              ]
+            },
+            {
+              "name": "Tree",
+              "kind": "game",
+              "category": "tree",
+              "world": [
+                3083,
+                3099
+              ],
+              "plane": 0,
+              "distance": 12,
+              "reachable": false,
+              "actions": [
+                "Chop down"
+              ],
+              "hull": [
+                525,
+                -5,
+                54,
+                48
+              ],
+              "hit": [
+                552,
+                19
+              ]
+            },
+            {
+              "name": "Tree",
+              "kind": "game",
+              "category": "tree",
+              "world": [
+                3077,
+                3103
+              ],
+              "plane": 0,
+              "distance": 18,
+              "reachable": false,
+              "actions": [
+                "Chop down"
+              ],
+              "hull": [
+                616,
+                138,
+                53,
+                31
+              ],
+              "hit": [
+                642,
+                153
+              ]
+            },
+            {
+              "name": "Tree",
+              "kind": "game",
+              "category": "tree",
+              "world": [
+                3076,
+                3100
+              ],
+              "plane": 0,
+              "distance": 19,
+              "reachable": false,
+              "actions": [
+                "Chop down"
+              ],
+              "hull": [
+                621,
+                89,
+                51,
+                29
+              ],
+              "hit": [
+                646,
+                103
+              ]
+            },
+            {
+              "name": "Oak tree",
+              "kind": "game",
+              "category": "tree",
+              "world": [
+                3075,
+                3108
+              ],
+              "plane": 0,
+              "distance": 20,
+              "reachable": false,
+              "actions": [
+                "Chop down"
+              ],
+              "hull": [
+                641,
+                233,
+                89,
+                64
+              ],
+              "hit": [
+                685,
+                265
+              ]
+            }
+          ],
+          "npcs": [],
+          "items": [],
+          "inventory": null
+        },
+        "summary": {
+          "session_state": "in_game",
+          "logged_in": true,
+          "player_world": [
+            3095,
+            3108
+          ],
+          "player_plane": 0,
+          "object_count": 10,
+          "reachable_object_count": 1,
+          "nearest_reachable_interactable": {
+            "name": "Door",
+            "kind": "wall",
+            "category": "door",
+            "world": [
+              3098,
+              3107
+            ],
+            "plane": 0,
+            "distance": 3,
+            "reachable": true,
+            "actions": [
+              "Open"
+            ],
+            "hull": [
+              175,
+              106,
+              24,
+              51
+            ],
+            "hit": [
+              187,
+              131
+            ]
+          },
+          "npc_count": 0,
+          "inventory": null
+        }
+      },
+      "provenance": {
+        "client": {
+          "hwnd": 38538416,
+          "title": "RuneLite - SuperHehe",
+          "pid": 40096,
+          "rect": [
+            354,
+            -1019,
+            1046,
+            534
+          ],
+          "character": "SuperHehe",
+          "label": "PID 40096 | RuneLite - SuperHehe | 1046x534"
+        },
+        "capture_read_only": true,
+        "feed_player_filter": "SuperHehe",
+        "sequence": 1
+      },
+      "signals": {
+        "env.session.logged_in": {
+          "value": true,
+          "confidence": 0.9
+        },
+        "env.session.state": "in_game",
+        "env.feed.available": true,
+        "env.player.world_x": 3095,
+        "env.player.world_y": 3108,
+        "env.player.plane": 0,
+        "env.objects.count": 10,
+        "env.objects.reachable.count": 1,
+        "env.npcs.count": 0,
+        "env.objects.nearest.name": "Door",
+        "env.objects.nearest.reachable": true,
+        "env.objects.nearest.distance": 3,
+        "env.objects.nearest.action": "Open",
+        "env.objects.nearest.world_x": 3098,
+        "env.objects.nearest.world_y": 3107
+      }
+    },
+    "envelope_payload_keys": [
+      "confidence",
+      "grounding",
+      "signals",
+      "spatial",
+      "world"
+    ]
+  }
+}
