@@ -28,7 +28,10 @@
       ],
       "sha256": "95f8192651fa16eaec0a3e33e187efc92aa8695497ea0469b99a2923e5e36fe9",
       "width": 535,
-      "height": 184
+      "height": 184,
+      "dialogue_panel_present": true,
+      "npc_dialogue_modal_present": false,
+      "modality_note": "Normal chatbox player/system messages; chat tab/scrollbar chrome visible, no NPC dialogue modal."
     },
     {
       "id": "chat_reach_fail",
@@ -47,7 +50,10 @@
       ],
       "sha256": "d07147a8566e0008a00bd4c38a3bb754a63d4ea252ad3b8f4b8c0675e75ebf16",
       "width": 535,
-      "height": 184
+      "height": 184,
+      "dialogue_panel_present": true,
+      "npc_dialogue_modal_present": false,
+      "modality_note": "Normal chatbox player/system messages; chat tab/scrollbar chrome visible, no NPC dialogue modal."
     }
   ]
 }

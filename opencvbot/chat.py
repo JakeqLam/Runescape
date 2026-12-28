@@ -56,6 +56,83 @@ def chat_region(
     return ox, oy + y1, ox + max(1, x2), oy + y2
 
 
+def _longest_mask_run(values: np.ndarray, threshold: float) -> tuple[int, int] | None:
+    best: tuple[int, int] | None = None
+    start: int | None = None
+    previous = -1
+    for index, value in enumerate(values):
+        if value >= threshold:
+            if start is None:
+                start = index
+            previous = index
+        elif start is not None:
+            if best is None or previous - start > best[1] - best[0]:
+                best = (start, previous)
+            start = None
+    if start is not None and (best is None or previous - start > best[1] - best[0]):
+        best = (start, previous)
+    return best
+
+
+def detect_chat_panel_rect(
+    frame: np.ndarray, *, crop_mode: bool = False
+) -> tuple[int, int, int, int] | None:
+    """Locate the parchment chatbox/dialogue panel as ``(x1, y1, x2, y2)``.
+
+    Works for fixed-classic, resizable and sidebar-inclusive captures.  Full
+    frames are first constrained to the layout's chatbox zone so parchment
+    world terrain elsewhere cannot be mistaken for the panel.
+    """
+    if not isinstance(frame, np.ndarray) or frame.ndim != 3 or frame.shape[2] != 3:
+        raise ValueError("frame must be a BGR numpy array of shape (h, w, 3)")
+    height, width = frame.shape[:2]
+    if height < 80 or width < 120:
+        return None
+    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+    mask = (
+        (hsv[..., 0] >= 10)
+        & (hsv[..., 0] <= 40)
+        & (hsv[..., 1] >= 15)
+        & (hsv[..., 1] <= 150)
+        & (hsv[..., 2] >= 105)
+    )
+    if crop_mode:
+        search_left, search_top, search_right, search_bottom = 0, 0, width, height
+    else:
+        chat_left, chat_top, chat_right, chat_bottom = chat_region(
+            width, height, "auto"
+        )
+        search_left = max(0, int(chat_left) - 4)
+        search_top = max(0, int(chat_top) - 8)
+        search_right = min(width, int(chat_right) + 8)
+        search_bottom = min(height, int(chat_bottom) + 12)
+    search = mask[search_top:search_bottom, search_left:search_right]
+    search_height, search_width = search.shape[:2]
+    if search_width <= 0 or search_height <= 0:
+        return None
+    row_run = _longest_mask_run(search.sum(axis=1), max(12, int(search_width * 0.15)))
+    if row_run is None:
+        return None
+    y1, y2 = row_run
+    if y2 - y1 + 1 < max(24, int(search_height * 0.12)):
+        return None
+    column_run = _longest_mask_run(
+        search[y1 : y2 + 1].sum(axis=0),
+        max(8, int((y2 - y1 + 1) * 0.15)),
+    )
+    if column_run is None:
+        return None
+    x1, x2 = column_run
+    if x2 - x1 + 1 < max(100, int(search_width * 0.25)):
+        return None
+    return (
+        int(x1 + search_left),
+        int(y1 + search_top),
+        int(x2 + 1 + search_left),
+        int(y2 + 1 + search_top),
+    )
+
+
 def newest_lines_region(
     width: int,
     height: int,

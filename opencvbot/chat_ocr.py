@@ -81,66 +81,13 @@ def pad_glyph(mask: np.ndarray, offset: int = CANVAS_OFFSET) -> np.ndarray:
     return canvas
 
 
-def _parchment_mask(frame: np.ndarray) -> np.ndarray:
-    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
-    return (
-        (hsv[..., 0] >= 10)
-        & (hsv[..., 0] <= 40)
-        & (hsv[..., 1] >= 15)
-        & (hsv[..., 1] <= 150)
-        & (hsv[..., 2] >= 105)
-    )
-
-
 def detect_panel_rect(
     frame: np.ndarray, *, crop_mode: bool = False
 ) -> tuple[int, int, int, int] | None:
     """Locate the parchment chatbox/dialogue panel (x1, y1, x2, y2)."""
-    if not isinstance(frame, np.ndarray) or frame.ndim != 3 or frame.shape[2] != 3:
-        raise ValueError("frame must be a BGR numpy array of shape (h, w, 3)")
-    height, width = frame.shape[:2]
-    if height < 80 or width < 120:
-        return None
-    mask = _parchment_mask(frame)
-    search_width = width if crop_mode else int(width * 0.75)
-    search_top = 0 if crop_mode else int(height * 0.35)
-    if search_width <= 0 or search_top >= height:
-        return None
-    search = mask[search_top:, :search_width]
+    from opencvbot.chat import detect_chat_panel_rect
 
-    def longest_run(values: np.ndarray, threshold: float) -> tuple[int, int] | None:
-        best: tuple[int, int] | None = None
-        start: int | None = None
-        previous = -1
-        for index, value in enumerate(values):
-            if value >= threshold:
-                if start is None:
-                    start = index
-                previous = index
-            elif start is not None:
-                if best is None or previous - start > best[1] - best[0]:
-                    best = (start, previous)
-                start = None
-        if start is not None and (best is None or previous - start > best[1] - best[0]):
-            best = (start, previous)
-        return best
-
-    row_run = longest_run(search.sum(axis=1), max(12, int(search_width * 0.15)))
-    if row_run is None:
-        return None
-    y1, y2 = row_run
-    if y2 - y1 + 1 < max(30, int(height * 0.06)):
-        return None
-    column_run = longest_run(
-        search[y1 : y2 + 1].sum(axis=0),
-        max(8, int((y2 - y1 + 1) * 0.15)),
-    )
-    if column_run is None:
-        return None
-    x1, x2 = column_run
-    if x2 - x1 + 1 < max(100, int(width * 0.25)):
-        return None
-    return (int(x1), int(y1 + search_top), int(x2 + 1), int(y2 + 1 + search_top))
+    return detect_chat_panel_rect(frame, crop_mode=crop_mode)
 
 
 def _peak_rows(histogram: dict[int, int]) -> list[int]:

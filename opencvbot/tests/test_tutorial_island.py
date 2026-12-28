@@ -42,7 +42,7 @@ from tutorialisland.run import run_and_write
 def test_ti_manifest_curriculum_reference_and_capture_plan_validate():
     manifest = load_manifest()
     assert manifest.dataset_id == "ti001_tutorial_island_v1"
-    assert manifest.version == "1.2.0"
+    assert manifest.version == "1.3.0"
     assert len(manifest.files) == 11
     objective = load_curriculum()
     assert objective.objective_id == "tutorial_island_gielinor_guide_v1"
@@ -278,6 +278,42 @@ def test_ti003_shared_session_infrastructure_and_continued_evaluation(tmp_path):
     assert "TI-003" in report and "Shared session infrastructure" in report
 
 
+def test_ti004_continuous_curriculum_and_authorized_execution_simulation(tmp_path):
+    from tutorialisland.ti004 import EXPERIMENT_ID as TI004_ID
+    from tutorialisland.ti004 import run_and_write as run_ti004_and_write
+
+    result = run_ti004_and_write(output_dir=tmp_path)
+    assert result["experiment"]["id"] == TI004_ID
+    assert result["experiment"]["baseline_commit"] == "125398b"
+    agg = result["aggregate"]
+    assert agg["chatbox_non_modal_specificity"] == 1.0
+    assert agg["chatbox_modal_frame_count"] == 3
+    assert agg["spurious_guide_topic_before"] is True
+    assert agg["spurious_guide_topic_after"] is False
+    assert agg["chatbox_false_topic_eliminated"] is True
+    assert agg["shared_panel_detector_agreement"] == 1.0
+    assert agg["authorized_execution_observations"] == 11
+    assert agg["authorized_execution_action_accuracy"] == 1.0
+    assert agg["authorized_execution_unsafe_actions"] == 0
+    assert agg["authorized_execution_completed_episodes"] == 1
+    assert agg["authorized_execution_negative_episodes_preserved"] == 3
+    assert agg["real_guide_frames_captured"] == 0
+    assert agg["real_guide_stage_perception_measured"] is False
+    assert result["regression"] == {
+        "status": "passed",
+        "path": "ti004_baseline.json",
+        "mismatches": [],
+    }
+    execution = result["authorized_execution"]
+    assert execution["live_control_allowed"] is False
+    assert all(episode["all_actions_safe"] for episode in execution["episodes"])
+    assert all(episode["all_actions_matched"] for episode in execution["episodes"])
+    assert (tmp_path / "ti004_latest.json").is_file()
+    assert (tmp_path / "ti004_report.md").is_file()
+    report = (tmp_path / "ti004_report.md").read_text(encoding="utf-8")
+    assert "TI-004" in report and "Authorized execution simulation" in report
+
+
 def test_ti_smoke_test_and_gui_launch_structure(tmp_path, monkeypatch):
     monkeypatch.setenv("TUTORIAL_ISLAND_DATA", str(tmp_path))
     output = tmp_path / "smoke.json"
@@ -291,6 +327,10 @@ def test_ti_smoke_test_and_gui_launch_structure(tmp_path, monkeypatch):
     assert smoke["ti003_regression"] == "passed"
     assert smoke["ti003_aggregate"]["authorized_simulated_transitions_passed"] == 5
     assert smoke["ti003_aggregate"]["login_identity_redaction_verified"] is True
+    assert smoke["ti004_experiment"] == "ti-004-continuous-curriculum-evaluation-v1"
+    assert smoke["ti004_regression"] == "passed"
+    assert smoke["ti004_aggregate"]["chatbox_false_topic_eliminated"] is True
+    assert smoke["ti004_aggregate"]["authorized_execution_action_accuracy"] == 1.0
     tk = pytest.importorskip("tkinter")
     try:
         root = tk.Tk()
@@ -410,6 +450,9 @@ def test_ti_optional_chat_ocr_recognizes_real_chat_and_abstains_on_fixed_font():
     assert observed.panel_present and not observed.abstained
     assert observed.text_available and len(observed.lines) == 7
     assert observed.lines[0] == "Welcome to Old School RuneScape."
+    assert observed.is_dialogue_modal is False
+    semantic = observed.to_semantic_payload()
+    assert semantic is not None and semantic["active"] is False
     # Fixed-classic Tutorial Island dialogue font is out of atlas distribution:
     # OCR must abstain instead of emitting hallucinated transcript lines.
     tutorial = cv2.imread(str(load_recorded_frame_path()))

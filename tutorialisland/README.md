@@ -28,6 +28,21 @@ Standalone Tutorial Island application. Live observation is read-only; the only 
   manifest v1.2.0). Real Gielinor Guide welcome/experience/settings frames are
   still required; the capture plan remains blocked.
 
+## TI-004 continuous curriculum additions (2026-12-28)
+
+- Normal chatbox chrome is distinguished from NPC dialogue modals: normal
+  system/player chat OCR produces non-active dialogue and cannot falsely match
+  Gielinor Guide topics (real-frame spurious `guide_welcome` topic eliminated).
+- Shared panel detection consolidated in `opencvbot.chat.detect_chat_panel_rect`
+  and used by QH-002 observer, ChatOcr and atlas builder.
+- Added offline `tutorialisland/execution.py` action-intent planner and
+  `--run-ti004`; authorized simulation scores 11/11 expected safe actions (0
+  unsafe), full-success completed and negative episodes fail closed.
+- Real chatbox calibration frames are annotated with explicit non-modal chatbox
+  modality in manifest v1.3.0 (11 hash-verified files).
+- Real Gielinor Guide capture remains blocked by SuperHehe being at the login
+  screen; see `docs/research/ti-004-continuous-curriculum.md`.
+
 ## TI-003 shared session additions (2026-12-28)
 
 - Shared `opencvbot/session.py` is now the single source of truth for auth

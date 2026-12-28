@@ -78,6 +78,29 @@ def smoke_test(output_path: str | None = None) -> int:
             payload["ti003_error"] = f"{type(exc).__name__}: {exc}"
             payload["ok"] = False
         try:
+            from tutorialisland.ti004 import run_and_write as run_ti004
+
+            ti004 = run_ti004(output_dir=data_dir() / "benchmark")
+            ti004_agg = ti004["aggregate"]
+            payload["ti004_experiment"] = ti004["experiment"]["id"]
+            payload["ti004_aggregate"] = ti004_agg
+            payload["ti004_regression"] = ti004.get("regression", {}).get("status")
+            payload["ok"] = bool(
+                payload["ok"]
+                and ti004_agg["chatbox_false_topic_eliminated"]
+                and ti004_agg["chatbox_non_modal_specificity"] == 1.0
+                and ti004_agg["shared_panel_detector_agreement"] == 1.0
+                and ti004_agg["authorized_execution_action_accuracy"] == 1.0
+                and ti004_agg["authorized_execution_unsafe_actions"] == 0
+                and ti004_agg["authorized_execution_completed_episodes"] == 1
+                and ti004_agg["authorized_execution_negative_episodes_preserved"] == 3
+                and ti004.get("regression", {}).get("status")
+                in {"passed", "baseline_created"}
+            )
+        except Exception as exc:  # noqa: BLE001 - smoke must report failures
+            payload["ti004_error"] = f"{type(exc).__name__}: {exc}"
+            payload["ok"] = False
+        try:
             import tkinter  # noqa: F401
 
             from tutorialisland import gui as _gui  # noqa: F401
@@ -229,6 +252,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Run TI-003 shared-session evaluation and exit",
     )
     parser.add_argument(
+        "--run-ti004",
+        action="store_true",
+        help="Run TI-004 continuous curriculum/execution evaluation and exit",
+    )
+    parser.add_argument(
         "--capture-window",
         action="store_true",
         help="Capture and record one read-only live RuneLite frame, then exit",
@@ -294,6 +322,21 @@ def main(argv: list[str] | None = None) -> int:
         from tutorialisland.ti003 import run_and_write as run_ti003
 
         result = run_ti003()
+        print(
+            json.dumps(
+                {
+                    "experiment": result["experiment"]["id"],
+                    "aggregate": result["aggregate"],
+                    "regression": result.get("regression", {}).get("status"),
+                },
+                indent=2,
+            )
+        )
+        return 0
+    if args.run_ti004:
+        from tutorialisland.ti004 import run_and_write as run_ti004
+
+        result = run_ti004()
         print(
             json.dumps(
                 {

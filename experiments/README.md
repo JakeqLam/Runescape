@@ -38,6 +38,9 @@ Experiment ledger records QH experiments live locally in `logs/experiments.jsonl
   `../docs/research/ti-002-quest-helper-integration.md`.
 - TI-003 adds shared session infrastructure evaluation (`benchmark/ti003_*`) and
   updated panel geometry measurement; see `../docs/research/ti-003-shared-session.md`.
+- TI-004 adds continuous curriculum evaluation (`benchmark/ti004_*`) for
+  chatbox-vs-modal false-topic safety and authorized action execution
+  simulation; see `../docs/research/ti-004-continuous-curriculum.md`.
 - Tests: `../opencvbot/tests/test_tutorial_island.py`. See `../tutorialisland/README.md` and
   `../docs/research/ti-001-quest-helper-discovery.md`.
 

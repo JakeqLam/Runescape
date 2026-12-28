@@ -49,83 +49,53 @@ def _parchment_fraction(frame: np.ndarray, region: Rect) -> float:
     return float(mask.mean())
 
 
-def _longest_mask_run(values: np.ndarray, threshold: float) -> tuple[int, int] | None:
-    best: tuple[int, int] | None = None
-    start: int | None = None
-    previous = -1
-    for index, value in enumerate(values):
-        if value >= threshold:
-            if start is None:
-                start = index
-            previous = index
-        elif start is not None:
-            if best is None or previous - start > best[1] - best[0]:
-                best = (start, previous)
-            start = None
-    if start is not None and (best is None or previous - start > best[1] - best[0]):
-        best = (start, previous)
-    return best
-
-
 def detect_dialogue_panel_rect(
     frame: np.ndarray, *, crop_mode: bool = False
 ) -> Rect | None:
-    """Locate the parchment dialogue/chat panel rectangle in a frame.
+    """Locate the parchment dialogue/chat panel rectangle in a frame."""
+    from opencvbot.chat import detect_chat_panel_rect
 
-    The detector uses colour runs rather than a fixed layout so it works for
-    fixed-classic, resizable and sidebar-inclusive captures.  It searches only
-    the lower-left viewport region and returns ``None`` when no plausible panel
-    is visible (for example on a login screen).
+    rect = detect_chat_panel_rect(frame, crop_mode=crop_mode)
+    return Rect(*rect) if rect is not None else None
+
+
+def _has_chatbox_message_chrome(
+    frame: np.ndarray, panel_rect: Rect, *, crop_mode: bool
+) -> bool:
+    """Return True when explicit normal-chatbox tabs/scrollbar chrome is visible.
+
+    NPC dialogue modals replace the normal chatbox without the chat filter tab
+    bar/scrollbar.  Detecting the chrome lets normal player/system chat
+    messages be marked non-modal rather than treated as active NPC dialogue.
+    Unknown/modal layouts are left unclassified (caller keeps ``None``).
     """
-    if not isinstance(frame, np.ndarray) or frame.ndim != 3 or frame.shape[2] != 3:
-        raise ValueError("frame must be a BGR numpy array of shape (h, w, 3)")
     height, width = frame.shape[:2]
-    if height < 80 or width < 120:
-        return None
-    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
-    mask = (
-        (hsv[..., 0] >= 10)
-        & (hsv[..., 0] <= 40)
-        & (hsv[..., 1] >= 15)
-        & (hsv[..., 1] <= 150)
-        & (hsv[..., 2] >= 105)
+    x1, y1, x2, y2 = (
+        panel_rect.x1,
+        panel_rect.y1,
+        panel_rect.x2,
+        panel_rect.y2,
     )
-    if crop_mode:
-        search_left, search_top, search_right, search_bottom = 0, 0, width, height
-    else:
-        # Restrict to the layout's chatbox zone so parchment-coloured world
-        # terrain elsewhere cannot be mistaken for the dialogue panel.
-        chat_left, chat_top, chat_right, chat_bottom = chat_region(
-            width, height, "auto"
-        )
-        search_left = max(0, int(chat_left) - 4)
-        search_top = max(0, int(chat_top) - 8)
-        search_right = min(width, int(chat_right) + 8)
-        search_bottom = min(height, int(chat_bottom) + 12)
-    search = mask[search_top:search_bottom, search_left:search_right]
-    search_height, search_width = search.shape[:2]
-    if search_width <= 0 or search_height <= 0:
-        return None
-    row_threshold = max(12, int(search_width * 0.15))
-    row_run = _longest_mask_run(search.sum(axis=1), row_threshold)
-    if row_run is None:
-        return None
-    y1, y2 = row_run
-    if y2 - y1 + 1 < max(24, int(search_height * 0.12)):
-        return None
-    column_threshold = max(8, int((y2 - y1 + 1) * 0.15))
-    column_run = _longest_mask_run(search[y1 : y2 + 1].sum(axis=0), column_threshold)
-    if column_run is None:
-        return None
-    x1, x2 = column_run
-    if x2 - x1 + 1 < max(100, int(search_width * 0.25)):
-        return None
-    return Rect(
-        int(x1 + search_left),
-        int(y1 + search_top),
-        int(x2 + 1 + search_left),
-        int(y2 + 1 + search_top),
-    )
+    if not crop_mode:
+        strip_top = max(0, min(height, y2))
+        strip_bottom = max(strip_top, min(height, y2 + 28))
+        if strip_bottom - strip_top >= 8 and x2 > x1:
+            strip = frame[strip_top:strip_bottom, x1:x2]
+            hsv = cv2.cvtColor(strip, cv2.COLOR_BGR2HSV)
+            dark_fraction = float((hsv[..., 2] < 100).mean())
+            if dark_fraction >= 0.60:
+                return True
+    # Normal chatbox scrollbar: a dark vertical strip immediately right of the
+    # parchment panel.  Dialogue modals do not show this scrollbar.
+    right_left = max(0, min(width, x2))
+    right_right = max(right_left, min(width, x2 + 32))
+    if right_right - right_left >= 8 and y2 > y1:
+        strip = frame[y1:y2, right_left:right_right]
+        hsv = cv2.cvtColor(strip, cv2.COLOR_BGR2HSV)
+        dark_fraction = float((hsv[..., 2] < 100).mean())
+        if dark_fraction >= 0.40:
+            return True
+    return False
 
 
 class DialogueObserver:
@@ -177,7 +147,21 @@ class DialogueObserver:
             diagnostics_rect = f"panel_rect={panel_rect.to_list()}"
         else:
             diagnostics_rect = "panel_rect_not_detected"
-        diagnostics: list[str] = [diagnostics_rect]
+        is_dialogue_modal = (
+            False
+            if panel_present
+            and panel_rect is not None
+            and _has_chatbox_message_chrome(frame, panel_rect, crop_mode=crop_mode)
+            else None
+        )
+        diagnostics: list[str] = [
+            diagnostics_rect,
+            (
+                "chatbox_message_chrome_detected"
+                if is_dialogue_modal is False
+                else "dialogue_modal_status_unknown"
+            ),
+        ]
         matched_templates: list[str] = []
         recognized_messages: list[str] = []
         if panel_present:
@@ -244,7 +228,7 @@ class DialogueObserver:
         return DialogueObservation(
             available=bool(panel_present),
             panel_present=bool(panel_present),
-            is_dialogue_modal=None,
+            is_dialogue_modal=is_dialogue_modal,
             text_available=bool(recognized_messages) or bool(ocr_lines),
             recognized_messages=tuple(recognized_messages),
             matched_templates=tuple(matched_templates),

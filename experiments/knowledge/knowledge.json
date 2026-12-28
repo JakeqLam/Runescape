@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-28T04:20:00Z",
+  "updated_at": "2026-12-28T05:10:00Z",
   "entries": [
     {
       "id": "RF-001",
@@ -3514,6 +3514,150 @@
       ],
       "created_at": "2026-12-28T04:20:00Z",
       "updated_at": "2026-12-28T04:20:00Z"
+    },
+    {
+      "id": "TI4-RF-001",
+      "type": "research_finding",
+      "title": "Real Tutorial Island progression remains blocked with SuperHehe at the Play Now screen; existing real TI and chatbox frames are the only available visual evidence",
+      "evidence_kind": "observation",
+      "status": "supported",
+      "observation": "Read-only live inspection found RuneLite - SuperHehe (PID 40096) logged out: earlier at play_now/logged_out, and at the final frozen-exe check its window was off-screen (rect y=-1034) with shared session detection reporting disconnected/logged_out, while RuneLite - AzDestroy0r is logged in in another window; no real Gielinor Guide welcome/experience/settings frames were captured (new_real_guide_frames=0). Available real TI frames remain superhehe_001 post-guide Moving-on chat and redacted superhehe_login_001, plus real chatbox calibration frames.",
+      "statement": "TI-004 cannot measure real Gielinor Guide stage perception or progress the real curriculum until a human logs in and operates SuperHehe through the guide dialogue sequence.",
+      "interpretation": "Do not substitute simulation or chatbox fixtures for guide evidence; keep the capture CLI/GUI ready and request manual operation when the operator is available.",
+      "source_refs": [
+        "docs/research/ti-004-continuous-curriculum.md",
+        "experiments/tutorial_island/benchmark/ti004_latest.json",
+        "experiments/tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json"
+      ],
+      "experiment_refs": [
+        "ti-004-continuous-curriculum-evaluation-v1"
+      ],
+      "related": [
+        "TI4-LIM-001",
+        "TI3-LIM-001"
+      ],
+      "limitations": [
+        "Only one live client was at the login screen; operator gameplay timing is outside agent control.",
+        "No positive real NPC dialogue-modal frame exists for modal recall measurement."
+      ],
+      "created_at": "2026-12-28T05:10:00Z",
+      "updated_at": "2026-12-28T05:25:00Z"
+    },
+    {
+      "id": "TI4-VAL-001",
+      "type": "validated_finding",
+      "title": "Explicit normal-chatbox chrome detection eliminated a real false guide_welcome topic match from normal chat OCR",
+      "evidence_kind": "observation",
+      "status": "supported",
+      "observation": "On real chat_no_fail with real ChatOcr, keeping is_dialogue_modal unset (pre-TI-004 behavior) produced active dialogue and matched guide_welcome from the normal chat line 'Welcome to Old School RuneScape.'; after TI-004 chatbox chrome detection set is_dialogue_modal=False, semantic active became false and topics were empty. Non-modal specificity was 1.0 on 3 bundled real frames (superhehe_001 plus two chatbox fixtures); positive modal recall is unmeasured. Shared panel detector agreement across DialogueObserver/shared/ChatOcr was 1.0 on 3 frames.",
+      "statement": "Detecting explicit normal-chatbox chrome and marking it non-modal prevents ordinary system/player chat from being treated as active NPC dialogue or matching guide topics, while failing closed when modal status is unknown.",
+      "interpretation": "Keep chatbox messages as non-active chat observations; require real annotated NPC modal frames before enabling any positive modal claim or dialogue-topic recognition on fixed-font modals.",
+      "source_refs": [
+        "experiments/quest_grounding/dialogue.py",
+        "opencvbot/chat.py",
+        "experiments/tutorial_island/benchmark/ti004_latest.json",
+        "docs/research/ti-004-continuous-curriculum.md"
+      ],
+      "experiment_refs": [
+        "ti-004-continuous-curriculum-evaluation-v1"
+      ],
+      "related": [
+        "TI4-ADR-001",
+        "TI4-LIM-001"
+      ],
+      "limitations": [
+        "No real positive NPC dialogue modal frame was available; only non-modal specificity was measured.",
+        "Normal chatbox OCR still remains non-authoritative for quest topics and fixed-font dialogue OCR abstains."
+      ],
+      "created_at": "2026-12-28T05:10:00Z",
+      "updated_at": "2026-12-28T05:10:00Z"
+    },
+    {
+      "id": "TI4-VAL-002",
+      "type": "validated_finding",
+      "title": "Observation-grounded abstract execution planner achieved 11/11 expected safe actions and preserved all negative scenarios in authorized simulation",
+      "evidence_kind": "observation",
+      "status": "supported",
+      "observation": "On the four authorized simulation episodes (11 observations), plan_next_action matched 11/11 expected action kinds/targets, emitted 0 unsafe actions, completed the full-success episode only via the independent completion predicate, and preserved all 3 negative episodes (abstained dialogue, action-ack-only, reference-order mismatch) without false completion. All intents had live_control_allowed=false.",
+      "statement": "A conservative planner that acts only on verified world/entity/dialogue state can execute abstract actions in authorized simulation while refusing speculative choices, bypassing order, or treating acknowledgements as completion.",
+      "interpretation": "Retain the action-intent boundary for future execution work; require real guide observations before claiming live execution capability or advancing real curriculum.",
+      "source_refs": [
+        "tutorialisland/execution.py",
+        "tutorialisland/ti004.py",
+        "experiments/tutorial_island/benchmark/ti004_latest.json"
+      ],
+      "experiment_refs": [
+        "ti-004-continuous-curriculum-evaluation-v1"
+      ],
+      "related": [
+        "TI4-ADR-001",
+        "TI4-RF-001",
+        "TI4-LIM-001"
+      ],
+      "limitations": [
+        "Simulation observations are authorized semantic payloads, not real pixel perception evidence.",
+        "No live game actions are emitted; scripted episode advancement is not live-game execution proof."
+      ],
+      "created_at": "2026-12-28T05:10:00Z",
+      "updated_at": "2026-12-28T05:10:00Z"
+    },
+    {
+      "id": "TI4-ADR-001",
+      "type": "architectural_decision",
+      "title": "TI-004 keeps execution plans abstract/offline, unifies panel geometry in opencvbot.chat and treats normal chat as non-active dialogue",
+      "evidence_kind": "observation",
+      "status": "supported",
+      "observation": "Moved panel rectangle detection into opencvbot.chat.detect_chat_panel_rect and delegated QH-002 DialogueObserver and ChatOcr wrappers to it. Added tutorialisland/execution.py with ActionIntent/plan_next_action emitting observe/interact_npc/continue_dialogue/select_option/stop intents only (live_control_allowed false). DialogueObserver now sets is_dialogue_modal=False when explicit chat tabs/scrollbar chrome is detected and leaves unknown modal status None otherwise.",
+      "statement": "Reusable perception/planning improvements should remain fail-closed and decoupled from live input; shared geometry belongs in the common chat module while action intents stay offline until real evidence justifies live execution work.",
+      "interpretation": "Continue using abstract execution simulation to validate decision/action safety, and avoid duplicating UI geometry or adding speculative live-control layers.",
+      "source_refs": [
+        "opencvbot/chat.py",
+        "opencvbot/chat_ocr.py",
+        "tutorialisland/execution.py",
+        "experiments/quest_grounding/dialogue.py",
+        "docs/research/ti-004-continuous-curriculum.md"
+      ],
+      "experiment_refs": [],
+      "related": [
+        "TI4-VAL-001",
+        "TI4-VAL-002",
+        "TI4-LIM-001"
+      ],
+      "limitations": [
+        "No positive modal dataset exists to calibrate broader modal detection.",
+        "Abstract action intents are not wired to live mouse/keyboard input by design."
+      ],
+      "created_at": "2026-12-28T05:10:00Z",
+      "updated_at": "2026-12-28T05:10:00Z"
+    },
+    {
+      "id": "TI4-LIM-001",
+      "type": "known_limitation",
+      "title": "Real guide-stage perception and positive dialogue-modal recall remain unmeasured; manual SuperHehe gameplay is the immediate blocker",
+      "evidence_kind": "observation",
+      "status": "supported",
+      "observation": "SuperHehe remains logged out (earlier at Play Now; final check off-screen/disconnected); the capture plan requires real guide welcome/experience/settings/options/exit/negative frames. No positive real NPC dialogue-modal frames exist, and fixed-classic Tutorial Island serif dialogue OCR abstains OOD. TI-004 execution evidence is simulation-only with no live game control.",
+      "statement": "TI-004 demonstrates improved chat-topic safety and simulated action safety, but does not establish real Gielinor Guide perception, positive modal recognition, fixed-font dialogue OCR, or live execution.",
+      "interpretation": "Next meaningful step requires human-operated login and gameplay to Gielinor Guide; capture with --capture-window then annotate independently before training/evaluating fixed-font dialogue perception and progressing the real curriculum.",
+      "source_refs": [
+        "docs/research/ti-004-continuous-curriculum.md",
+        "experiments/tutorial_island/benchmark/ti004_latest.json",
+        "experiments/tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json"
+      ],
+      "experiment_refs": [
+        "ti-004-continuous-curriculum-evaluation-v1"
+      ],
+      "related": [
+        "TI4-RF-001",
+        "TI4-VAL-001",
+        "TI4-VAL-002"
+      ],
+      "limitations": [
+        "Requires user interaction/permissions for Jagex authentication and gameplay; the agent must not automate credentials or gameplay.",
+        "Fixed-font OCR and positive modal detection need new annotated real frames."
+      ],
+      "created_at": "2026-12-28T05:10:00Z",
+      "updated_at": "2026-12-28T05:25:00Z"
     }
   ]
 }

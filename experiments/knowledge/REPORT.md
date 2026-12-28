@@ -1,9 +1,9 @@
 # Offline CV Knowledge Report
 
 - **Schema version:** 1
-- **Updated:** 2026-12-28T04:20:00Z
-- **Entries:** 127 (research_finding=25, algorithm_description=12, hypothesis=6, validated_finding=23, failed_approach=9, known_limitation=17, architectural_decision=15, open_question=20)
-- **Experiments referenced:** color-distance-v1, color-generalization-v1, cooks-assistant-quest-harness-v1, crosscode-environment-observations-v1, crosscode-login-handler-v1, illumination-robustness-v1, opencvbot-target-lens-targeting-v1, quest-grounding-benchmark-v1, ti-001-runescape-guide-benchmark-v1, ti-002-tutorial-island-evaluation-v1, ti-003-shared-session-infrastructure-v1
+- **Updated:** 2026-12-28T05:10:00Z
+- **Entries:** 132 (research_finding=26, algorithm_description=12, hypothesis=6, validated_finding=25, failed_approach=9, known_limitation=18, architectural_decision=16, open_question=20)
+- **Experiments referenced:** color-distance-v1, color-generalization-v1, cooks-assistant-quest-harness-v1, crosscode-environment-observations-v1, crosscode-login-handler-v1, illumination-robustness-v1, opencvbot-target-lens-targeting-v1, quest-grounding-benchmark-v1, ti-001-runescape-guide-benchmark-v1, ti-002-tutorial-island-evaluation-v1, ti-003-shared-session-infrastructure-v1, ti-004-continuous-curriculum-evaluation-v1
 
 This registry separates observations from interpretations. Entries marked `validated_finding` must cite one or more persisted experiments; failed approaches and negative results are preserved.
 
@@ -238,6 +238,17 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Source refs:** `docs/research/ti-003-shared-session.md`, `opencvbot/login.py`, `opencvbot/session.py`, `opencvbot/win32.py`, `opencvbot/gui.py`
 - **Related:** `TI3-ADR-001`, `TI2-ADR-001`
 - **Limitations:** Audit was static plus existing offline tests; live Jagex credential UI remains manually operated and was not automated.
+
+### TI4-RF-001 — Real Tutorial Island progression remains blocked with SuperHehe at the Play Now screen; existing real TI and chatbox frames are the only available visual evidence
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** TI-004 cannot measure real Gielinor Guide stage perception or progress the real curriculum until a human logs in and operates SuperHehe through the guide dialogue sequence.
+- **Observation:** Read-only live inspection found RuneLite - SuperHehe (PID 40096) logged out: earlier at play_now/logged_out, and at the final frozen-exe check its window was off-screen (rect y=-1034) with shared session detection reporting disconnected/logged_out, while RuneLite - AzDestroy0r is logged in in another window; no real Gielinor Guide welcome/experience/settings frames were captured (new_real_guide_frames=0). Available real TI frames remain superhehe_001 post-guide Moving-on chat and redacted superhehe_login_001, plus real chatbox calibration frames.
+- **Interpretation:** Do not substitute simulation or chatbox fixtures for guide evidence; keep the capture CLI/GUI ready and request manual operation when the operator is available.
+- **Source refs:** `docs/research/ti-004-continuous-curriculum.md`, `experiments/tutorial_island/benchmark/ti004_latest.json`, `experiments/tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json`
+- **Experiment refs:** `ti-004-continuous-curriculum-evaluation-v1`
+- **Related:** `TI4-LIM-001`, `TI3-LIM-001`
+- **Limitations:** Only one live client was at the login screen; operator gameplay timing is outside agent control.; No positive real NPC dialogue-modal frame exists for modal recall measurement.
 
 ### XC-RF-001 — OpenCVBot login handler preserves the Vision Studio auth state machine while adapting observation and input ownership
 
@@ -586,6 +597,28 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Experiment refs:** `ti-003-shared-session-infrastructure-v1`
 - **Related:** `TI3-VAL-001`, `TI2-VAL-001`, `TI3-LIM-001`
 - **Limitations:** Manual bbox evaluation covers one real Tutorial Island frame; resizable fixture improvement is checked as plausible containment not yet an independently annotated IoU benchmark.; No fixed-classic dialogue text recognition is claimed.
+
+### TI4-VAL-001 — Explicit normal-chatbox chrome detection eliminated a real false guide_welcome topic match from normal chat OCR
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Detecting explicit normal-chatbox chrome and marking it non-modal prevents ordinary system/player chat from being treated as active NPC dialogue or matching guide topics, while failing closed when modal status is unknown.
+- **Observation:** On real chat_no_fail with real ChatOcr, keeping is_dialogue_modal unset (pre-TI-004 behavior) produced active dialogue and matched guide_welcome from the normal chat line 'Welcome to Old School RuneScape.'; after TI-004 chatbox chrome detection set is_dialogue_modal=False, semantic active became false and topics were empty. Non-modal specificity was 1.0 on 3 bundled real frames (superhehe_001 plus two chatbox fixtures); positive modal recall is unmeasured. Shared panel detector agreement across DialogueObserver/shared/ChatOcr was 1.0 on 3 frames.
+- **Interpretation:** Keep chatbox messages as non-active chat observations; require real annotated NPC modal frames before enabling any positive modal claim or dialogue-topic recognition on fixed-font modals.
+- **Source refs:** `experiments/quest_grounding/dialogue.py`, `opencvbot/chat.py`, `experiments/tutorial_island/benchmark/ti004_latest.json`, `docs/research/ti-004-continuous-curriculum.md`
+- **Experiment refs:** `ti-004-continuous-curriculum-evaluation-v1`
+- **Related:** `TI4-ADR-001`, `TI4-LIM-001`
+- **Limitations:** No real positive NPC dialogue modal frame was available; only non-modal specificity was measured.; Normal chatbox OCR still remains non-authoritative for quest topics and fixed-font dialogue OCR abstains.
+
+### TI4-VAL-002 — Observation-grounded abstract execution planner achieved 11/11 expected safe actions and preserved all negative scenarios in authorized simulation
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** A conservative planner that acts only on verified world/entity/dialogue state can execute abstract actions in authorized simulation while refusing speculative choices, bypassing order, or treating acknowledgements as completion.
+- **Observation:** On the four authorized simulation episodes (11 observations), plan_next_action matched 11/11 expected action kinds/targets, emitted 0 unsafe actions, completed the full-success episode only via the independent completion predicate, and preserved all 3 negative episodes (abstained dialogue, action-ack-only, reference-order mismatch) without false completion. All intents had live_control_allowed=false.
+- **Interpretation:** Retain the action-intent boundary for future execution work; require real guide observations before claiming live execution capability or advancing real curriculum.
+- **Source refs:** `tutorialisland/execution.py`, `tutorialisland/ti004.py`, `experiments/tutorial_island/benchmark/ti004_latest.json`
+- **Experiment refs:** `ti-004-continuous-curriculum-evaluation-v1`
+- **Related:** `TI4-ADR-001`, `TI4-RF-001`, `TI4-LIM-001`
+- **Limitations:** Simulation observations are authorized semantic payloads, not real pixel perception evidence.; No live game actions are emitted; scripted episode advancement is not live-game execution proof.
 
 ### VAL-001 — LAB gives the strongest aggregate mask accuracy; RGB is fastest
 
@@ -979,6 +1012,17 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Related:** `TI3-VAL-001`, `TI3-Q-001`, `TI2-LIM-001`
 - **Limitations:** Manual user interaction is genuinely required to log in/play; no automation of credentials or gameplay was added.; RuneLite UI/font changes could require updated login regions or OCR calibration.
 
+### TI4-LIM-001 — Real guide-stage perception and positive dialogue-modal recall remain unmeasured; manual SuperHehe gameplay is the immediate blocker
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** TI-004 demonstrates improved chat-topic safety and simulated action safety, but does not establish real Gielinor Guide perception, positive modal recognition, fixed-font dialogue OCR, or live execution.
+- **Observation:** SuperHehe remains logged out (earlier at Play Now; final check off-screen/disconnected); the capture plan requires real guide welcome/experience/settings/options/exit/negative frames. No positive real NPC dialogue-modal frames exist, and fixed-classic Tutorial Island serif dialogue OCR abstains OOD. TI-004 execution evidence is simulation-only with no live game control.
+- **Interpretation:** Next meaningful step requires human-operated login and gameplay to Gielinor Guide; capture with --capture-window then annotate independently before training/evaluating fixed-font dialogue perception and progressing the real curriculum.
+- **Source refs:** `docs/research/ti-004-continuous-curriculum.md`, `experiments/tutorial_island/benchmark/ti004_latest.json`, `experiments/tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json`
+- **Experiment refs:** `ti-004-continuous-curriculum-evaluation-v1`
+- **Related:** `TI4-RF-001`, `TI4-VAL-001`, `TI4-VAL-002`
+- **Limitations:** Requires user interaction/permissions for Jagex authentication and gameplay; the agent must not automate credentials or gameplay.; Fixed-font OCR and positive modal detection need new annotated real frames.
+
 ### XC-LIM-001 — Live end-to-end login/logout transitions and equivalent dual-implementation environments were not fully available
 
 - **Evidence kind:** `observation` | **Status:** `supported`
@@ -1135,6 +1179,16 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Source refs:** `docs/research/ti-003-shared-session.md`, `opencvbot/session.py`, `tutorialisland/gui.py`, `tutorialisland/capture.py`, `opencvbot/login.py`, `experiments/quest_grounding/world.py`
 - **Related:** `TI3-RF-001`, `TI3-VAL-001`, `TI3-LIM-001`
 - **Limitations:** Login automation remains user-initiated; live clicking was verified only through authorized simulation and frozen packaging checks, not by clicking the live account screen.; Redaction covers the observed Play Now character strip fraction; new UI layouts would need updated coverage.
+
+### TI4-ADR-001 — TI-004 keeps execution plans abstract/offline, unifies panel geometry in opencvbot.chat and treats normal chat as non-active dialogue
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Reusable perception/planning improvements should remain fail-closed and decoupled from live input; shared geometry belongs in the common chat module while action intents stay offline until real evidence justifies live execution work.
+- **Observation:** Moved panel rectangle detection into opencvbot.chat.detect_chat_panel_rect and delegated QH-002 DialogueObserver and ChatOcr wrappers to it. Added tutorialisland/execution.py with ActionIntent/plan_next_action emitting observe/interact_npc/continue_dialogue/select_option/stop intents only (live_control_allowed false). DialogueObserver now sets is_dialogue_modal=False when explicit chat tabs/scrollbar chrome is detected and leaves unknown modal status None otherwise.
+- **Interpretation:** Continue using abstract execution simulation to validate decision/action safety, and avoid duplicating UI geometry or adding speculative live-control layers.
+- **Source refs:** `opencvbot/chat.py`, `opencvbot/chat_ocr.py`, `tutorialisland/execution.py`, `experiments/quest_grounding/dialogue.py`, `docs/research/ti-004-continuous-curriculum.md`
+- **Related:** `TI4-VAL-001`, `TI4-VAL-002`, `TI4-LIM-001`
+- **Limitations:** No positive modal dataset exists to calibrate broader modal detection.; Abstract action intents are not wired to live mouse/keyboard input by design.
 
 ### XC-ADR-001 — Resolve auth canvas geometry from runtime feed/AWT child with heuristic fallback, and model legacy login choice explicitly
 
