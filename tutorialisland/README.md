@@ -28,6 +28,23 @@ Standalone Tutorial Island application. Live observation is read-only; the only 
   manifest v1.2.0). Real Gielinor Guide welcome/experience/settings frames are
   still required; the capture plan remains blocked.
 
+## TI-005 real session evidence and session-state fix (2026-12-28)
+
+- Live read-only SuperHehe Tutorial Island frames were collected through the
+  existing capture/observation recorder (`superhehe_002` full client,
+  `superhehe_003` held-out canvas; manifest v1.5.0, 21 hash-verified files) at
+  the post-guide `Moving on` / `guide_stage_exit` stage.
+- Fixed shared session/world perception: a warm-palette `warm_fraction` feature
+  + fallback now classifies fixed-classic Tutorial Island in-game frames as
+  `in_game`/`logged_in=true` (real in-game accuracy 0.6667 -> 1.0; held-out live
+  frame 0 -> 1.0; false logged-in claims 0).
+- On real live frames, QH-001 moved from `blocked_unknown` to `ready` at
+  `locate_gielinor_guide` with `world.logged_in=true`, 0 completion claims and
+  safe `observe` plans; dialogue OCR still abstains.
+- Real Gielinor Guide welcome/experience/settings frames remain missing and
+  guide-stage objective completion is not claimed; see
+  `docs/research/ti-005-real-session-evidence.md`.
+
 ## TI-004 continuous curriculum additions (2026-12-28)
 
 - Normal chatbox chrome is distinguished from NPC dialogue modals: normal
@@ -38,6 +55,7 @@ Standalone Tutorial Island application. Live observation is read-only; the only 
 - Added offline `tutorialisland/execution.py` action-intent planner and
   `--run-ti004`; authorized simulation scores 11/11 expected safe actions (0
   unsafe), full-success completed and negative episodes fail closed.
+- CLI also exposes `--run-ti005` for the real-session evidence evaluation.
 - Real chatbox calibration frames are annotated with explicit non-modal chatbox
   modality in manifest v1.3.0 (11 hash-verified files).
 - Real Gielinor Guide capture remains blocked by SuperHehe being at the login

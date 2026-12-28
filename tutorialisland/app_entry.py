@@ -101,6 +101,34 @@ def smoke_test(output_path: str | None = None) -> int:
             payload["ti004_error"] = f"{type(exc).__name__}: {exc}"
             payload["ok"] = False
         try:
+            from tutorialisland.ti005 import run_and_write as run_ti005
+
+            ti005 = run_ti005(output_dir=data_dir() / "benchmark")
+            ti005_agg = ti005["aggregate"]
+            payload["ti005_experiment"] = ti005["experiment"]["id"]
+            payload["ti005_aggregate"] = ti005_agg
+            payload["ti005_regression"] = ti005.get("regression", {}).get("status")
+            payload["ok"] = bool(
+                payload["ok"]
+                and ti005_agg["real_logged_in_accuracy_after"] == 1.0
+                and ti005_agg["real_false_logged_in_claims"] == 0
+                and ti005_agg["held_out_logged_in_accuracy_after"] == 1.0
+                and ti005_agg["live_world_known_after_rate"] == 1.0
+                and ti005_agg["live_qh_ready_after_rate"] == 1.0
+                and ti005_agg["live_objective_completion_claims"] == 0
+                and ti005_agg["live_safe_plan_rate"] == 1.0
+                and ti005_agg["authorized_simulation_action_accuracy"] == 1.0
+                and ti005_agg["authorized_simulation_unsafe_actions"] == 0
+                and ti005_agg["authorized_simulation_completed_episodes"] == 1
+                and ti005_agg["authorized_simulation_negative_episodes_preserved"] == 3
+                and ti005_agg["real_guide_stage_objective_completion_verified"] is False
+                and ti005.get("regression", {}).get("status")
+                in {"passed", "baseline_created"}
+            )
+        except Exception as exc:  # noqa: BLE001 - smoke must report failures
+            payload["ti005_error"] = f"{type(exc).__name__}: {exc}"
+            payload["ok"] = False
+        try:
             import tkinter  # noqa: F401
 
             from tutorialisland import gui as _gui  # noqa: F401
@@ -257,6 +285,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Run TI-004 continuous curriculum/execution evaluation and exit",
     )
     parser.add_argument(
+        "--run-ti005",
+        action="store_true",
+        help="Run TI-005 real Tutorial Island session-evidence evaluation and exit",
+    )
+    parser.add_argument(
         "--capture-window",
         action="store_true",
         help="Capture and record one read-only live RuneLite frame, then exit",
@@ -337,6 +370,21 @@ def main(argv: list[str] | None = None) -> int:
         from tutorialisland.ti004 import run_and_write as run_ti004
 
         result = run_ti004()
+        print(
+            json.dumps(
+                {
+                    "experiment": result["experiment"]["id"],
+                    "aggregate": result["aggregate"],
+                    "regression": result.get("regression", {}).get("status"),
+                },
+                indent=2,
+            )
+        )
+        return 0
+    if args.run_ti005:
+        from tutorialisland.ti005 import run_and_write as run_ti005
+
+        result = run_ti005()
         print(
             json.dumps(
                 {

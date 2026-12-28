@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "dataset_id": "ti005_superhehe_live_recorded_v1",
+  "version": "1.0.0",
+  "description": "Real read-only RuneLite - SuperHehe live canvas capture (765x503 fixed-classic canvas) during a user-operated Tutorial Island session at the post-Gielinor-Guide 'Moving on' stage. Captured after TI-005 session-detector fix as held-out real evidence; not synthetic.",
+  "provenance": {
+    "source_window": "RuneLite - SuperHehe",
+    "window_pid": 40096,
+    "capture_method": "python -m tutorialisland --capture-window --pid 40096 --title SuperHehe (read-only PrintWindow canvas crop; recorded by existing TutorialIsland observation recorder)",
+    "captured_local_date": "2026-12-28",
+    "read_only": true,
+    "manual_semantic_input_used": false,
+    "notes": "Fresh live canvas capture taken after the TI-005 detector change and held out from threshold design; still the same post-guide Moving on Tutorial Island stage. No automated input was sent."
+  },
+  "frames": [
+    {
+      "id": "superhehe_003",
+      "path": "superhehe_003.png",
+      "sha256": "56dd19385fb544385f3efaa346b8e2d2c63ee1ce60449c29eae5b1cbe9f0d9c3",
+      "width": 765,
+      "height": 503,
+      "annotations": {
+        "stage": "tutorial_after_gielinor_guide_moving_on",
+        "capture_plan_frame_id": "guide_stage_exit",
+        "evaluation_role": "held_out_real_live_frame_captured_after_ti005_fix",
+        "dialogue_panel_present": true,
+        "dialogue_panel_bbox_manual": [
+          8,
+          345,
+          514,
+          475
+        ],
+        "dialogue_modality_manual": "chatbox_message_not_npc_modal",
+        "dialogue_text_manual": [
+          "Moving on",
+          "It's time to meet your first instructor. To continue, all you need to do is click on the door. It's indicated by a flashing yellow arrow. Remember, you can use your arrow keys to rotate the camera."
+        ],
+        "dialogue_options_manual": [],
+        "controls_guide_present": true,
+        "quest_helper_sidebar_present": false,
+        "inventory_panel_open": false,
+        "logged_in_manual": true,
+        "world_visual_state_manual": "in_game",
+        "notes": "Held-out real live Tutorial Island canvas capture at the post-guide Moving on stage; verified manually against the raw frame. Not a Gielinor Guide welcome/experience/settings frame."
+      }
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 `knowledge.json` is the persistent, machine-validated research memory reconciled from the archived
 `POC/experiments/knowledge/` registry (80 entries), the relocated 18 `QH-*` entries created for
-QH-001, 9 QH-002 grounded-observation entries (`QH2-*`), 7 TI-001 entries (`TI-*`), 7 TI-002 entries (`TI2-*`), 6 TI-003 entries (`TI3-*`) and 5 TI-004 entries (`TI4-*`), for **132 entries** total; `REPORT.md`
+QH-001, 9 QH-002 grounded-observation entries (`QH2-*`), 7 TI-001 entries (`TI-*`), 7 TI-002 entries (`TI2-*`), 6 TI-003 entries (`TI3-*`), 5 TI-004 entries (`TI4-*`) and 5 TI-005 entries (`TI5-*`), for **137 entries** total; `REPORT.md`
 is generated from it. `discover_experiment_ids()` scans the active root `experiments/` tree plus
 archived `POC/experiments/` read-only so historical entries keep validating against their immutable
 persisted results.

@@ -49,6 +49,13 @@ EXPLICIT_VISUAL_STATES = frozenset(
     {"play_now", "disconnected", "lobby", "logout_panel", "in_game"}
 )
 
+# An OSRS in-game canvas is dominated by the warm/green world palette (grass,
+# earth, stone, wood), including fixed-classic Tutorial Island rooms where the
+# legacy yellow-region threshold can be absent.  Real login/choice/disconnect
+# screens are predominantly cool/desaturated blue-grey art.
+IN_GAME_WARM_FRACTION = 0.35
+IN_GAME_MIN_BRIGHTNESS = 40.0
+
 STATE_CONFIDENCE = {
     "in_game": 0.9,
     "logout_panel": 0.8,
@@ -138,11 +145,15 @@ def screen_features(
     """Return compact colour-region features used by :func:`detect_auth_state`."""
     cw = int(canvas_width) if canvas_width is not None else detect_canvas_width(image)
     cw = max(1, min(cw, int(image.shape[1])))
+    canvas_hsv = cv2.cvtColor(image[:, :cw], cv2.COLOR_BGR2HSV)
+    hue = canvas_hsv[:, :, 0]
+    sat = canvas_hsv[:, :, 1]
+    val = canvas_hsv[:, :, 2]
+    warm_fraction = float(((hue >= 8) & (hue <= 90) & (sat >= 60) & (val >= 40)).mean())
     return {
         "canvas_width": cw,
-        "mean_brightness": round(
-            float(cv2.cvtColor(image[:, :cw], cv2.COLOR_BGR2HSV)[:, :, 2].mean()), 1
-        ),
+        "mean_brightness": round(float(val.mean()), 1),
+        "warm_fraction": round(warm_fraction, 4),
         **{
             name: _region_fractions(image, cw, region)
             for name, region in REGIONS.items()
@@ -174,12 +185,26 @@ def _auth_state_from_features(features: dict[str, Any]) -> str:
         and play["red"] < 0.05
         and lobby["red"] < 0.05
         and logout["red"] < 0.05
+        and play["yellow"] >= 0.01
+        and play["white"] < 0.01
+        and lobby["white"] >= 0.05
     ):
         # Legacy RuneLite login choice (New User / Existing User) is bright
         # with yellow header text but no white Play Now button.  It is not a
         # connecting state; Jagex-account auth or manual credentials are needed.
-        if play["yellow"] >= 0.01 and play["white"] < 0.01 and lobby["white"] >= 0.05:
-            return "login_choice"
+        return "login_choice"
+    if (
+        logout["red"] < 0.20
+        and features.get("warm_fraction", 0.0) >= IN_GAME_WARM_FRACTION
+        and features["mean_brightness"] >= IN_GAME_MIN_BRIGHTNESS
+    ):
+        return "in_game"
+    if (
+        features["mean_brightness"] >= 60
+        and play["red"] < 0.05
+        and lobby["red"] < 0.05
+        and logout["red"] < 0.05
+    ):
         return "connecting"
     return "unknown"
 

@@ -92,5 +92,25 @@
       "quest/stage ground truth"
     ]
   },
-  "blocking_reason": "Repository has one real post-guide SuperHehe frame but no real annotated frames covering the Gielinor Guide welcome/experience/settings dialogue sequence."
+  "blocking_reason": "Real Tutorial Island post-guide guide_stage_exit frames are now captured (superhehe_001/002/003), but real annotated Gielinor Guide in-world/welcome/experience/settings/ambiguous frames remain missing because the user-operated SuperHehe session was already past the guide dialogues; those guide-dialogue frames are still required before real guide-stage perception/completion can be measured.",
+  "captured_evidence": [
+    {
+      "frame_id": "guide_stage_exit",
+      "status": "captured_real_live_post_guide_exit",
+      "frames": [
+        "superhehe_001",
+        "superhehe_002",
+        "superhehe_003"
+      ],
+      "captured_local_date": "2026-12-28",
+      "notes": "Real Tutorial Island post-guide Moving on instructions/door frames with manual annotations; user-operated session was already past the guide dialogues when live capture became available."
+    }
+  ],
+  "remaining_missing_frames": [
+    "guide_in_world",
+    "guide_welcome_dialogue",
+    "guide_experience_question",
+    "guide_settings_briefing",
+    "guide_ambiguous_negative"
+  ]
 }
