@@ -71,6 +71,52 @@ def test_verifier_accepts_goblin_tooltip_strip() -> None:
     assert generic.matched and generic.label in {"attack", "goblin"}
 
 
+def test_scaled_ui_live_goblin_tooltip_matches_in_both_axes() -> None:
+    # Real capture at 137% display/stretched interface scaling: the tooltip is
+    # ~1.4x larger than the reference template in BOTH width and height.
+    strip = _strip("hover_scaled_goblin_strip.png")
+    assert strip.shape == (64, 840, 3)
+    verifier = HoverVerifier(band=(0.0, 0.0, 1.0, 1.0))
+    result = verifier.verify(strip, labels=("goblin",))
+    assert result.matched and result.label == "goblin"
+    assert result.score >= 0.75
+    assert result.scale > 1.2 and result.vertical_scale > 1.2
+    attack = verifier.verify(strip, labels=("attack",))
+    assert attack.matched and attack.label == "attack"
+    assert attack.score >= 0.75
+
+
+def test_scaled_ui_live_goblin_tooltip_matches_background_hover_capture() -> None:
+    # Real background-mode (posted-message) hover capture: same 137% UI scale
+    # but with a bright grass background instead of the cursor-mode scene.
+    strip = _strip("hover_scaled_bg_goblin_strip.png")
+    assert strip.shape == (64, 840, 3)
+    verifier = HoverVerifier(band=(0.0, 0.0, 1.0, 1.0))
+    result = verifier.verify(strip, labels=("goblin",))
+    assert result.matched and result.label == "goblin"
+    assert result.score >= 0.70
+    assert result.scale > 1.2 and result.vertical_scale > 1.2
+
+
+def test_hover_matching_is_scale_invariant_across_resolutions() -> None:
+    positive = _strip("hover_goblin_strip.jpg")
+    negative = _strip("hover_spider_strip.jpg")
+    for scale in (0.75, 1.0, 1.25, 1.8, 2.0):
+        pos = cv2.resize(
+            positive, None, fx=scale, fy=scale, interpolation=cv2.INTER_LINEAR
+        )
+        neg = cv2.resize(
+            negative, None, fx=scale, fy=scale, interpolation=cv2.INTER_LINEAR
+        )
+        band_px = (0, round(22 * scale), round(840 * scale), round(70 * scale))
+        verifier = HoverVerifier(band_px=band_px)
+        matched = verifier.verify(pos, labels=("goblin",))
+        assert matched.matched and matched.label == "goblin", (scale, matched)
+        assert matched.score >= 0.70, (scale, matched.score)
+        rejected = verifier.verify(neg, labels=("goblin",))
+        assert not rejected.matched and rejected.score < 0.70, (scale, rejected)
+
+
 def test_verifier_rejects_other_tooltips_and_missing_tooltip() -> None:
     verifier = HoverVerifier(band=STRIP_BAND)
     spider = verifier.verify(
@@ -80,7 +126,9 @@ def test_verifier_rejects_other_tooltips_and_missing_tooltip() -> None:
     assert spider.score < 0.65
     empty = verifier.verify(_strip("hover_none_strip.jpg"))  # plugin overlay only
     assert not empty.matched
-    assert empty.score < 0.5
+    # Multi-axis scale search adds more chances for a background overlay to
+    # score ~0.53; it must still stay well below the 0.70 goblin threshold.
+    assert empty.score < 0.65
     assert not (spider and empty)
 
 

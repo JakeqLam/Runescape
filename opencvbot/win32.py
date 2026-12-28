@@ -49,6 +49,8 @@ if IS_WINDOWS:
     user32.GetClassNameW.restype = ctypes.c_int
     user32.GetClientRect.argtypes = [wt.HWND, ctypes.POINTER(wt.RECT)]
     user32.GetClientRect.restype = wt.BOOL
+    user32.GetWindowRect.argtypes = [wt.HWND, ctypes.POINTER(wt.RECT)]
+    user32.GetWindowRect.restype = wt.BOOL
     user32.ClientToScreen.argtypes = [wt.HWND, ctypes.POINTER(wt.POINT)]
     user32.ClientToScreen.restype = wt.BOOL
     user32.GetForegroundWindow.argtypes = []
@@ -215,9 +217,55 @@ def _is_game_window(title: str, class_name: str, hint: str) -> bool:
     return not class_name and title.lower().startswith(hint.lower())
 
 
+def list_game_windows(
+    title_hints: Sequence[str] = DEFAULT_TITLE_HINTS,
+    include_hidden: bool = False,
+) -> list[tuple[int, str, int, tuple[int, int, int, int]]]:
+    """Return every visible game window as ``(hwnd, title, pid, client_rect)``.
+
+    Hints are tried in order and duplicate HWNDs are ignored, so multiple
+    RuneLite clients (each with its own window/PID) can be listed and bound
+    explicitly instead of relying on whichever window happens to be first.
+    """
+    _require_windows()
+    seen: set[int] = set()
+    windows: list[tuple[int, str, int, tuple[int, int, int, int]]] = []
+    for hint in title_hints:
+        for hwnd, title, class_name in _enumerate_windows():
+            if hwnd in seen:
+                continue
+            if not include_hidden and not user32.IsWindowVisible(hwnd):
+                continue
+            if not _is_game_window(title, class_name, hint):
+                continue
+            rect = get_client_rect(hwnd)
+            if rect is None:
+                continue
+            seen.add(hwnd)
+            windows.append((int(hwnd), title, int(get_window_pid(hwnd)), rect))
+    return windows
+
+
+def game_window_character(title: str) -> str | None:
+    """Character label from a title like ``RuneLite - AzDestroy0r``.
+
+    Returns ``None`` when the window has no character suffix (e.g. the login
+    window simply titled ``RuneLite``).
+    """
+    text = str(title or "").strip()
+    if " - " not in text:
+        return None
+    name = text.rsplit(" - ", 1)[1].strip()
+    if not name or name.lower() in {"runelite", "old school runescape"}:
+        return None
+    return name
+
+
 def find_game_window(
     title_hints: Sequence[str] = DEFAULT_TITLE_HINTS,
     include_hidden: bool = False,
+    *,
+    pid: int | None = None,
 ) -> int | None:
     """Return the HWND of the first game window whose title contains a hint.
 
@@ -225,18 +273,14 @@ def find_game_window(
     name when both happen to exist.  Windows without a client area are ignored,
     and windows that are not Java AWT frames (or whose title does not start
     with the hint) are skipped so e.g. a Chrome tab mentioning "RuneLite" in
-    its title is never mistaken for the game.
+    its title is never mistaken for the game.  When ``pid`` is given, only a
+    game window owned by that process is returned.
     """
-    _require_windows()
-    for hint in title_hints:
-        for hwnd, title, class_name in _enumerate_windows():
-            if not include_hidden and not user32.IsWindowVisible(hwnd):
-                continue
-            if not _is_game_window(title, class_name, hint):
-                continue
-            if get_client_rect(hwnd) is not None:
-                return hwnd
-    return None
+    windows = list_game_windows(title_hints, include_hidden=include_hidden)
+    if pid is not None:
+        wanted = int(pid)
+        return next((item[0] for item in windows if item[2] == wanted), None)
+    return windows[0][0] if windows else None
 
 
 def get_client_rect(hwnd: int) -> tuple[int, int, int, int] | None:
@@ -254,6 +298,20 @@ def get_client_rect(hwnd: int) -> tuple[int, int, int, int] | None:
     if not user32.ClientToScreen(hwnd, ctypes.byref(point)):
         return None
     return int(point.x), int(point.y), int(width), int(height)
+
+
+def get_window_rect(hwnd: int) -> tuple[int, int, int, int] | None:
+    """``(left, top, width, height)`` of the full window in screen pixels."""
+    _require_windows()
+    if not user32.IsWindow(hwnd):
+        return None
+    rect = wt.RECT()
+    if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+        return None
+    width, height = rect.right - rect.left, rect.bottom - rect.top
+    if width <= 0 or height <= 0:
+        return None
+    return int(rect.left), int(rect.top), int(width), int(height)
 
 
 def cursor_position() -> tuple[int, int]:
@@ -448,6 +506,27 @@ def capture_screen(left: int, top: int, width: int, height: int) -> np.ndarray:
         user32.ReleaseDC(0, screen_dc)
 
 
+def _client_crop_bounds(
+    window_rect: tuple[int, int, int, int],
+    client_rect: tuple[int, int, int, int],
+) -> tuple[int, int, int, int] | None:
+    """Client crop inside a full-window image, or None when malformed."""
+    wleft, wtop, wwidth, wheight = window_rect
+    cleft, ctop, cwidth, cheight = client_rect
+    if wwidth <= 0 or wheight <= 0 or cwidth <= 0 or cheight <= 0:
+        return None
+    offset_x = cleft - wleft
+    offset_y = ctop - wtop
+    if (
+        offset_x < 0
+        or offset_y < 0
+        or offset_x + cwidth > wwidth
+        or offset_y + cheight > wheight
+    ):
+        return None
+    return int(offset_x), int(offset_y), int(cwidth), int(cheight)
+
+
 class WindowCapture:
     """Grab BGR frames of a window's client area.
 
@@ -480,14 +559,8 @@ class WindowCapture:
             raise RuntimeError("CreateCompatibleBitmap failed")
         self._width, self._height = width, height
 
-    def grab(self) -> np.ndarray:
-        """Capture the client area as a ``(h, w, 3)`` uint8 BGR array."""
-        rect = get_client_rect(self.hwnd)
-        if rect is None:
-            raise RuntimeError("game window is gone or minimised")
-        left, top, width, height = rect
+    def _print_window(self, width: int, height: int) -> np.ndarray | None:
         self._ensure_bitmap(width, height)
-
         old = gdi32.SelectObject(self._mem_dc, self._bitmap)
         try:
             printed = user32.PrintWindow(
@@ -495,12 +568,45 @@ class WindowCapture:
             )  # PW_RENDERFULLCONTENT
         finally:
             gdi32.SelectObject(self._mem_dc, old)
+        if not printed:
+            return None
+        frame = _dib_to_bgr(self._mem_dc, self._bitmap, width, height)
+        if float(frame.mean()) <= 0.5:
+            return None
+        return frame
 
-        if printed:
-            frame = _dib_to_bgr(self._mem_dc, self._bitmap, width, height)
-            if float(frame.mean()) > 0.5:
-                return frame
-        # Fallback: capture whatever is on screen at the client rectangle.
+    def grab(self) -> np.ndarray:
+        """Capture the client area as a ``(h, w, 3)`` uint8 BGR array.
+
+        ``PrintWindow`` draws the whole native window (including any custom
+        border) from the window origin, so capture the full window rectangle
+        and crop the client area from it.  Capturing the full window into a
+        client-sized bitmap shifted the image by the window border (e.g. 8 px)
+        and clipped the opposite edge, breaking frame/frame mouse alignment.
+        """
+        rect = get_client_rect(self.hwnd)
+        if rect is None:
+            raise RuntimeError("game window is gone or minimised")
+        left, top, width, height = rect
+        window = get_window_rect(self.hwnd)
+        if window is not None:
+            crop = _client_crop_bounds(window, rect)
+            if crop is not None:
+                offset_x, offset_y, crop_w, crop_h = crop
+                wwidth, wheight = window[2], window[3]
+                full = self._print_window(wwidth, wheight)
+                if full is not None:
+                    return np.ascontiguousarray(
+                        full[
+                            offset_y : offset_y + crop_h,
+                            offset_x : offset_x + crop_w,
+                        ]
+                    )
+        # Fallback: client-sized capture (some window managers do not render
+        # the border through PrintWindow), then screen BitBlt.
+        frame = self._print_window(width, height)
+        if frame is not None:
+            return frame
         return capture_screen(left, top, width, height)
 
     def close(self) -> None:

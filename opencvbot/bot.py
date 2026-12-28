@@ -65,6 +65,7 @@ from opencvbot.antiban import (
     BreakScheduler,
     HumanMouse,
     LongBreakScheduler,
+    RunTimer,
 )
 from opencvbot.background import BackgroundMouse
 from opencvbot.banking import (
@@ -78,7 +79,7 @@ from opencvbot.banking import (
 from opencvbot.candidates import Candidate, in_zones
 from opencvbot.chat import ChatWatcher
 from opencvbot.hover import ANY_MONSTER, ATTACK_LABEL, HoverVerifier
-from opencvbot.layout import resolve_layout
+from opencvbot.layout import frame_canvas_rect, frame_exclusions, resolve_layout
 from opencvbot.lens import detect_enemy_boxes
 from opencvbot.loot import (
     DEFAULT_LOOT_DB,
@@ -104,7 +105,13 @@ from opencvbot.minimap import (
     steering_hold,
 )
 from opencvbot.pathing import SearchPath
-from opencvbot.plugin_feed import FeedNpc, FeedObject, FeedSnapshot, TargetFeed
+from opencvbot.plugin_feed import (
+    FeedNpc,
+    FeedObject,
+    FeedSnapshot,
+    TargetFeed,
+    feed_canvas_mapping,
+)
 from opencvbot.probe import HoverScanner, VerifiedTarget
 from opencvbot.vision import Detection, GoblinVision, find_gold_blobs
 from opencvbot.webwalk import walk_to as webwalk_to
@@ -120,6 +127,10 @@ REALISTIC_MAX_PROBES = 4
 #: per-look hover budget (4 -> 6 -> 8) so a rare monster in a crowded scene
 #: still gets found; it drops back to 4 as soon as one is.
 REALISTIC_MAX_ESCALATED_PROBES = 8
+
+#: OSRS blocks logout for a short period after combat; scheduled long breaks
+#: wait this long after the last fight before logging out.
+LOGOUT_COMBAT_DELAY_S = 15.0
 
 #: After this many consecutive empty looks in realistic mode, start rotating
 #: the camera to look for monsters instead of staring at the same empty spot.
@@ -193,15 +204,19 @@ class BotStats:
     breaks: int = 0
     steers: int = 0
     started_at: float = 0.0
+    timer: RunTimer | None = None
 
     def summary(self, now: float | None = None) -> str:
-        elapsed = (
-            (now if now is not None else time.monotonic()) - self.started_at
-            if self.started_at
-            else 0.0
-        )
+        current = time.monotonic() if now is None else float(now)
+        if self.timer is not None:
+            elapsed, active, antiban = self.timer.times(current)
+        else:
+            elapsed = current - self.started_at if self.started_at else 0.0
+            active = elapsed
+            antiban = 0.0
         return (
-            f"elapsed={elapsed:.1f}s attacks={self.attacks} kills={self.kills} "
+            f"elapsed={elapsed:.1f}s active={active:.1f}s "
+            f"antiban={antiban:.1f}s attacks={self.attacks} kills={self.kills} "
             f"loots={self.loots} scans={self.scans} probes={self.probes} "
             f"steers={self.steers} breaks={self.breaks}"
         )
@@ -249,6 +264,8 @@ class GoblinBot:
         occasional_camera_rotation: bool = True,
         break_after_minutes: float = 0.0,
         break_for_minutes: float = 0.0,
+        timer: RunTimer | None = None,
+        progress_callback: Callable[[str, dict[str, Any]], None] | None = None,
     ) -> None:
         self.hwnd = int(hwnd)
         self.capture = capture
@@ -256,6 +273,8 @@ class GoblinBot:
         self.vision = vision
         self.verifier = verifier
         self.scanner = scanner
+        self.timer = timer if timer is not None else RunTimer()
+        self._progress_callback = progress_callback
         self.rng = rng or random.Random()
         self.policy = policy or AntibanPolicy()
         self.realistic_search = not str(search_style).lower().startswith("thorough")
@@ -318,6 +337,8 @@ class GoblinBot:
         self._loot_gate_logged = 0
         self._gate_cooldowns: dict[tuple[int, int, int, int], float] = {}
         self.stop_event = stop_event
+        self._last_combat_at = 0.0
+        self._break_wait_logged = False
         self.pickup_loot = bool(pickup_loot)
         self.loot_mode = str(loot_mode)
         self.loot_items: tuple[str, ...] = parse_loot_items(loot_items)
@@ -344,6 +365,7 @@ class GoblinBot:
         self.use_templates = False
         self._stop_at = 0.0
         self._last_focus_log = 0.0
+        self._last_window_rect: tuple[int, int, int, int] | None = None
         self._unreachable: list[tuple[float, float, float]] = []
         self._rejected: list[tuple[float, float, float]] = []
         self._loot_logged_missing = False
@@ -386,12 +408,58 @@ class GoblinBot:
 
     def _sleep(self, seconds: float) -> bool:
         """Sleep unless stopping; returns False when interrupted by stop."""
-        deadline = time.monotonic() + max(0.0, float(seconds))
-        while time.monotonic() < deadline:
-            if self._stopping():
-                return False
-            time.sleep(min(0.04, max(0.0, deadline - time.monotonic())))
-        return not self._stopping()
+        timer = getattr(self, "timer", None)
+        if timer is not None:
+            timer.begin_pause()
+        try:
+            deadline = time.monotonic() + max(0.0, float(seconds))
+            while time.monotonic() < deadline:
+                if self._stopping():
+                    return False
+                time.sleep(min(0.04, max(0.0, deadline - time.monotonic())))
+            return not self._stopping()
+        finally:
+            if timer is not None:
+                timer.end_pause()
+
+    def _long_break_blocked(
+        self, snapshot: FeedSnapshot | None, now: float | None = None
+    ) -> bool:
+        """True while a scheduled long break must wait for combat/logout delay."""
+        current = time.monotonic() if now is None else float(now)
+        if (
+            snapshot is not None
+            and snapshot.logged_in
+            and self._feed_combat_target(snapshot) is not None
+        ):
+            return True
+        last_combat = float(getattr(self, "_last_combat_at", 0.0))
+        return last_combat > 0.0 and current - last_combat < LOGOUT_COMBAT_DELAY_S
+
+    def _take_long_break(self, seconds: float) -> bool:
+        """Log out for a scheduled long break, then log back in to resume."""
+        from opencvbot.login import logout_login_break
+
+        timer = getattr(self, "timer", None)
+        if timer is not None:
+            timer.begin_pause()
+        try:
+            return logout_login_break(
+                self.hwnd,
+                seconds,
+                sleep=self._sleep,
+                background=not self.require_foreground,
+                feed=self.feed,
+                rng=self.rng,
+                policy=self.policy,
+                stop_event=self.stop_event,
+                stop_fn=self._stopping,
+                guard=lambda: not self._stopping(),
+                log=self.log,
+            )
+        finally:
+            if timer is not None:
+                timer.end_pause()
 
     def _focus_ok(self) -> bool:
         if not self.require_foreground:
@@ -435,6 +503,27 @@ class GoblinBot:
             return None
         self.scanner.set_offset((rect[0], rect[1]))
         return rect
+
+    def _canvas_rect(self, width: int, height: int) -> tuple[int, int, int, int]:
+        """Live game-canvas ``(x, y, width, height)`` inside a client frame."""
+        return frame_canvas_rect(getattr(self, "hwnd", None), width, height)
+
+    def _layout_exclusions(
+        self, width: int, height: int
+    ) -> list[tuple[int, int, int, int]]:
+        """HUD exclusions in captured client-frame coordinates."""
+        return list(
+            frame_exclusions(getattr(self, "hwnd", None), width, height, self.layout)
+        )
+
+    def _canvas_view(
+        self, frame: np.ndarray, width: int, height: int
+    ) -> tuple[np.ndarray, int, int, int, int]:
+        """Crop a captured frame to the game canvas and return its offset/size."""
+        x, y, cw, ch = self._canvas_rect(width, height)
+        if x == 0 and y == 0 and cw == frame.shape[1] and ch == frame.shape[0]:
+            return frame, x, y, cw, ch
+        return frame[y : y + ch, x : x + cw], x, y, cw, ch
 
     # ------------------------------------------------------------------- actions
     def _send_camera_turn(self, direction: int, hold: float) -> bool:
@@ -870,10 +959,25 @@ class GoblinBot:
         if player is not None and (player.world_x != 0 or player.world_y != 0):
             self._start_world = (player.world_x, player.world_y, player.plane)
 
+    def _record_progress(self, note: str, **fields: Any) -> None:
+        """Report meaningful forward progress without affecting gameplay."""
+        callback = getattr(self, "_progress_callback", None)
+        if callback is None:
+            return
+        try:
+            callback(note, dict(fields))
+        except Exception:  # noqa: BLE001 - telemetry hooks must not affect bots
+            return
+
     def _record_kill(self) -> None:
         """Count a confirmed kill and advance the bank trip counter."""
         self.stats.kills += 1
         self._kills_since_bank = getattr(self, "_kills_since_bank", 0) + 1
+        self._record_progress(
+            "kill",
+            kills=self.stats.kills,
+            attacks=self.stats.attacks,
+        )
 
     def _bank_due(self) -> bool:
         return (
@@ -895,6 +999,60 @@ class GoblinBot:
         tile_reachable = getattr(reach, "tile_reachable", None)
         return nearest_bank(start, tile_reachable=tile_reachable)
 
+    def _note_window_geometry(self, rect: tuple[int, int, int, int]) -> bool:
+        """Detect a mid-run window move/resize and reset frame-keyed state.
+
+        Background posted-message input clamps to the canvas rectangle and
+        screen-side target caches store frame pixel coordinates, so a moved or
+        resized client must refresh the mouse geometry and drop stale cached
+        spots instead of silently failing hover verification.
+        """
+        previous = getattr(self, "_last_window_rect", None)
+        if previous is None:
+            self._last_window_rect = tuple(rect)
+            return False
+        if tuple(rect) == tuple(previous):
+            return False
+        self._last_window_rect = tuple(rect)
+        refresh = getattr(self.mouse, "refresh_geometry", None)
+        if callable(refresh):
+            try:
+                refresh()
+            except Exception:  # noqa: BLE001, S110 - best-effort refresh
+                pass
+        self._unreachable = []
+        self._rejected = []
+        self.log(
+            f"window geometry changed to {rect[2]}x{rect[3]} at "
+            f"({rect[0]},{rect[1]}) - input geometry refreshed and "
+            "target cache reset"
+        )
+        return True
+
+    def _bank_layout_supported(self) -> bool:
+        """Auto-banking only supports the resizable minimap layout."""
+        refresh = getattr(self, "_refresh_offset", None)
+        if not callable(refresh) or getattr(self, "hwnd", None) is None:
+            return True
+        try:
+            rect = refresh()
+        except Exception:  # noqa: BLE001 - optional live geometry
+            return True
+        if rect is None:
+            return True
+        layout_name = resolve_layout(
+            int(rect[2]), int(rect[3]), getattr(self, "layout", "auto")
+        ).name
+        if layout_name == "resizable":
+            return True
+        self._bank_disabled = True
+        self.log(
+            "banking: disabled - web walking requires the resizable layout, "
+            f"got {layout_name!r} (use resizable RuneLite or set "
+            "bank_after_kills = 0)"
+        )
+        return False
+
     def _try_bank(self) -> bool:
         """Bank after enough kills: automatically walk to the nearest bank."""
         if not self._bank_due():
@@ -902,6 +1060,8 @@ class GoblinBot:
         if time.monotonic() < getattr(self, "_bank_retry_at", 0.0):
             return False
         if not self._focus_ok():
+            return False
+        if not self._bank_layout_supported():
             return False
         kills = getattr(self, "_kills_since_bank", 0)
         target = int(getattr(self, "bank_after_kills", 0))
@@ -1303,17 +1463,32 @@ class GoblinBot:
 
         return _filter
 
+    def _feed_mapping(self, snapshot: FeedSnapshot, left: int, top: int):
+        """Logical Target Lens canvas -> physical screen/client transform."""
+        hwnd = getattr(self, "hwnd", None)
+        canvas_rect = None
+        if hwnd:
+            try:
+                canvas_rect = win32.find_game_canvas(int(hwnd))
+            except Exception:  # noqa: BLE001 - optional geometry lookup
+                canvas_rect = None
+        return feed_canvas_mapping(
+            snapshot,
+            canvas_rect=canvas_rect,
+            client_rect=(left, top),
+        )
+
     def _feed_frame_point(
         self, snapshot: FeedSnapshot, npc: FeedNpc, left: int, top: int
     ) -> tuple[int, int] | None:
-        if npc.screen_hit is not None:
-            sx, sy = npc.screen_hit
-        elif npc.hit is not None and snapshot.canvas_screen is not None:
-            sx = npc.hit[0] + snapshot.canvas_screen[0]
-            sy = npc.hit[1] + snapshot.canvas_screen[1]
-        else:
-            return None
-        return int(sx) - left, int(sy) - top
+        mapping = self._feed_mapping(snapshot, left, top)
+        return mapping.frame_point(hit=npc.hit, screen_hit=npc.screen_hit)
+
+    def _feed_screen_point(
+        self, snapshot: FeedSnapshot, npc: FeedNpc, left: int, top: int
+    ) -> tuple[int, int] | None:
+        mapping = self._feed_mapping(snapshot, left, top)
+        return mapping.screen_point(hit=npc.hit, screen_hit=npc.screen_hit)
 
     def _feed_index_at(
         self, snapshot: FeedSnapshot, left: int, top: int, fx: int, fy: int
@@ -1390,9 +1565,8 @@ class GoblinBot:
             if rect is None:
                 return None, any_boxes_seen
             left, top, width, height = rect
-            exclude = resolve_layout(width, height, self.layout).exclusions(
-                width, height
-            )
+            mapping = self._feed_mapping(snapshot, left, top)
+            exclude = self._layout_exclusions(width, height)
             try:
                 frame = self.capture.grab()
             except RuntimeError:
@@ -1411,20 +1585,15 @@ class GoblinBot:
             blocked += [(bx, by) for bx, by, _expiry in self._rejected]
             player_screen: tuple[int, int] | None = None
             if snapshot.player is not None:
-                player_screen = snapshot.player.screen_hit
-                if (
-                    player_screen is None
-                    and snapshot.player.hit is not None
-                    and snapshot.canvas_screen is not None
-                ):
-                    player_screen = (
-                        snapshot.player.hit[0] + snapshot.canvas_screen[0],
-                        snapshot.player.hit[1] + snapshot.canvas_screen[1],
-                    )
+                player_screen = mapping.screen_point(
+                    hit=snapshot.player.hit, screen_hit=snapshot.player.screen_hit
+                )
             if player_screen is not None:
                 px, py = player_screen[0] - left, player_screen[1] - top
             else:
-                px, py = player_anchor(frame, width, height)
+                cx, cy, cw, ch = self._canvas_rect(width, height)
+                ax, ay = player_anchor(None, cw, ch)
+                px, py = cx + ax, cy + ay
             enemy_points: list[
                 tuple[
                     int,
@@ -1446,15 +1615,18 @@ class GoblinBot:
                     )
                 ):
                     continue
-                point = self._feed_frame_point(snapshot, npc, left, top)
-                if point is None or npc.screen_hit is None:
+                point = mapping.frame_point(hit=npc.hit, screen_hit=npc.screen_hit)
+                screen_point = mapping.screen_point(
+                    hit=npc.hit, screen_hit=npc.screen_hit
+                )
+                if point is None or screen_point is None:
                     continue
                 enemy_points.append(
                     (
                         point[0],
                         point[1],
-                        int(npc.screen_hit[0]),
-                        int(npc.screen_hit[1]),
+                        screen_point[0],
+                        screen_point[1],
                         npc.index,
                         npc.index in moving,
                         npc.hull,
@@ -1659,20 +1831,15 @@ class GoblinBot:
         ]
         blocked += [(bx, by) for bx, by, _expiry in self._rejected]
         blocked += [(float(x), float(y)) for x, y in tried]
-        canvas_screen = snapshot.canvas_screen
+        mapping = self._feed_mapping(snapshot, left, top)
         player_screen: tuple[int, int] | None = None
         if snapshot.player is not None:
-            player_screen = snapshot.player.screen_hit
-            if (
-                player_screen is None
-                and snapshot.player.hit is not None
-                and canvas_screen is not None
-            ):
-                player_screen = (
-                    snapshot.player.hit[0] + canvas_screen[0],
-                    snapshot.player.hit[1] + canvas_screen[1],
-                )
-        anchor_frame = player_anchor(None, width, height)
+            player_screen = mapping.screen_point(
+                hit=snapshot.player.hit, screen_hit=snapshot.player.screen_hit
+            )
+        cx, cy, cw, ch = self._canvas_rect(width, height)
+        ax, ay = player_anchor(None, cw, ch)
+        anchor_frame = (cx + ax, cy + ay)
         ranked: list[tuple[float, int, FeedNpc, int, int, int, int]] = []
         for npc in snapshot.npcs:
             if npc.dead or not npc.reachable or not npc.attackable:
@@ -1686,17 +1853,12 @@ class GoblinBot:
                 and self.target_label not in npc.name.lower()
             ):
                 continue
-            screen = npc.screen_hit
-            if screen is None and npc.hit is not None and canvas_screen is not None:
-                screen = (
-                    npc.hit[0] + canvas_screen[0],
-                    npc.hit[1] + canvas_screen[1],
-                )
+            screen = mapping.screen_point(hit=npc.hit, screen_hit=npc.screen_hit)
             if screen is None:
                 continue
             sx, sy = int(screen[0]), int(screen[1])
             fx, fy = sx - left, sy - top
-            if not (0 <= fx < width and 0 <= fy < height):
+            if not (cx <= fx < cx + cw and cy <= fy < cy + ch):
                 continue
             if in_zones(fx, fy, exclude):
                 continue
@@ -1736,9 +1898,7 @@ class GoblinBot:
             if rect is None:
                 return None
             left, top, width, height = rect
-            exclude = resolve_layout(width, height, self.layout).exclusions(
-                width, height
-            )
+            exclude = self._layout_exclusions(width, height)
             candidates = self._feed_candidates(
                 snapshot, left, top, width, height, exclude, tried
             )
@@ -1832,7 +1992,9 @@ class GoblinBot:
             mode_label = self.loot_mode
         if not wanted_names:
             return
-        exclude = resolve_layout(width, height, self.layout).exclusions(width, height)
+        exclude = self._layout_exclusions(width, height)
+        cx, cy, cw, ch = self._canvas_rect(width, height)
+        mapping = self._feed_mapping(snapshot, left, top)
         pickups: list[tuple[float, int, int, int, int, str, int, Any]] = []
         seen: set[tuple[int, int, int]] = set()
         for item in snapshot.items:
@@ -1848,11 +2010,12 @@ class GoblinBot:
             name = item.name.strip()
             if normalize_item_name(name) not in wanted_names:
                 continue
-            if item.screen_hit is None:
+            point = mapping.screen_point(hit=item.hit, screen_hit=item.screen_hit)
+            if point is None:
                 continue
-            sx, sy = int(item.screen_hit[0]), int(item.screen_hit[1])
+            sx, sy = int(point[0]), int(point[1])
             fx, fy = sx - left, sy - top
-            if not (0 <= fx < width and 0 <= fy < height):
+            if not (cx <= fx < cx + cw and cy <= fy < cy + ch):
                 continue
             if in_zones(fx, fy, exclude):
                 continue
@@ -2157,7 +2320,8 @@ class GoblinBot:
                 loot_frame = self.capture.grab()
             except RuntimeError:
                 return
-            item_dots = detect_item_dots(loot_frame, self.layout)
+            view, _cx, _cy, _cw, _ch = self._canvas_view(loot_frame, width, height)
+            item_dots = detect_item_dots(view, self.layout)
             if not any(dot.distance <= self.minimap_item_radius for dot in item_dots):
                 if self._loot_gate_logged < 3:
                     self._loot_gate_logged += 1
@@ -2165,7 +2329,7 @@ class GoblinBot:
                         "minimap shows no red item dot near the player - skipping loot probes"
                     )
                 return
-        exclude = resolve_layout(width, height, self.layout).exclusions(width, height)
+        exclude = self._layout_exclusions(width, height)
 
         def excluded(px: int, py: int) -> bool:
             return any(x1 <= px < x2 and y1 <= py < y2 for x1, y1, x2, y2 in exclude)
@@ -2259,7 +2423,12 @@ class GoblinBot:
         if snapshot is None or not snapshot.logged_in:
             return False, ""
         npc = next((n for n in snapshot.npcs if n.index == npc_index), None)
-        if npc is None or npc.dead or not npc.reachable or npc.screen_hit is None:
+        if (
+            npc is None
+            or npc.dead
+            or not npc.reachable
+            or (npc.hit is None and npc.screen_hit is None)
+        ):
             return False, npc.name if npc is not None else ""
         if not self._focus_ok():
             return False, npc.name
@@ -2267,14 +2436,21 @@ class GoblinBot:
         if rect is None:
             return False, npc.name
         left, top, width, height = rect
-        point = self._feed_frame_point(snapshot, npc, left, top)
-        if point is None or not (0 <= point[0] < width and 0 <= point[1] < height):
+        mapping = self._feed_mapping(snapshot, left, top)
+        point = mapping.frame_point(hit=npc.hit, screen_hit=npc.screen_hit)
+        screen_point = mapping.screen_point(hit=npc.hit, screen_hit=npc.screen_hit)
+        cx, cy, cw, ch = self._canvas_rect(width, height)
+        if (
+            point is None
+            or screen_point is None
+            or not (cx <= point[0] < cx + cw and cy <= point[1] < cy + ch)
+        ):
             return False, npc.name
-        exclude = resolve_layout(width, height, self.layout).exclusions(width, height)
+        exclude = self._layout_exclusions(width, height)
         if in_zones(point[0], point[1], exclude):
             return False, npc.name
-        sx = int(npc.screen_hit[0]) + self.rng.randint(-2, 2)
-        sy = int(npc.screen_hit[1]) + self.rng.randint(-2, 2)
+        sx = int(screen_point[0]) + self.rng.randint(-2, 2)
+        sy = int(screen_point[1]) + self.rng.randint(-2, 2)
         speed = max(2.8, float(getattr(self.scanner, "probe_speed", 1.2)) * 1.5)
         if not self.mouse.hover(sx, sy, speed=speed):
             return False, npc.name
@@ -2301,6 +2477,7 @@ class GoblinBot:
             hold=self.policy.hold,
         ):
             return False, npc.name
+        self._last_combat_at = time.monotonic()
         return True, npc.name
 
     def _fight_and_loot(
@@ -2336,6 +2513,10 @@ class GoblinBot:
                     return
                 if self._stopping():
                     return
+                if getattr(self, "hwnd", None) is not None:
+                    rect = self._refresh_offset()
+                    if rect is not None:
+                        self._note_window_geometry(rect)
                 snapshot = self.feed.read()
                 if snapshot is None or not snapshot.logged_in:
                     break
@@ -2367,6 +2548,7 @@ class GoblinBot:
                         tracked_name = actual.name
                         npc = actual
                         engaged = True
+                        self._last_combat_at = now
                         last_pos = None
                         last_move_at = now
                         retries = 0
@@ -2384,6 +2566,7 @@ class GoblinBot:
                         next_wait = self.rng.uniform(0.18, 0.30)
                         continue
                     elapsed = time.monotonic() - start
+                    self._last_combat_at = time.monotonic()
                     self._record_kill()
                     self.log(
                         f"{tracked_name} gone after {elapsed:.1f}s "
@@ -2393,6 +2576,7 @@ class GoblinBot:
                     return
                 if npc.dead:
                     elapsed = time.monotonic() - start
+                    self._last_combat_at = time.monotonic()
                     self._record_kill()
                     self.log(
                         f"{tracked_name} gone after {elapsed:.1f}s "
@@ -2406,6 +2590,7 @@ class GoblinBot:
                     next_wait = self.rng.uniform(0.2, 0.36)
                     continue
                 if targeting == tracked_index:
+                    self._last_combat_at = now
                     if not engaged:
                         engaged = True
                         self.log(
@@ -2483,6 +2668,7 @@ class GoblinBot:
         if not gone:
             return
         elapsed = time.monotonic() - start
+        self._last_combat_at = time.monotonic()
         self._record_kill()
         self.log(
             f"{self.monster_display} gone after {elapsed:.1f}s "
@@ -2569,10 +2755,9 @@ class GoblinBot:
                     f"target #{target.npc_index} moved before click - re-acquiring"
                 )
                 return False
-            exclusions = resolve_layout(width, height, self.layout).exclusions(
-                width, height
-            )
-            if not (0 <= point[0] < width and 0 <= point[1] < height) or in_zones(
+            exclusions = self._layout_exclusions(width, height)
+            cx, cy, cw, ch = self._canvas_rect(width, height)
+            if not (cx <= point[0] < cx + cw and cy <= point[1] < cy + ch) or in_zones(
                 point[0], point[1], exclusions
             ):
                 self.log(
@@ -2648,14 +2833,14 @@ class GoblinBot:
                     "- re-acquiring"
                 )
                 return False
-        before_counts = (
-            self.chat_watcher.reach_fail_counts(before_frame, self.layout)
-            if before_frame is not None
-            else None
-        )
+        before_counts = None
+        if before_frame is not None:
+            view, _cx, _cy, _cw, _ch = self._canvas_view(before_frame, width, height)
+            before_counts = self.chat_watcher.reach_fail_counts(view, self.layout)
         if not self.mouse.click_current("left", dwell=dwell, hold=self.policy.hold):
             self.log("click aborted (mouse guard)")
             return False
+        self._last_combat_at = time.monotonic()
         self.stats.attacks += 1
         self.log(
             f"attack #{self.stats.attacks} on verified {self.monster_display} at "
@@ -2672,7 +2857,8 @@ class GoblinBot:
         except RuntimeError:
             after_frame = None
         if have_after and after_frame is not None:
-            after_counts = self.chat_watcher.reach_fail_counts(after_frame, self.layout)
+            view, _cx, _cy, _cw, _ch = self._canvas_view(after_frame, width, height)
+            after_counts = self.chat_watcher.reach_fail_counts(view, self.layout)
             if self.chat_watcher.new_reach_failure(before_counts, after_counts):
                 self._unreachable.append(
                     (float(click_x), float(click_y), time.monotonic() + 60.0)
@@ -2692,12 +2878,21 @@ class GoblinBot:
         self, duration: float | None = None, max_attacks: int | None = None
     ) -> BotStats:
         """Run the loop for ``duration`` seconds, ``max_attacks`` clicks or until F12."""
-        self.stats = BotStats(started_at=time.monotonic())
+        if getattr(self, "timer", None) is None:
+            self.timer = RunTimer()
+        self.timer.start()
+        self.stats = BotStats(
+            started_at=self.timer.started_at,
+            timer=self.timer,
+        )
         self._startup_camera_done = not self.rotate_camera_start
         self._startup_pitch_target = None
         self._camera_rotation_next_at = 0.0
         self._start_world = None
+        self._last_window_rect = None
         self._stop_at = time.monotonic() + float(duration) if duration else 0.0
+        self._last_combat_at = 0.0
+        self._break_wait_logged = False
         self._kills_since_bank = 0
         self._bank_disabled = False
         self.breaks = BreakScheduler(self.rng, self.policy)
@@ -2794,6 +2989,17 @@ class GoblinBot:
                 if max_attacks is not None and self.stats.attacks >= int(max_attacks):
                     break
                 if self.long_breaks.due():
+                    break_snapshot = self.feed.read() if self.use_plugin_feed else None
+                    if self._long_break_blocked(break_snapshot):
+                        if not getattr(self, "_break_wait_logged", False):
+                            self._break_wait_logged = True
+                            self.log(
+                                "scheduled break waiting for combat/logout delay to clear"
+                            )
+                        if not self._sleep(0.25):
+                            break
+                        continue
+                    self._break_wait_logged = False
                     length = self.long_breaks.take()
                     self.stats.breaks += 1
                     self.log(
@@ -2801,7 +3007,7 @@ class GoblinBot:
                         f"(configured {self.long_breaks.for_minutes:g} min, "
                         "random +/- 1-30 min)"
                     )
-                    if not self._sleep(length):
+                    if not self._take_long_break(length):
                         break
                     self.log("break finished - resuming")
                     continue
@@ -2812,6 +3018,10 @@ class GoblinBot:
                 rect = self._refresh_offset()
                 if rect is None:
                     if not self._sleep(0.5):
+                        break
+                    continue
+                if self._note_window_geometry(rect):
+                    if not self._sleep(0.25):
                         break
                     continue
                 width, height = rect[2], rect[3]
@@ -2825,9 +3035,7 @@ class GoblinBot:
                         break
                     continue
                 self.stats.scans += 1
-                exclude = resolve_layout(width, height, self.layout).exclusions(
-                    width, height
-                )
+                exclude = self._layout_exclusions(width, height)
                 feed_active = False
                 feed_snapshot: FeedSnapshot | None = None
                 if self.use_plugin_feed:
@@ -2947,10 +3155,18 @@ class GoblinBot:
                 nearest_npc: MinimapDot | None = None
                 npc_dots: list[MinimapDot] = []
                 priority: list[Candidate] = []
-                anchor = player_anchor(None, width, height)
+                canvas_cx, canvas_cy, canvas_cw, canvas_ch = self._canvas_rect(
+                    width, height
+                )
+                ax, ay = player_anchor(None, canvas_cw, canvas_ch)
+                anchor = (float(canvas_cx + ax), float(canvas_cy + ay))
                 if minimap_on:
-                    npc_dots = detect_npc_dots(frame, self.layout)
-                    anchor = player_anchor(frame, width, height)
+                    canvas_frame, _cx, _cy, _cw, _ch = self._canvas_view(
+                        frame, width, height
+                    )
+                    npc_dots = detect_npc_dots(canvas_frame, self.layout)
+                    ax, ay = player_anchor(canvas_frame, canvas_cw, canvas_ch)
+                    anchor = (float(canvas_cx + ax), float(canvas_cy + ay))
                     nearest_npc, npc_in_front = choose_npc_dot(
                         npc_dots,
                         self.minimap_near_radius,

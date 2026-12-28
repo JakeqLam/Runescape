@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "experiment": {
+    "id": "crosscode-environment-observations-v1",
+    "version": "1.0.0",
+    "title": "RuneLite environmental interface observations for cross-codebase login validation",
+    "description": "Captures operational availability, freshness, geometry and missing-feed evidence for the running RuneLite normal/developer-mode clients, Target Lens plugin, Vision Studio bridge, logs and capture primitives."
+  },
+  "generated_at": "2026-12-25T20:16:51Z",
+  "environment": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.16",
+    "runelite_client": "1.13.10",
+    "runelite_launcher": "2.7.5"
+  },
+  "observations": {
+    "normal_client": {
+      "pid": 42976,
+      "executable": "RuneLite.exe",
+      "title": "RuneLite - AzDestroy0r",
+      "client_rect": [
+        2,
+        4,
+        940,
+        609
+      ],
+      "canvas_hwnd": 72420260,
+      "canvas_rect": [
+        6,
+        31,
+        901,
+        578
+      ],
+      "captured_frame_shape": [
+        609,
+        940,
+        3
+      ],
+      "screen": "Jagex-authenticated Play Now / character selection",
+      "developer_plugins_bridge_available": false
+    },
+    "dev_client": {
+      "pid": 33620,
+      "executable": "javaw.exe",
+      "title": "RuneLite",
+      "client_rect": [
+        54,
+        139,
+        804,
+        534
+      ],
+      "canvas_hwnd": 1707498,
+      "canvas_rect": [
+        58,
+        166,
+        765,
+        503
+      ],
+      "captured_frame_shape": [
+        534,
+        804,
+        3
+      ],
+      "screen": "legacy New User / Existing User login screen",
+      "sideloaded_plugins": [
+        "target-lens.jar",
+        "vision-studio-bridge.jar"
+      ],
+      "developer_plugins_bridge_available": true
+    },
+    "vision_studio_bridge": {
+      "endpoint": "http://127.0.0.1:8765",
+      "health_ok": true,
+      "plugin": "vision-studio-bridge",
+      "version": "0.1.0",
+      "state_sequence_sample": 1817,
+      "state_game_state": "LOGIN_SCREEN",
+      "state_logged_in": false,
+      "snapshot_age_ms_sample": 65,
+      "state_canvas": {
+        "width": 765,
+        "height": 503,
+        "screen_x": 58,
+        "screen_y": 166
+      },
+      "read_only": true
+    },
+    "target_lens": {
+      "sideloaded_jar_present": true,
+      "plugin_log_started": "2026-12-25 14:07:22 CST targetlens.TargetLensPlugin - Target Lens starting",
+      "plugin_log_errors_observed": false,
+      "configured_output_path": "C:\\Users\\jlam2\\.runelite\\target-lens.json",
+      "feed_file_present_at_login": false,
+      "feed_file_search_scope": "user profile and .runelite search during live check",
+      "hypothesis": "TargetLensPlugin schedules a writer and samples on ClientTick only; on the unauthenticated login screen ClientTick may not run (while the bridge also samples on BeforeRender), so no dirty snapshot is flushed. This was not confirmed by modifying the plugin."
+    },
+    "logs": {
+      "client_log": ".runelite/logs/client.log",
+      "relevant_lines": [
+        "11432: 2026-12-25 14:07:19 CST [main] INFO n.r.client.e.ExternalPluginManager - Side-loading plugin ...\\target-lens.jar",
+        "11448: 2026-12-25 14:07:22 CST [AWT-EventQueue-0] INFO targetlens.TargetLensPlugin - Target Lens starting",
+        "11449: 2026-12-25 14:07:22 CST [AWT-EventQueue-0] INFO d.v.bridge.VisionStudioBridgePlugin - Vision Studio Bridge 0.1.0 started (port 8765, developer-mode read-only bridge)"
+      ]
+    },
+    "reusable_harness": {
+      "window_capture": "opencvbot.win32.WindowCapture",
+      "canvas_geometry": "opencvbot.win32.find_game_canvas / get_client_rect",
+      "offline_tests": "opencvbot/tests/test_login.py and POC/backend/tests/test_runelite_auth.py",
+      "fixture_metadata": "opencvbot/tests/fixtures/login_observations.json",
+      "poc_bridge_client": "POC/backend/app/runelite_bridge.py (available, not needed for offline auth frame checks)"
+    }
+  },
+  "aggregate": {
+    "live_windows_observed": 2,
+    "real_login_frames_captured": 2,
+    "bridge_health_ok": true,
+    "bridge_state_fresh": true,
+    "target_lens_feed_present": false,
+    "normal_client_and_dev_client_equivalent": false,
+    "equivalence_difference": "Normal launcher window is Jagex-authenticated with no dev bridge; developer-mode window has read-only plugins but is at legacy login screen and lacks Target Lens JSON.",
+    "decision": "accepted_as_observation_with_blocker"
+  },
+  "supporting_artifacts": [
+    "docs/research/crosscode-login-handler-integration-report.md",
+    "docs/RUNELITE_AUTH_DEV_MODE.md",
+    "docs/RUNELITE_BRIDGE_POC.md",
+    "opencvbot/tests/fixtures/login_observations.json"
+  ]
+}

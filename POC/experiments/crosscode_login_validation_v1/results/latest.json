@@ -1,0 +1,246 @@
+{
+  "schema_version": 1,
+  "experiment": {
+    "id": "crosscode-login-handler-v1",
+    "version": "1.0.0",
+    "title": "Cross-codebase RuneLite login/logout handler live-fixture validation",
+    "description": "Evaluates the original Vision Studio auth classifier/geometry heuristic and the adapted OpenCVBot login handler on two sanitized real RuneLite login frames: a Jagex-authenticated Play Now screen and a developer-mode legacy New User/Existing User screen.",
+    "note": "Fixtures were captured from live RuneLite windows on 2026-12-25; no credentials or session stores were read. The adapted handler was changed only after baseline evidence was recorded."
+  },
+  "generated_at": "2026-12-25T20:17:07Z",
+  "environment": {
+    "python": "3.12.16",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "opencv": "5.1.0",
+    "numpy": "2.5.5",
+    "git_commit": "1f2b590",
+    "branch": "feature/opencvbot-login-handler",
+    "working_tree": "intended login-handler changes staged/unstaged",
+    "runelite_client": "1.13.10",
+    "runelite_launcher": "2.7.5",
+    "target_lens_feed_available_at_login": false,
+    "vision_studio_bridge_available": true
+  },
+  "fixture_set": {
+    "id": "crosscode_login_live_v1",
+    "version": "1.0.0",
+    "metadata": "opencvbot/tests/fixtures/login_observations.json",
+    "fixtures": [
+      {
+        "id": "login_play_now_live",
+        "file": "login_play_now_live.png",
+        "sha256": "1f59aae5b52fd0bb8f58b3a08721abc983f126345acec4f169468633c1766ffa",
+        "width": 940,
+        "height": 609,
+        "client_rect": [
+          2,
+          4,
+          940,
+          609
+        ],
+        "canvas_rect": [
+          6,
+          31,
+          901,
+          578
+        ],
+        "expected_state": "play_now",
+        "source": "normal RuneLite launcher (Jagex-authenticated Play Now / character selection screen)",
+        "sanitized": [
+          "title bar character name removed",
+          "character name under Play Now removed"
+        ]
+      },
+      {
+        "id": "login_choice_live",
+        "file": "login_choice_live.png",
+        "sha256": "b41f26ee3343aa01bdbd57850c1dc5f25231b16567114f59b0f65950e44218b9",
+        "width": 804,
+        "height": 534,
+        "client_rect": [
+          54,
+          139,
+          804,
+          534
+        ],
+        "canvas_rect": [
+          58,
+          166,
+          765,
+          503
+        ],
+        "expected_state": "login_choice",
+        "source": "developer-mode RuneLite client (legacy New User / Existing User login screen)",
+        "sanitized": []
+      }
+    ]
+  },
+  "baseline": {
+    "implementation": "POC/backend/app/runelite_auth.py (original Vision Studio handler)",
+    "results": {
+      "login_play_now_live": {
+        "expected_state": "play_now",
+        "predicted_state": "disconnected",
+        "detected_canvas_width": 940,
+        "actual_canvas_width": 901,
+        "canvas_width_abs_error_px": 39,
+        "play_click_desktop_client_origin": [
+          472,
+          323
+        ],
+        "welcome_yellow_fraction": 0.0006,
+        "welcome_yellow_threshold": 0.01
+      },
+      "login_choice_live": {
+        "expected_state": "login_choice",
+        "predicted_state": "connecting",
+        "detected_canvas_width": 804,
+        "actual_canvas_width": 765,
+        "canvas_width_abs_error_px": 39,
+        "play_click_desktop_client_origin": [
+          456,
+          418
+        ],
+        "play_yellow_fraction": 0.0307
+      }
+    },
+    "live_geometry": {
+      "normal_client_pid": 42976,
+      "normal_client_rect": [
+        2,
+        4,
+        940,
+        609
+      ],
+      "normal_canvas_rect": [
+        6,
+        31,
+        901,
+        578
+      ],
+      "dev_client_pid": 33620,
+      "dev_client_rect": [
+        54,
+        139,
+        804,
+        534
+      ],
+      "dev_canvas_rect": [
+        58,
+        166,
+        765,
+        503
+      ]
+    }
+  },
+  "experimental": {
+    "implementation": "opencvbot/login.py (adapted handler after smallest fix)",
+    "change_summary": "Recognize live Play Now welcome text below Jagex character selection; add explicit login_choice state for legacy New User/Existing User screen; prefer real AWT canvas geometry or fresh feed geometry over frame-width heuristic.",
+    "results": {
+      "login_play_now_live": {
+        "expected_state": "play_now",
+        "predicted_state": "play_now",
+        "geometry": [
+          6,
+          31,
+          901,
+          578
+        ],
+        "canvas_width_abs_error_px": 0,
+        "play_click_canvas_local": [
+          450,
+          302
+        ],
+        "play_click_desktop_canvas_origin": [
+          456,
+          333
+        ],
+        "welcome_yellow_fraction_actual_canvas": 0.0007,
+        "play_yellow_fraction_actual_canvas": 0.0
+      },
+      "login_choice_live": {
+        "expected_state": "login_choice",
+        "predicted_state": "login_choice",
+        "geometry": [
+          58,
+          166,
+          765,
+          503
+        ],
+        "canvas_width_abs_error_px": 0,
+        "play_click_canvas_local": [
+          382,
+          263
+        ],
+        "play_click_desktop_canvas_origin": [
+          440,
+          429
+        ],
+        "play_yellow_fraction_actual_canvas": 0.0323
+      }
+    },
+    "live_recheck": {
+      "dev_pid_33620_state": "login_choice",
+      "normal_pid_42976_state": "play_now",
+      "dev_geometry": [
+        58,
+        166,
+        765,
+        503
+      ],
+      "normal_geometry": [
+        6,
+        31,
+        901,
+        578
+      ],
+      "hover_or_click_sent_by_agent": false
+    }
+  },
+  "validation": {
+    "acceptance_criteria": [
+      "Both sanitized real login fixtures classify to their expected states.",
+      "Both real windows resolve to the exact AWT canvas geometry and expected play_now click coordinate.",
+      "Synthetic offline login tests remain green; full OpenCVBot suite and Ruff stay clean.",
+      "Original POC auth tests remain green; no credentials/session stores accessed."
+    ],
+    "met": true,
+    "tests": {
+      "opencvbot_login_tests_passed": 12,
+      "opencvbot_full_suite_passed": 156,
+      "opencvbot_full_suite_skipped": 0,
+      "opencvbot_ruff": "clean",
+      "poc_runelite_auth_tests_passed": 15,
+      "poc_experiment_harness_tests": "25 passed, 1 pre-existing failure (knowledge registry experiment_ids list mismatch for committed phase-3 experiments)"
+    }
+  },
+  "aggregate": {
+    "baseline_original": {
+      "fixtures": 2,
+      "expected_classifications_matched": 0,
+      "classification_accuracy": 0.0,
+      "canvas_width_exact_matches": 0,
+      "mean_canvas_width_abs_error_px": 39.0
+    },
+    "adapted_fixed": {
+      "fixtures": 2,
+      "expected_classifications_matched": 2,
+      "classification_accuracy": 1.0,
+      "canvas_width_exact_matches": 2,
+      "mean_canvas_width_abs_error_px": 0.0
+    },
+    "tests": {
+      "opencvbot_login_passed": 12,
+      "opencvbot_full_passed": 156,
+      "poc_auth_passed": 15
+    },
+    "decision": "accepted"
+  },
+  "supporting_artifacts": [
+    "opencvbot/tests/fixtures/login_observations.json",
+    "opencvbot/tests/fixtures/login_play_now_live.png",
+    "opencvbot/tests/fixtures/login_choice_live.png",
+    "opencvbot/tests/test_login.py",
+    "opencvbot/login.py"
+  ]
+}

@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from opencvbot.layout import FIXED, RESIZABLE, resolve_layout
+from opencvbot.layout import (
+    FIXED,
+    RESIZABLE,
+    frame_canvas_rect,
+    frame_exclusions,
+    resolve_layout,
+)
 
 
 def _contains(rects, x: int, y: int) -> bool:
@@ -70,3 +76,41 @@ def test_exclusions_reject_non_positive_sizes() -> None:
         RESIZABLE.exclusions(0, 1032)
     with pytest.raises(ValueError):
         RESIZABLE.exclusions(1920, -1)
+
+
+def test_frame_canvas_rect_uses_live_awt_canvas_inside_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from opencvbot import win32
+
+    monkeypatch.setattr(
+        win32, "find_game_canvas", lambda _hwnd: (11, 145, 232, 765, 503)
+    )
+    monkeypatch.setattr(win32, "get_client_rect", lambda _hwnd: (141, 205, 1046, 534))
+    assert frame_canvas_rect(8194568, 1046, 534) == (4, 27, 765, 503)
+    # Fallback: whole frame when no live child geometry is available.
+    monkeypatch.setattr(win32, "find_game_canvas", lambda _hwnd: None)
+    assert frame_canvas_rect(8194568, 900, 600) == (0, 0, 900, 600)
+
+
+def test_classic_fixed_frame_exclusions_shift_to_canvas(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from opencvbot import win32
+
+    monkeypatch.setattr(
+        win32, "find_game_canvas", lambda _hwnd: (11, 145, 232, 765, 503)
+    )
+    monkeypatch.setattr(win32, "get_client_rect", lambda _hwnd: (141, 205, 1046, 534))
+    rects = frame_exclusions(8194568, 1046, 534, "auto")
+    # Auto picks the fixed layout from the 765x503 canvas, not the 1046-wide
+    # client frame; zones are shifted by the canvas origin (4, 27).
+    assert _contains(rects, 30, 150)  # fixed minimap zone
+    assert _contains(rects, 30, 400)  # fixed chatbox shifted down by 27 px
+    assert _contains(rects, 600, 250)  # fixed right-hand side panel
+    assert _contains(rects, 800, 100)  # RuneLite sidebar outside the canvas
+    assert _contains(rects, 500, 10)  # title bar above the canvas
+    # A playfield point above the real chatbox must stay available; the old
+    # resizable-on-full-frame auto layout wrongly excluded it.
+    assert not _contains(rects, 28, 328)
+    assert not _contains(rects, 300, 250)

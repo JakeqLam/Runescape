@@ -158,6 +158,80 @@ def resolve_layout(width: int, height: int, name: str = "auto") -> UiLayout:
     )
 
 
+def frame_canvas_rect(
+    hwnd: int | None, frame_width: int, frame_height: int
+) -> tuple[int, int, int, int]:
+    """Return ``(x, y, width, height)`` of the game canvas in a client frame.
+
+    Captures cover the whole RuneLite client area (title bar, empty margins and
+    the sidebar included).  The AWT game canvas is a child rectangle inside it;
+    in classic fixed mode, for example, it is 765x503 even when the window is
+    wider because the sidebar is open.  Falls back to the whole frame when the
+    live child cannot be resolved (offline tests or a minimised window).
+    """
+    frame_width = int(frame_width)
+    frame_height = int(frame_height)
+    if hwnd is not None and frame_width > 0 and frame_height > 0:
+        try:
+            from opencvbot import win32
+
+            canvas = win32.find_game_canvas(int(hwnd))
+            client = win32.get_client_rect(int(hwnd))
+        except Exception:  # noqa: BLE001 - optional live geometry
+            canvas = None
+            client = None
+        if canvas is not None and client is not None:
+            x = int(canvas[1]) - int(client[0])
+            y = int(canvas[2]) - int(client[1])
+            width = int(canvas[3])
+            height = int(canvas[4])
+            if (
+                x >= 0
+                and y >= 0
+                and width > 0
+                and height > 0
+                and x + width <= frame_width
+                and y + height <= frame_height
+            ):
+                return x, y, width, height
+    return 0, 0, max(0, frame_width), max(0, frame_height)
+
+
+def frame_exclusions(
+    hwnd: int | None,
+    frame_width: int,
+    frame_height: int,
+    name: str = "auto",
+) -> tuple[tuple[int, int, int, int], ...]:
+    """HUD exclusion rectangles in captured client-frame coordinates.
+
+    Layout zones are defined in game-canvas coordinates, so they are shifted
+    by the live canvas origin.  Anything outside the canvas (title bar, black
+    margins, RuneLite sidebar) is excluded as well so detected boxes and hover
+    candidates are restricted to the real game area.
+    """
+    frame_width = int(frame_width)
+    frame_height = int(frame_height)
+    x, y, width, height = frame_canvas_rect(hwnd, frame_width, frame_height)
+    if width <= 0 or height <= 0:
+        return ()
+    zones = [
+        (x1 + x, y1 + y, x2 + x, y2 + y)
+        for x1, y1, x2, y2 in resolve_layout(width, height, name).exclusions(
+            width, height
+        )
+    ]
+    if x > 0:
+        zones.append((0, 0, x, frame_height))
+    if x + width < frame_width:
+        zones.append((x + width, 0, frame_width, frame_height))
+    if y > 0:
+        zones.append((0, 0, frame_width, y))
+    if y + height < frame_height:
+        zones.append((0, y + height, frame_width, frame_height))
+    return tuple(zones)
+
+
 def minimap_geometry(
     width: int, height: int, layout: str = "auto"
 ) -> tuple[int, int, int]:

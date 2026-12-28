@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from opencvbot.antiban import AntibanPolicy
 from opencvbot.bot import BotStats, GoblinBot
@@ -305,6 +306,65 @@ def test_feed_rejects_missing_stale_foreign_and_broken_files(tmp_path: Path) -> 
     assert not not_logged_in.logged_in
 
 
+def test_bound_feed_ignores_other_clients_and_reuses_selected_snapshot(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "target-lens.json"
+
+    def write(player_name: str, ts: float | None = None) -> None:
+        payload = {
+            "plugin": "target-lens",
+            "version": 1,
+            "ts": (time.time() if ts is None else ts) * 1000.0,
+            "game_state": "LOGGED_IN",
+            "canvas": {"w": 765, "h": 503},
+            "player": {"name": player_name, "world": [3222, 3219], "plane": 0},
+            "npcs": [],
+        }
+        path.write_text(json.dumps(payload), encoding="utf-8")
+
+    write("AzDestroy0r")
+    feed = TargetFeed(path, player_name="AzDestroy0r")
+    first = feed.read()
+    assert first is not None and first.player is not None
+    assert first.player.name == "AzDestroy0r"
+
+    # Another client overwrites the shared file: the bound feed keeps serving
+    # the selected client's short-lived cached snapshot.
+    write("OtherClient")
+    cached = feed.read()
+    assert cached is not None and cached.player is not None
+    assert cached.player.name == "AzDestroy0r"
+
+    write("AzDestroy0r")
+    fresh = feed.read()
+    assert fresh is not None and fresh.player is not None
+    assert fresh.player.name == "AzDestroy0r"
+
+    # Rebinding drops the old cache immediately.
+    feed.set_player_name("OtherClient")
+    write("OtherClient")
+    other = feed.read()
+    assert other is not None and other.player is not None
+    assert other.player.name == "OtherClient"
+    feed.set_player_name("AzDestroy0r")
+    assert feed.read() is None  # file still belongs to OtherClient, cache cleared
+
+    # A stale snapshot from the selected client is not usable.
+    stale_path = tmp_path / "stale-bound.json"
+    stale_payload = {
+        "plugin": "target-lens",
+        "version": 1,
+        "ts": (time.time() - 10.0) * 1000.0,
+        "game_state": "LOGGED_IN",
+        "canvas": {"w": 765, "h": 503},
+        "player": {"name": "AzDestroy0r", "world": [3222, 3219], "plane": 0},
+        "npcs": [],
+    }
+    stale_path.write_text(json.dumps(stale_payload), encoding="utf-8")
+    assert TargetFeed(stale_path, max_age=2.0, player_name="AzDestroy0r").read() is None
+
+
 def test_feed_candidates_filter_and_order() -> None:
     bot = object.__new__(GoblinBot)
     bot.kill_radius = 8.0
@@ -340,6 +400,57 @@ def test_feed_candidates_filter_and_order() -> None:
     bot._rejected = [(560.0, 250.0, time.monotonic() + 30.0)]
     remaining = bot._feed_candidates(snapshot, 100, 200, 1282, 812, exclude, tried=())
     assert [c[0].index for c in remaining] == [2]
+
+
+def test_feed_canvas_mapping_scales_logical_coordinates_to_physical_canvas(
+    monkeypatch,
+) -> None:
+    from dataclasses import replace
+
+    from opencvbot import win32
+    from opencvbot.plugin_feed import feed_canvas_mapping
+
+    # Logical 765x518 canvas reported by Target Lens with a physical 1051x713
+    # AWT canvas (115%+ scaling/stretched mode), like the live client.
+    npc = replace(_npc(1, screen_hit=(545, 482)), hit=(400, 250))
+    snapshot = FeedSnapshot(
+        timestamp=time.time(),
+        game_state="LOGGED_IN",
+        canvas_w=765,
+        canvas_h=518,
+        canvas_screen=(145, 232),
+        player=FeedPlayer(
+            name="Qwilogo",
+            world_x=3222,
+            world_y=3219,
+            hit=(300, 200),
+            screen_hit=(445, 432),
+        ),
+        npcs=(npc,),
+    )
+    canvas = (16255822, 145, 232, 1051, 713)
+    mapping = feed_canvas_mapping(
+        snapshot, canvas_rect=canvas, client_rect=(141, 205, 1332, 744)
+    )
+    assert mapping.scale_x == pytest.approx(1051 / 765)
+    assert mapping.scale_y == pytest.approx(713 / 518)
+    assert mapping.screen_point(hit=(400, 250)) == (695, 576)
+    assert mapping.screen_point(screen_hit=(545, 482)) == (695, 576)
+    assert mapping.frame_point(hit=(400, 250)) == (554, 371)
+
+    bot = object.__new__(GoblinBot)
+    bot.hwnd = 0x1234
+    bot.kill_radius = 8.0
+    bot._start_world = None
+    bot._unreachable = []
+    bot._rejected = []
+    bot.target_label = ATTACK_LABEL
+    monkeypatch.setattr(win32, "find_game_canvas", lambda _hwnd: canvas)
+    candidates = bot._feed_candidates(snapshot, 141, 205, 1332, 744, [])
+    assert len(candidates) == 1
+    _npc_out, sx, sy, fx, fy = candidates[0]
+    assert (sx, sy) == (695, 576)
+    assert (fx, fy) == (554, 371)
 
 
 def test_find_target_with_feed_tracks_moved_npc_and_verifies() -> None:

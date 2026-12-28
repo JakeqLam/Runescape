@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "captured_at": "2026-12-25",
+  "environment": {
+    "runelite_client": "1.13.10",
+    "runelite_launcher": "2.7.5",
+    "platform": "Windows 11",
+    "developer_client_plugins": [
+      "target-lens.jar",
+      "vision-studio-bridge.jar"
+    ],
+    "target_lens_feed_available_at_login": false,
+    "vision_studio_bridge_available": true,
+    "notes": "Real frames captured from two live RuneLite windows; fixtures sanitized only where noted."
+  },
+  "fixtures": [
+    {
+      "file": "login_play_now_live.png",
+      "source": "normal RuneLite launcher (Jagex-authenticated Play Now / character selection screen)",
+      "window_pid": 42976,
+      "window_title": "RuneLite - AzDestroy0r",
+      "client_rect": [
+        2,
+        4,
+        940,
+        609
+      ],
+      "canvas_rect": [
+        6,
+        31,
+        901,
+        578
+      ],
+      "observed_state": "play_now",
+      "expected_state": "play_now",
+      "sanitized": [
+        "title bar character name removed",
+        "character name under Play Now removed"
+      ],
+      "sha256": "1f59aae5b52fd0bb8f58b3a08721abc983f126345acec4f169468633c1766ffa",
+      "width": 940,
+      "height": 609
+    },
+    {
+      "file": "login_choice_live.png",
+      "source": "developer-mode RuneLite client (legacy New User / Existing User login screen)",
+      "window_pid": 33620,
+      "window_title": "RuneLite",
+      "client_rect": [
+        54,
+        139,
+        804,
+        534
+      ],
+      "canvas_rect": [
+        58,
+        166,
+        765,
+        503
+      ],
+      "observed_state": "login_choice",
+      "expected_state": "login_choice",
+      "sanitized": [],
+      "sha256": "b41f26ee3343aa01bdbd57850c1dc5f25231b16567114f59b0f65950e44218b9",
+      "width": 804,
+      "height": 534
+    }
+  ]
+}

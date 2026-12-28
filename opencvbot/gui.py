@@ -13,6 +13,7 @@ in-game with the real mouse from buttons on their bot pages.
 
 from __future__ import annotations
 
+import os
 import queue
 import random
 import threading
@@ -23,14 +24,16 @@ from tkinter import messagebox, ttk
 from typing import Any
 
 from opencvbot import win32
-from opencvbot.antiban import AntibanPolicy
+from opencvbot.antiban import AntibanPolicy, RunTimer
 from opencvbot.bots import BotRunContext, BotSpec, OptionField, list_specs
 from opencvbot.bots.base import (
     monster_word_choices,
     tree_word_choices,
 )
 from opencvbot.hover import DEFAULT_HOVER_DIR
+from opencvbot.login import LoginHandler
 from opencvbot.macro import MacroRecorder, record_summary
+from opencvbot.observability import Telemetry
 from opencvbot.playersense import (
     TRAIT_LABELS,
     TRAIT_RANGES,
@@ -46,6 +49,7 @@ from opencvbot.storage import (
     load_gui_settings,
     save_gui_settings,
     save_macro,
+    user_data_dir,
 )
 from opencvbot.vision import DEFAULT_TEMPLATES_DIR
 
@@ -66,7 +70,20 @@ BLUE = "#4c7fd0"
 
 POLL_MS = 120
 STATUS_MS = 800
+TIMER_MS = 250
 RECORD_POLL_MS = 15
+
+
+def _format_duration(seconds: float) -> str:
+    """Format elapsed seconds as ``MM:SS`` or ``H:MM:SS``."""
+    total = max(0, int(seconds))
+    hours, remainder = divmod(total, 3600)
+    minutes, secs = divmod(remainder, 60)
+    if hours:
+        return f"{hours}:{minutes:02d}:{secs:02d}"
+    return f"{minutes:02d}:{secs:02d}"
+
+
 VK_F9 = 0x78
 
 
@@ -104,6 +121,26 @@ class BotApp:
         self._runelite_note = ""
         self._runelite_note_error = False
         self._settings = load_gui_settings()
+        self._selected_hwnd: int | None = None
+        self._clients: list[tuple[int, str, int, tuple[int, int, int, int]]] = []
+        self._client_labels: dict[str, int] = {}
+        self._client_label_by_hwnd: dict[int, str] = {}
+        self._client_values: tuple[str, ...] = ()
+        self._client_var = tk.StringVar(value="")
+        self._login_thread: threading.Thread | None = None
+        self._login_stop: threading.Event | None = None
+        self.run_timer: RunTimer | None = None
+        self._worker_had_error = False
+        self.telemetry: Telemetry | None = None
+        try:
+            self.telemetry = Telemetry(
+                user_data_dir(),
+                component="opencvbot-gui",
+                initial_state="idle",
+                metadata={"application": "OSRS OpenCV Bot"},
+            )
+        except Exception:  # noqa: BLE001 - observability must never block the GUI
+            self.telemetry = None
 
         root.title("OSRS OpenCV Bot")
         root.geometry("940x830")
@@ -132,10 +169,12 @@ class BotApp:
         self.main_frame = tk.Frame(self.content, bg=BG)
         self.bot_frame = tk.Frame(self.content, bg=BG)
         self._build_main_page()
+        self._refresh_clients(initial=True)
         self._show_main()
         self._refresh_status()
         self.root.after(POLL_MS, self._poll_queue)
         self.root.after(STATUS_MS, self._status_loop)
+        self.root.after(TIMER_MS, self._timer_loop)
 
     # ------------------------------------------------------------- scrolling
     def _on_content_configure(self, _event: object = None) -> None:
@@ -319,6 +358,31 @@ class BotApp:
         )
         self.main_window_label.pack(fill="x", anchor="w")
         self._window_labels.append(self.main_window_label)
+        client_row = tk.Frame(status, bg=PANEL)
+        client_row.pack(fill="x", anchor="w", pady=(8, 0))
+        tk.Label(
+            client_row,
+            text="RuneLite client",
+            bg=PANEL,
+            fg=FG,
+            font=("Segoe UI", 10),
+        ).pack(side="left")
+        self.client_combo = ttk.Combobox(
+            client_row,
+            textvariable=self._client_var,
+            state="disabled",
+            width=58,
+            font=("Segoe UI", 9),
+        )
+        self.client_combo.pack(side="left", fill="x", expand=True, padx=(10, 0))
+        self.client_combo.bind("<<ComboboxSelected>>", self._on_client_selected)
+        self.client_refresh_button = ttk.Button(
+            client_row,
+            text="Refresh",
+            style="Small.TButton",
+            command=self._on_client_refresh,
+        )
+        self.client_refresh_button.pack(side="left", padx=(8, 0))
         self.assets_label = tk.Label(
             status,
             text="",
@@ -330,6 +394,29 @@ class BotApp:
             wraplength=860,
         )
         self.assets_label.pack(fill="x", anchor="w", pady=(4, 0))
+        login_row = tk.Frame(status, bg=PANEL)
+        login_row.pack(fill="x", anchor="w", pady=(8, 0))
+        self.login_button = self._button(
+            login_row,
+            "Log in to game",
+            self._on_login,
+            bg=BLUE,
+            active=BLUE,
+            font_size=9,
+            padx=14,
+            pady=5,
+        )
+        self.login_button.pack(side="left")
+        self.login_status_label = tk.Label(
+            login_row,
+            text="",
+            bg=PANEL,
+            fg=MUTED,
+            font=("Segoe UI", 9),
+            anchor="w",
+            justify="left",
+        )
+        self.login_status_label.pack(side="left", padx=(10, 0))
 
         ttk.Label(
             f,
@@ -627,7 +714,8 @@ class BotApp:
         ttk.Label(
             inputs,
             text="Each break's interval and duration is randomized by +/- 1-30 "
-            "minutes around these values (re-rolled every break).",
+            "minutes around these values (re-rolled every break).  The bot logs "
+            "out for each scheduled break and logs back in when it finishes.",
             style="Muted.TLabel",
         ).pack(anchor="w", pady=(6, 0))
 
@@ -729,6 +817,15 @@ class BotApp:
             buttons, text="", bg=BG, fg=MUTED, font=("Segoe UI", 9)
         )
         self.stats_label.pack(side="right", padx=(0, 14))
+        self.timer_label = tk.Label(
+            f,
+            text="Active 00:00  |  Antiban time 00:00  |  Elapsed 00:00",
+            bg=BG,
+            fg=MUTED,
+            font=("Consolas", 9),
+            anchor="w",
+        )
+        self.timer_label.pack(fill="x", padx=16, pady=(0, 6))
 
         log_frame = ttk.LabelFrame(f, text="LOG", padding=(10, 6, 10, 8))
         log_frame.pack(fill="both", expand=True, padx=16, pady=(0, 12))
@@ -894,7 +991,11 @@ class BotApp:
                     continue
                 current[field.key] = bool(value) if field.kind == "bool" else str(value)
             options[self.spec.id] = current
-        self._settings = {"version": 1, "run": run, "options": options}
+        settings: dict[str, Any] = {"version": 1, "run": run, "options": options}
+        saved_client = self._settings.get("client")
+        if isinstance(saved_client, dict) and saved_client:
+            settings["client"] = dict(saved_client)
+        self._settings = settings
         try:
             save_gui_settings(self._settings)
         except OSError:
@@ -937,6 +1038,181 @@ class BotApp:
             f"routes: {len(list_macros('route'))}  ·  bank macros: {len(list_macros('bank'))}"
         )
 
+    # ------------------------------------------------------------- game clients
+    @staticmethod
+    def _client_label(
+        title: str, pid: int, rect: tuple[int, int, int, int] | None
+    ) -> str:
+        size = f"{rect[2]}×{rect[3]}" if rect else "?"
+        return f"PID {pid}  ·  {title}  ·  {size}"
+
+    def _saved_client_hwnd(self) -> int | None:
+        saved = self._settings.get("client")
+        if not isinstance(saved, dict):
+            return None
+        try:
+            saved_pid = int(saved.get("pid", 0) or 0)
+        except (TypeError, ValueError):
+            saved_pid = 0
+        saved_title = str(saved.get("title", "") or "")
+        for hwnd, title, pid, _rect in self._clients:
+            if (
+                saved_pid
+                and pid == saved_pid
+                and (not saved_title or title == saved_title)
+            ):
+                return hwnd
+        return None
+
+    def _apply_client_binding(self, hwnd: int | None, *, persist: bool = False) -> None:
+        previous = self._selected_hwnd
+        self._selected_hwnd = hwnd
+        if hwnd is None:
+            self._client_var.set("")
+            self._target_feed.set_player_name(None)
+            return
+        entry = next((item for item in self._clients if item[0] == hwnd), None)
+        if entry is None:
+            self._selected_hwnd = None
+            self._client_var.set("")
+            self._target_feed.set_player_name(None)
+            return
+        _hwnd, title, pid, rect = entry
+        self._client_var.set(
+            self._client_label_by_hwnd.get(hwnd) or self._client_label(title, pid, rect)
+        )
+        expected = win32.game_window_character(title)
+        if expected is not None:
+            self._target_feed.set_player_name(expected)
+        elif hwnd != previous:
+            # Logged-out/plain "RuneLite" title on a newly bound client:
+            # don't retain another character's filter.
+            self._target_feed.set_player_name(None)
+        if persist:
+            self._settings["client"] = {"pid": pid, "title": title}
+            self._save_settings()
+
+    def _refresh_clients(self, *, initial: bool = False, persist: bool = False) -> None:
+        try:
+            windows = win32.list_game_windows()
+        except Exception:  # noqa: BLE001 - window enumeration must never crash UI
+            windows = []
+        self._clients = windows
+        label_to_hwnd: dict[str, int] = {}
+        label_by_hwnd: dict[int, str] = {}
+        values: list[str] = []
+        for hwnd, title, pid, rect in windows:
+            label = self._client_label(title, pid, rect)
+            if label in label_to_hwnd:
+                label = f"{label}  ·  hwnd {hwnd}"
+            label_to_hwnd[label] = hwnd
+            label_by_hwnd[hwnd] = label
+            values.append(label)
+        self._client_labels = label_to_hwnd
+        self._client_label_by_hwnd = label_by_hwnd
+        value_tuple = tuple(values)
+        combo = getattr(self, "client_combo", None)
+        if combo is not None:
+            if value_tuple != self._client_values:
+                combo.configure(values=values)
+                self._client_values = value_tuple
+            try:
+                combo.configure(state="readonly" if values else "disabled")
+            except tk.TclError:
+                pass
+        target: int | None = None
+        current = self._selected_hwnd
+        if current is not None and any(item[0] == current for item in windows):
+            target = current
+        else:
+            target = self._saved_client_hwnd()
+            if target is None and initial:
+                env_pid = os.environ.get("OPENCVBOT_CLIENT_PID", "").strip()
+                try:
+                    wanted_pid = int(env_pid) if env_pid else 0
+                except ValueError:
+                    wanted_pid = 0
+                if wanted_pid:
+                    target = next(
+                        (item[0] for item in windows if item[2] == wanted_pid),
+                        None,
+                    )
+            if target is None and windows:
+                foreground = win32.foreground_window()
+                if any(item[0] == foreground for item in windows):
+                    target = foreground
+                else:
+                    target = windows[0][0]
+        self._apply_client_binding(target, persist=persist)
+
+    def _on_client_selected(self, _event: object = None) -> None:
+        hwnd = self._client_labels.get(self._client_var.get())
+        if hwnd is None:
+            return
+        self._apply_client_binding(hwnd, persist=True)
+        info = self.bound_client()
+        if info is not None:
+            self._append_log(
+                f"Bound to {info['title']} (PID {info['pid']}, hwnd {info['hwnd']})."
+            )
+        self._refresh_status()
+
+    def _on_client_refresh(self) -> None:
+        self._refresh_clients()
+        self._refresh_status()
+        info = self.bound_client()
+        if info is not None:
+            self._append_log(
+                f"Bound to {info['title']} (PID {info['pid']}, hwnd {info['hwnd']})."
+            )
+
+    def select_client(self, *, hwnd: int | None = None, pid: int | None = None) -> bool:
+        """Bind the GUI (and its feed filter) to a specific RuneLite client.
+
+        Agents/tests can call this after startup, e.g. ``app.select_client(pid=20888)``.
+        Returns True when a matching game window was found and bound.
+        """
+        self._refresh_clients()
+        target: int | None = None
+        if hwnd is not None:
+            target = next(
+                (item[0] for item in self._clients if item[0] == int(hwnd)), None
+            )
+        elif pid is not None:
+            target = next(
+                (item[0] for item in self._clients if item[2] == int(pid)), None
+            )
+        if target is None:
+            return False
+        self._apply_client_binding(target, persist=True)
+        info = self.bound_client()
+        if info is not None:
+            self._append_log(
+                f"Bound to {info['title']} (PID {info['pid']}, hwnd {info['hwnd']})."
+            )
+        self._refresh_status()
+        return True
+
+    def bound_client(self) -> dict[str, object] | None:
+        """Details of the currently selected RuneLite client, if any."""
+        hwnd = self._selected_hwnd
+        if hwnd is None:
+            return None
+        entry = next((item for item in self._clients if item[0] == hwnd), None)
+        if entry is None:
+            return None
+        _hwnd, title, pid, _rect = entry
+        return {
+            "hwnd": hwnd,
+            "pid": pid,
+            "title": title,
+            "player_name": self._target_feed.player_name,
+        }
+
+    def _resolve_game_hwnd(self) -> int | None:
+        self._refresh_clients()
+        return self._selected_hwnd
+
     # ------------------------------------------------------------------- status
     def set_runelite_launch(self, launch: RuneliteLaunch | None) -> None:
         """Show the launcher-integration state on the main page status line."""
@@ -958,7 +1234,10 @@ class BotApp:
         self._refresh_status()
 
     def _refresh_status(self) -> None:
-        hwnd = win32.find_game_window()
+        hwnd = self._selected_hwnd
+        if hwnd is not None and win32.get_client_rect(hwnd) is None:
+            self._refresh_clients()
+            hwnd = self._selected_hwnd
         if hwnd is None:
             if self._runelite_note:
                 text = self._runelite_note
@@ -984,9 +1263,10 @@ class BotApp:
                     "reopen this app to launch dev mode"
                 )
                 color = WARN
+            pid = win32.get_window_pid(hwnd)
             text = (
-                f"Game window: {win32.get_window_title(hwnd)}  ·  {size}  ·  "
-                f"{state}  ·  {plugin}"
+                f"Game window: {win32.get_window_title(hwnd)}  ·  PID {pid}  ·  "
+                f"{size}  ·  {state}  ·  {plugin}"
             )
         for label in list(self._window_labels):
             try:
@@ -995,8 +1275,46 @@ class BotApp:
                 self._window_labels.remove(label)
 
     def _status_loop(self) -> None:
+        self._refresh_clients()
         self._refresh_status()
         self.root.after(STATUS_MS, self._status_loop)
+
+    def _update_timer_label(
+        self, elapsed: float, active: float, antiban: float
+    ) -> None:
+        label = getattr(self, "timer_label", None)
+        if label is None:
+            return
+        text = (
+            f"Active {_format_duration(active)}  |  "
+            f"Antiban time {_format_duration(antiban)}  |  "
+            f"Elapsed {_format_duration(elapsed)}"
+        )
+        try:
+            if label.winfo_exists():
+                label.configure(text=text)
+        except tk.TclError:
+            pass
+
+    def _refresh_timer(self) -> None:
+        timer = getattr(self, "run_timer", None)
+        if timer is None:
+            return
+        elapsed, active, antiban = timer.times()
+        self._update_timer_label(elapsed, active, antiban)
+        telemetry = getattr(self, "telemetry", None)
+        if telemetry is not None:
+            telemetry.set_metrics(
+                {
+                    "elapsed_s": round(elapsed, 1),
+                    "active_s": round(active, 1),
+                    "antiban_s": round(antiban, 1),
+                }
+            )
+
+    def _timer_loop(self) -> None:
+        self._refresh_timer()
+        self.root.after(TIMER_MS, self._timer_loop)
 
     # ------------------------------------------------------------- queue / logs
     def _poll_queue(self) -> None:
@@ -1007,11 +1325,19 @@ class BotApp:
                     self._append_log(str(payload))
                 elif kind == "done":
                     self._on_worker_done(payload)
+                elif kind == "login_done":
+                    self._on_login_done(payload)
         except queue.Empty:
             pass
         self.root.after(POLL_MS, self._poll_queue)
 
     def _append_log(self, message: str) -> None:
+        telemetry = getattr(self, "telemetry", None)
+        if telemetry is not None:
+            try:
+                telemetry.log(str(message), event="gui_log")
+            except Exception:  # noqa: BLE001, S110 - logging must never break the UI
+                pass
         if not hasattr(self, "log_text"):
             return
         try:
@@ -1288,7 +1614,7 @@ class BotApp:
             return
         self._save_settings()
         break_after, break_for, idle_after, idle_for = shared
-        hwnd = win32.find_game_window()
+        hwnd = self._resolve_game_hwnd()
         if hwnd is None:
             messagebox.showwarning(
                 "RuneLite not found",
@@ -1308,6 +1634,28 @@ class BotApp:
             account_name = None
         sense = load_player_sense(account_name)
         base_policy = self._policy_for_idle(idle_after, idle_for)
+        self.run_timer = RunTimer()
+        self.run_timer.start()
+        self._update_timer_label(0.0, 0.0, 0.0)
+        self._worker_had_error = False
+        telemetry = getattr(self, "telemetry", None)
+        if telemetry is not None:
+            telemetry.new_session(
+                state="starting",
+                phase=self.spec.id if self.spec is not None else "bot",
+                metadata={
+                    "application": "OSRS OpenCV Bot",
+                    "bot_id": self.spec.id if self.spec is not None else "",
+                    "input_mode": "background" if background else "cursor",
+                    "options": options,
+                    "break_after_minutes": break_after,
+                    "break_for_minutes": break_for,
+                    "client_hwnd": hwnd,
+                    "client_pid": win32.get_window_pid(hwnd),
+                    "client_title": win32.get_window_title(hwnd),
+                },
+            )
+            telemetry.set_metrics({"elapsed_s": 0.0, "active_s": 0.0, "antiban_s": 0.0})
         ctx = BotRunContext(
             hwnd=hwnd,
             background=background,
@@ -1319,11 +1667,15 @@ class BotApp:
             break_for_minutes=break_for,
             occasional_camera_rotation=bool(self.camera_rotation_var.get()),
             mouse_speed=sense.trait("mouse_speed_bias"),
+            timer=self.run_timer,
+            feed=self._target_feed,
+            progress=self._on_bot_progress,
         )
         if break_after > 0:
             break_msg = (
                 f"breaks: after ~{break_after:g} min for ~{break_for:g} min "
-                "(random +/- 1-30 min each break)"
+                "(random +/- 1-30 min each break; logs out during break and "
+                "logs back in after)"
             )
             self.q.put(("log", break_msg))
         if idle_after > 0 and idle_for > 0:
@@ -1377,19 +1729,196 @@ class BotApp:
         )
         self.worker.start()
 
+    def _on_login(self) -> None:
+        if self.worker is not None and self.worker.is_alive():
+            messagebox.showinfo("Bot running", "Stop the bot before logging in.")
+            return
+        if self._login_thread is not None and self._login_thread.is_alive():
+            return
+        hwnd = self._resolve_game_hwnd()
+        if hwnd is None:
+            messagebox.showwarning(
+                "RuneLite not found",
+                "Open RuneLite (not minimised) and try again.",
+            )
+            return
+        saved_run = self._settings.get("run")
+        mode = (
+            str(saved_run.get("mode", "cursor"))
+            if isinstance(saved_run, dict)
+            else "cursor"
+        )
+        background = mode == "background"
+        self._login_stop = threading.Event()
+        telemetry = getattr(self, "telemetry", None)
+        if telemetry is not None:
+            telemetry.new_session(
+                state="logging_in",
+                phase="login",
+                metadata={
+                    "application": "OSRS OpenCV Bot",
+                    "action": "login",
+                    "input_mode": "background" if background else "cursor",
+                    "client_hwnd": hwnd,
+                    "client_pid": win32.get_window_pid(hwnd),
+                    "client_title": win32.get_window_title(hwnd),
+                },
+            )
+        self._login_thread = threading.Thread(
+            target=self._login_worker,
+            args=(hwnd, background),
+            daemon=True,
+        )
+        try:
+            self.login_button.configure(state="disabled")
+            self.login_status_label.configure(text="Logging in...", fg=WARN)
+        except tk.TclError:
+            pass
+        if not background:
+            win32.focus_window(hwnd)
+        self._login_thread.start()
+
+    def _login_worker(self, hwnd: int, background: bool) -> None:
+        try:
+            rng = random.Random()
+            stop = self._login_stop
+
+            def guard() -> bool:
+                if stop is not None and stop.is_set():
+                    return False
+                if win32.is_key_down(win32.VK_F12):
+                    return False
+                return True if background else win32.is_foreground(hwnd)
+
+            with LoginHandler(
+                hwnd,
+                background=background,
+                feed=self._target_feed,
+                rng=rng,
+                stop_event=stop,
+                guard=guard,
+            ) as handler:
+                result = handler.login()
+            telemetry = getattr(self, "telemetry", None)
+            if telemetry is not None:
+                telemetry.record_event(
+                    "login_result",
+                    fields={
+                        "ok": result.ok,
+                        "final_state": result.final_state,
+                        "clicks": len(result.clicks),
+                        "elapsed_ms": result.elapsed_ms,
+                        "steps": list(result.steps),
+                    },
+                )
+                if result.ok:
+                    telemetry.progress(
+                        "login",
+                        fields={
+                            "action": result.action,
+                            "final_state": result.final_state,
+                        },
+                    )
+            self.q.put(("login_done", result))
+        except Exception as exc:  # noqa: BLE001 - report login failure in the panel
+            telemetry = getattr(self, "telemetry", None)
+            if telemetry is not None:
+                telemetry.record_error(
+                    exc,
+                    context={"where": "login_worker"},
+                    include_traceback=True,
+                )
+            self.q.put(("login_done", exc))
+
+    def _on_login_done(self, payload: Any) -> None:
+        self._login_thread = None
+        self._login_stop = None
+        try:
+            self.login_button.configure(state="normal")
+        except tk.TclError:
+            pass
+        if isinstance(payload, Exception):
+            message = f"Login failed: {payload}"
+            try:
+                self.login_status_label.configure(text=message, fg=DANGER)
+            except tk.TclError:
+                pass
+            self._append_log(message)
+            telemetry = getattr(self, "telemetry", None)
+            if telemetry is not None:
+                telemetry.set_state(
+                    "idle", phase="idle", details={"outcome": "login_error"}
+                )
+            return
+        message = payload.summary()
+        try:
+            self.login_status_label.configure(
+                text=message, fg=OK_COLOR if payload.ok else DANGER
+            )
+        except tk.TclError:
+            pass
+        self._append_log(message)
+        telemetry = getattr(self, "telemetry", None)
+        if telemetry is not None:
+            telemetry.set_state(
+                "idle",
+                phase="idle",
+                details={
+                    "outcome": "login_ok" if payload.ok else "login_failed",
+                    "summary": message,
+                },
+            )
+
     def _worker_main(
         self, spec: BotSpec, options: dict[str, Any], ctx: BotRunContext
     ) -> None:
         summary: str | None = None
+        telemetry = getattr(self, "telemetry", None)
+        if telemetry is not None:
+            telemetry.set_state("running", phase=spec.id, details={"bot_id": spec.id})
         try:
             result = spec.runner(options, ctx)
             summary = result.summary() if hasattr(result, "summary") else str(result)
         except Exception as exc:  # noqa: BLE001 - report unexpected worker failures in the log
+            self._worker_had_error = True
+            if telemetry is not None:
+                telemetry.record_error(
+                    exc,
+                    context={"where": "worker_main", "bot": spec.id},
+                    message=str(exc),
+                    include_traceback=True,
+                )
             ctx.log(f"Worker error: {exc}")
         finally:
             self.q.put(("done", summary))
 
     def _on_worker_done(self, summary: str | None) -> None:
+        was_stopping = self.stop_event is not None and self.stop_event.is_set()
+        had_error = bool(getattr(self, "_worker_had_error", False))
+        timer = getattr(self, "run_timer", None)
+        timer_times = timer.times() if timer is not None else None
+        if timer_times is not None:
+            self._update_timer_label(*timer_times)
+        self.run_timer = None
+        telemetry = getattr(self, "telemetry", None)
+        if telemetry is not None:
+            if timer_times is not None:
+                elapsed, active, antiban = timer_times
+                telemetry.set_metrics(
+                    {
+                        "elapsed_s": round(elapsed, 1),
+                        "active_s": round(active, 1),
+                        "antiban_s": round(antiban, 1),
+                    }
+                )
+            outcome = (
+                "error" if had_error else ("stopped" if was_stopping else "completed")
+            )
+            telemetry.set_state(
+                "idle",
+                phase="idle",
+                details={"outcome": outcome, "summary": summary or ""},
+            )
         self.worker = None
         self.stop_event = None
         try:
@@ -1409,10 +1938,20 @@ class BotApp:
             except tk.TclError:
                 pass
 
+    def _on_bot_progress(self, note: str, fields: dict[str, Any]) -> None:
+        telemetry = getattr(self, "telemetry", None)
+        if telemetry is not None:
+            telemetry.progress(note, fields=fields)
+
     def _on_stop(self) -> None:
         self._save_settings()
         if self.stop_event is not None:
             self.stop_event.set()
+            telemetry = getattr(self, "telemetry", None)
+            if telemetry is not None:
+                telemetry.set_state(
+                    "stopping", phase="stopping", details={"stop_requested": True}
+                )
             self._append_log("Stop requested by user…")
             try:
                 self.stop_button.configure(state="disabled")
@@ -1424,7 +1963,7 @@ class BotApp:
         if self.worker is not None and self.worker.is_alive():
             messagebox.showinfo("Bot running", "Stop the bot before recording.")
             return
-        hwnd = win32.find_game_window()
+        hwnd = self._resolve_game_hwnd()
         if hwnd is None:
             messagebox.showwarning(
                 "RuneLite not found",
@@ -1660,6 +2199,11 @@ class BotApp:
             self._sense_dialog = None
         if self.stop_event is not None:
             self.stop_event.set()
+        if self._login_stop is not None:
+            self._login_stop.set()
+        telemetry = getattr(self, "telemetry", None)
+        if telemetry is not None:
+            telemetry.close(final_state="closed")
         self.root.destroy()
 
 

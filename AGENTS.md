@@ -66,8 +66,31 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   paths, timing policy, short/long breaks, per-account persistent traits.
 - `opencvbot/background.py` / `antiban.HumanMouse` / `input.py` — background
   posted-message input vs cursor `SendInput`.
+- **RuneLite client binding:** the GUI lists every visible game window in a
+  main-screen dropdown (`PID · title · size`), persists the chosen client in
+  `gui_settings.json["client"]`, honors `OPENCVBOT_CLIENT_PID` at startup and
+  exposes `BotApp.select_client(pid=...|hwnd=...)` / `bound_client()`.
+  Status, Start, Log in and recording all use the bound window/PID. CLI tools
+  accept `--pid`. Since Target Lens still writes one shared
+  `~/.runelite/target-lens.json`, `TargetFeed(player_name=...)` filters
+  snapshots by the bound window title's character name and briefly caches that
+  client's last snapshot across other clients' interleaved writes.
+- `opencvbot/observability.py` — reusable, app-independent observability:
+  per-run status snapshots (`runs/<session_id>.json`), single-writer legacy
+  `runtime_status.json` ownership lock, cross-process log rotation lock,
+  per-session JSONL journals, explicit progress (`progress_seq` /
+  `completed_work`, separate from liveness/activity), structured errors,
+  process start-time identity checks and secret redaction;
+  `docs/observability.md` documents the contract, Milestone 1.1 assessment,
+  validation and supervisor-next-step. Telemetry must never crash the app,
+  persist secrets, or alter gameplay behaviour.
 - `opencvbot/win32.py`, `layout.py`, `minimap.py`, `chat.py`, `candidates.py`,
   `vision.py`, `hover.py`, `probe.py` — capture/window/layout/vision primitives.
+- `opencvbot/login.py` — RuneLite login/logout screen handler (Play Now, lobby,
+  disconnect recovery, logout) using the existing humanised mouse backends,
+  `is_logged_in()` boolean check, and reusable `logout_login_break()` /
+  `take_break()` long-break cycle; optional `opencvbot/tools/login.py` CLI and
+  main-panel **Log in to game** button.
 - `opencvbot/tools/` — `run_ui.py`, `run_bot.py`, `capture_hover.py`,
   `capture_template.py`, `detect_preview.py`, `update_loot_db.py`.
 - `opencvbot/assets/` — bundled hover words/masks, templates, loot DB, icon and
@@ -185,7 +208,15 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   forever if a drop stays in the feed.
 - Break UI wording/grouping: `Scheduled break: after [min] minutes, for a
   duration of [min] minutes (0 = off)`, both fields persisted. Each long break
-  randomises ±1–30 minutes around configured after/duration. Idle breaks have
+  randomises ±1–30 minutes around configured after/duration. Scheduled long
+  breaks log out before the pause and log back in afterwards across combat,
+  woodcutting and travel; combat waits for the active fight and post-combat
+  logout delay to clear first, a failed logout aborts the run (never idles
+  online), and stopping during the break leaves the character logged out and
+  aborts the run. `RunTimer` (`antiban.py`) tracks total elapsed, active time
+  and **antiban time** (breaks, idle breaks and explicit sleep/pause waits);
+  the GUI shows a live ticking `Active / Antiban time / Elapsed` readout and
+  final `BotStats`/`Tally` summaries include all three. Idle breaks have
   `Idle break: after [min] minutes, for [sec] seconds (0 = off)` fields in the
   same Antiban tab (short breaks ±25% around them; both 0 disables them; use
   the same fields on combat, woodcutting and travel).

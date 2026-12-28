@@ -125,6 +125,40 @@ class BackgroundMouse:
         self._down = False
 
     # ------------------------------------------------------------------ helpers
+    def refresh_geometry(self) -> bool:
+        """Refresh the cached canvas HWND/origin/size from the live window.
+
+        The game window can be moved, resized or switched between RuneLite's
+        fixed and resizable layouts while a bot is running; keeping the canvas
+        rectangle cached from construction would clamp posted mouse messages to
+        the old screen position (hover verification then fails silently).
+        """
+        canvas_hwnd = getattr(self, "canvas_hwnd", 0)
+        hwnd = getattr(self, "hwnd", 0)
+        rect = None
+        if canvas_hwnd:
+            try:
+                rect = win32.get_client_rect(int(canvas_hwnd))
+            except Exception:  # noqa: BLE001 - window may have been recreated
+                rect = None
+        if rect is not None:
+            left, top, width, height = rect
+            if width > 0 and height > 0:
+                self.canvas_offset = (int(left), int(top))
+                self.canvas_size = (int(width), int(height))
+                return True
+        if hwnd:
+            try:
+                canvas = win32.find_game_canvas(int(hwnd))
+            except Exception:  # noqa: BLE001 - optional live geometry
+                canvas = None
+            if canvas is not None:
+                self.canvas_hwnd, left, top, width, height = canvas
+                self.canvas_offset = (int(left), int(top))
+                self.canvas_size = (int(width), int(height))
+                return True
+        return False
+
     def _post(self, message: int, wparam: int, x: int, y: int) -> bool:
         """Post a mouse message at screen pixel ``(x, y)``.
 
@@ -135,7 +169,10 @@ class BackgroundMouse:
         1307x667) up and left of the intended point - which is why tooltips
         almost never matched the monster that was actually on screen.  Post
         the raw screen coordinates (clamped to the canvas rectangle) instead.
+        The canvas rectangle is refreshed before every post so moving/resizing
+        the client mid-run does not leave stale clamp bounds.
         """
+        self.refresh_geometry()
         left, top = self.canvas_offset
         width, height = self.canvas_size
         sx = max(left, min(left + width - 1, x))
@@ -219,6 +256,7 @@ class BackgroundMouse:
         must not block camera drags (that bug made rotations silently fail
         whenever the cursor sat over a covered RuneLite rectangle).
         """
+        self.refresh_geometry()
         return bool(win32.is_cursor_in_window(self.canvas_hwnd))
 
     def _perform_middle_drag(
@@ -236,6 +274,7 @@ class BackgroundMouse:
         starting the next drag back at the centre adds a phantom jump delta
         (repeated turns then partially cancel or flip direction).
         """
+        self.refresh_geometry()
         cx = self.canvas_offset[0] + round(self.canvas_size[0] * start_frac[0])
         cy = self.canvas_offset[1] + round(self.canvas_size[1] * start_frac[1])
         distance = max(abs(dx), abs(dy))

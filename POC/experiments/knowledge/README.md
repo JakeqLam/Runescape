@@ -42,9 +42,23 @@ Validation and the persistent registry are covered by `backend/tests/test_experi
 
 ## Current state
 
-- Registry: 67 entries covering all eight categories (14 research findings, 8 algorithms, 5 hypotheses,
-  6 validated findings, 3 failed approaches, 10 limitations, 9 architectural decisions, 12 open questions).
-- Linked experiment: `color-distance-v1` (`experiments/color_distance_v1/results/latest.json`).
+- Registry: 80 entries covering all eight categories (16 research findings, 8 algorithms, 6 hypotheses,
+  11 validated findings, 4 failed approaches, 11 limitations, 10 architectural decisions, 14 open questions).
+- Linked experiments: `color-distance-v1`, `color-generalization-v1`, `illumination-robustness-v1`,
+  `crosscode-login-handler-v1`, `crosscode-environment-observations-v1` and
+  `opencvbot-target-lens-targeting-v1`.
+- Cross-codebase login-handler validation entries (`XC-RF-001`/`XC-RF-002`, `XC-VAL-001`/`XC-VAL-002`,
+  `XC-FAIL-001`, `XC-ADR-001`, `XC-LIM-001`, `XC-HYP-001`, `XC-Q-001`/`XC-Q-002`) link the
+  repository recovery, architecture comparison, real login-frame fixtures, environment capability map
+  and learning assessment to `docs/research/crosscode-login-handler-integration-report.md`. The
+  feature branch adds these entries on top of the 67-entry baseline; the concurrently developed
+  recovery registry (86 entries) remains isolated in `Runescape-poc-recovery`.
+- Note: `backend/tests/test_experiment_harness.py` still expects only `color-distance-v1` in its
+  repository-knowledge assertion; that failure predates this contribution (committed phase-3
+  experiment results already added two more IDs). The registry itself validates cleanly with all six
+  experiments discovered.
+- Classic fixed-mode validation entry `XC-VAL-005` links the 765x503 live repeat validation,
+  the full-client-frame layout-exclusion fix and report Addendum 3.
 - ENV-001 discovery entries (`RF-007`..`RF-012`, `ADR-008`, `LIM-008`/`LIM-009`, `Q-007`..`Q-012`)
   link the environment-understanding architecture to `docs/research/env-001-environment-architecture.md`.
 - RuneLite developer-mode Jagex Account auth discovery (`RF-013`, `ADR-009`, `LIM-010`) links the

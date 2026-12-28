@@ -417,31 +417,174 @@ def parse_snapshot(data: object) -> FeedSnapshot | None:
     )
 
 
+@dataclass(frozen=True)
+class FeedCanvasMapping:
+    """Map Target Lens logical canvas coordinates to physical pixels.
+
+    RuneLite reports ``canvas.w/h`` and screen-space points in its logical
+    rendering coordinate system.  Under display scaling or stretched mode the
+    AWT canvas component on screen can be larger/smaller, so the logical canvas
+    must be scaled to the physical canvas rectangle before converting to
+    desktop screen pixels or captured-frame pixels.
+    """
+
+    origin: Point  # physical desktop origin of the game canvas
+    scale_x: float
+    scale_y: float
+    logical_origin: Point | None = None
+    client_origin: Point = (0, 0)
+
+    def screen_point(
+        self,
+        *,
+        hit: Point | None = None,
+        screen_hit: Point | None = None,
+    ) -> Point | None:
+        """Return the physical desktop point for a feed point, or None."""
+        if screen_hit is not None and self.logical_origin is not None:
+            lx = int(screen_hit[0]) - int(self.logical_origin[0])
+            ly = int(screen_hit[1]) - int(self.logical_origin[1])
+        elif hit is not None:
+            lx, ly = int(hit[0]), int(hit[1])
+        elif screen_hit is not None:
+            lx, ly = int(screen_hit[0]), int(screen_hit[1])
+        else:
+            return None
+        return (
+            round(self.origin[0] + lx * self.scale_x),
+            round(self.origin[1] + ly * self.scale_y),
+        )
+
+    def frame_point(
+        self,
+        *,
+        hit: Point | None = None,
+        screen_hit: Point | None = None,
+    ) -> Point | None:
+        """Return the physical point relative to the captured client area."""
+        point = self.screen_point(hit=hit, screen_hit=screen_hit)
+        if point is None:
+            return None
+        return point[0] - int(self.client_origin[0]), point[1] - int(
+            self.client_origin[1]
+        )
+
+
+def feed_canvas_mapping(
+    snapshot: FeedSnapshot,
+    *,
+    canvas_rect: tuple[int, int, int, int, int] | None = None,
+    client_rect: tuple[int, int, ...] | None = None,
+) -> FeedCanvasMapping:
+    """Build the logical-to-physical transform for the live game canvas.
+
+    ``canvas_rect`` is the live AWT child rectangle ``(hwnd, left, top, w, h)``
+    from :func:`opencvbot.win32.find_game_canvas`.  When it is unavailable
+    (offline tests / minimized window) the feed's own canvas geometry is used
+    unscaled, preserving the raw plugin behavior.
+    """
+    logical_origin = snapshot.canvas_screen
+    client_origin = (
+        (int(client_rect[0]), int(client_rect[1]))
+        if client_rect is not None and len(client_rect) >= 2
+        else (0, 0)
+    )
+    logical_w = int(snapshot.canvas_w) if snapshot.canvas_w else 0
+    logical_h = int(snapshot.canvas_h) if snapshot.canvas_h else 0
+    if canvas_rect is not None and len(canvas_rect) >= 5:
+        _hwnd, left, top, width, height = canvas_rect[:5]
+        if logical_w > 0 and logical_h > 0 and width > 0 and height > 0:
+            return FeedCanvasMapping(
+                origin=(int(left), int(top)),
+                scale_x=float(width) / float(logical_w),
+                scale_y=float(height) / float(logical_h),
+                logical_origin=logical_origin,
+                client_origin=client_origin,
+            )
+    origin = logical_origin if logical_origin is not None else client_origin
+    return FeedCanvasMapping(
+        origin=(int(origin[0]), int(origin[1])),
+        scale_x=1.0,
+        scale_y=1.0,
+        logical_origin=logical_origin,
+        client_origin=client_origin,
+    )
+
+
 class TargetFeed:
-    """Reads the plugin's JSON file safely; returns ``None`` when unusable."""
+    """Reads the plugin's JSON file safely; returns ``None`` when unusable.
+
+    RuneLite's Target Lens plugin writes one shared ``target-lens.json`` path,
+    so when several clients run at once each client overwrites the file in
+    turn.  ``player_name`` binds a reader to one character: snapshots from
+    other clients are ignored and the last matching snapshot is reused
+    briefly while the other client's write is on disk (``filter_cache_s``).
+    """
 
     def __init__(
         self,
         path: Path | str | None = None,
         max_age: float = DEFAULT_MAX_AGE,
+        *,
+        player_name: str | None = None,
+        filter_cache_s: float = 2.0,
     ) -> None:
         self.path = Path(path) if path is not None else DEFAULT_FEED_PATH
         self.max_age = float(max_age)
+        self.filter_cache_s = max(0.0, min(self.max_age, float(filter_cache_s)))
+        self.player_name: str | None = None
+        self._cached_snapshot: FeedSnapshot | None = None
+        self._cached_at = 0.0
+        self.set_player_name(player_name)
+
+    def set_player_name(self, player_name: str | None) -> None:
+        """Bind this reader to a character name (or ``None`` for any client)."""
+        name = str(player_name).strip() if player_name else None
+        if name == "?":
+            name = None
+        if name == self.player_name:
+            return
+        self.player_name = name
+        self._cached_snapshot = None
+        self._cached_at = 0.0
+
+    def _fresh_cached(self) -> FeedSnapshot | None:
+        snapshot = self._cached_snapshot
+        if snapshot is None:
+            return None
+        age = time.time() - snapshot.timestamp
+        cached_age = time.monotonic() - self._cached_at
+        limit = min(self.max_age, self.filter_cache_s)
+        if age > limit or age < -5.0 or cached_age > limit:
+            return None
+        return snapshot
 
     def read(self) -> FeedSnapshot | None:
         """Return the latest fresh snapshot, or None if missing/stale/invalid."""
         try:
             raw = self.path.read_bytes()
         except OSError:
-            return None
+            return self._fresh_cached() if self.player_name else None
         try:
             data = json.loads(raw.decode("utf-8"))
         except (ValueError, UnicodeDecodeError):
-            return None
+            return self._fresh_cached() if self.player_name else None
         snapshot = parse_snapshot(data)
         if snapshot is None:
-            return None
+            return self._fresh_cached() if self.player_name else None
         age = time.time() - snapshot.timestamp
         if age > self.max_age or age < -5.0:
+            if self.player_name:
+                return self._fresh_cached()
             return None
-        return snapshot
+        if not self.player_name:
+            return snapshot
+        player = snapshot.player
+        if player is not None and player.name == self.player_name:
+            self._cached_snapshot = snapshot
+            self._cached_at = time.monotonic()
+            return snapshot
+        # Snapshot belongs to another client (or has no player while our
+        # client is transitioning).  Reuse our last matching snapshot while
+        # it is still fresh enough, otherwise treat the feed as absent.
+        return self._fresh_cached()

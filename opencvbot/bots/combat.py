@@ -35,7 +35,8 @@ def _monster_help() -> str:
 
 
 def run(options: dict[str, Any], ctx: BotRunContext) -> BotStats:
-    stats = BotStats(started_at=0.0)
+    ctx.timer.start()
+    stats = BotStats(started_at=ctx.timer.started_at, timer=ctx.timer)
     raw_monster = str(options.get("monster") or "goblin").strip().lower()
     monster = "any" if raw_monster.startswith("any") else raw_monster
     pickup_loot = bool(options.get("pickup_loot", True))
@@ -165,6 +166,9 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> BotStats:
                 occasional_camera_rotation=ctx.occasional_camera_rotation,
                 break_after_minutes=ctx.break_after_minutes,
                 break_for_minutes=ctx.break_for_minutes,
+                timer=ctx.timer,
+                target_feed=ctx.feed,
+                progress_callback=ctx.record_progress,
             )
             return bot.run(
                 duration=ctx.duration or None,

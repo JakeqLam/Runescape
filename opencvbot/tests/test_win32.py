@@ -28,6 +28,37 @@ def test_game_window_guard_rejects_browser_titles() -> None:
     )
 
 
+def test_list_game_windows_lists_all_clients_with_pid_and_character(
+    monkeypatch,
+) -> None:
+    import types
+
+    fake = [
+        (101, "RuneLite - Alice", "SunAwtFrame"),
+        (102, "RuneLite - Bob", "SunAwtFrame"),
+        (103, "Old School RuneScape", "SunAwtFrame"),
+        (104, "RuneLite guide - Google Chrome", "Chrome_WidgetWin_1"),
+    ]
+    monkeypatch.setattr(win32, "_enumerate_windows", lambda: list(fake))
+    monkeypatch.setattr(
+        win32,
+        "user32",
+        types.SimpleNamespace(IsWindowVisible=lambda _hwnd: True),
+    )
+    monkeypatch.setattr(win32, "get_client_rect", lambda hwnd: (0, 0, 800 + hwnd, 600))
+    monkeypatch.setattr(win32, "get_window_pid", lambda hwnd: hwnd * 10)
+    windows = win32.list_game_windows()
+    assert [item[0] for item in windows] == [101, 102, 103]
+    assert [item[2] for item in windows] == [1010, 1020, 1030]
+    assert windows[0][1] == "RuneLite - Alice"
+    assert win32.find_game_window() == 101
+    assert win32.find_game_window(pid=1020) == 102
+    assert win32.find_game_window(pid=9999) is None
+    assert win32.game_window_character("RuneLite - AzDestroy0r") == "AzDestroy0r"
+    assert win32.game_window_character("RuneLite") is None
+    assert win32.game_window_character("Old School RuneScape") is None
+
+
 def test_find_game_window_returns_none_for_bogus_title() -> None:
     assert (
         win32.find_game_window(title_hints=("__definitely_not_a_real_window__",))
@@ -52,6 +83,17 @@ def test_capture_screen_returns_bgr_array() -> None:
 def test_window_capture_rejects_invalid_handle() -> None:
     with pytest.raises(ValueError):
         win32.WindowCapture(0)
+
+
+def test_get_window_rect_of_invalid_handle_is_none() -> None:
+    assert win32.get_window_rect(0) is None
+
+
+def test_client_crop_bounds_accounts_for_custom_window_border() -> None:
+    window = (133, 205, 1348, 752)
+    client = (141, 205, 1332, 744)
+    assert win32._client_crop_bounds(window, client) == (8, 0, 1332, 744)
+    assert win32._client_crop_bounds((0, 0, 100, 100), (10, 10, 95, 95)) is None
 
 
 def test_get_client_rect_of_invalid_handle_is_none() -> None:

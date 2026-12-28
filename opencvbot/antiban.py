@@ -23,13 +23,91 @@ from __future__ import annotations
 
 import math
 import random
+import threading
 import time
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from opencvbot import input as wininput
 
 Guard = Callable[[], bool]
+
+
+@dataclass
+class RunTimer:
+    """Tracks total elapsed, active and antiban (break/pause) time for a run.
+
+    ``antiban_seconds`` accumulates completed pause intervals; a currently
+    open pause is included live in :meth:`times`.  Nested pause scopes are
+    reference-counted so wrapping a long break around its own sleeps does not
+    double-count time.  A lock keeps the GUI status loop safe while the worker
+    thread updates the timer.
+    """
+
+    started_at: float = 0.0
+    antiban_seconds: float = 0.0
+    _pause_depth: int = field(default=0, repr=False)
+    _pause_started_at: float | None = field(default=None, repr=False)
+    _lock: threading.Lock = field(
+        default_factory=threading.Lock, repr=False, compare=False
+    )
+
+    def start(self, now: float | None = None) -> float:
+        """Start (or reset) a run timer and return its monotonic start time."""
+        current = time.monotonic() if now is None else float(now)
+        with self._lock:
+            self.started_at = current
+            self.antiban_seconds = 0.0
+            self._pause_depth = 0
+            self._pause_started_at = None
+            return current
+
+    def begin_pause(self, now: float | None = None) -> None:
+        """Mark the start of a break/pause (supports nested scopes)."""
+        current = time.monotonic() if now is None else float(now)
+        with self._lock:
+            if self._pause_depth == 0:
+                self._pause_started_at = current
+            self._pause_depth += 1
+
+    def end_pause(self, now: float | None = None) -> float:
+        """Close the innermost pause; return time added at the outer close."""
+        current = time.monotonic() if now is None else float(now)
+        with self._lock:
+            if self._pause_depth <= 0:
+                return 0.0
+            self._pause_depth -= 1
+            if self._pause_depth == 0 and self._pause_started_at is not None:
+                delta = max(0.0, current - self._pause_started_at)
+                self.antiban_seconds += delta
+                self._pause_started_at = None
+                return delta
+            return 0.0
+
+    def _times_locked(self, current: float) -> tuple[float, float, float]:
+        elapsed = max(0.0, current - self.started_at) if self.started_at else 0.0
+        antiban = self.antiban_seconds
+        if self._pause_depth > 0 and self._pause_started_at is not None:
+            antiban += max(0.0, current - self._pause_started_at)
+        antiban = max(0.0, min(elapsed, antiban))
+        active = max(0.0, elapsed - antiban)
+        return elapsed, active, antiban
+
+    def times(self, now: float | None = None) -> tuple[float, float, float]:
+        """Return ``(elapsed, active, antiban)`` seconds at ``now``."""
+        current = time.monotonic() if now is None else float(now)
+        with self._lock:
+            return self._times_locked(current)
+
+    def elapsed(self, now: float | None = None) -> float:
+        return self.times(now)[0]
+
+    def active(self, now: float | None = None) -> float:
+        return self.times(now)[1]
+
+    def antiban(self, now: float | None = None) -> float:
+        return self.times(now)[2]
+
 
 #: (min, max) seconds between cursor updates in the path loop.
 _STEP_SLEEP = (0.004, 0.010)
