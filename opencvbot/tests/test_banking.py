@@ -1116,6 +1116,79 @@ def test_webwalk_follows_guide_until_partial_scene_exports_gate(monkeypatch) -> 
     assert not any("no alternative route" in line for line in logs)
 
 
+def test_gate_detour_route_validation_rejects_fence_crossing_segment() -> None:
+    def reachable(x: float, y: float) -> bool:
+        return x >= 3040.0 or x < 3030.0
+
+    start = (3045.0, 3300.0)
+    # Both endpoints are reachable tiles, but the straight edge cuts through
+    # the blocked fence column 3030..3040.
+    assert (
+        webwalk._route_clear_of_blocked(reachable, start, [start, (3035.0, 3300.0)])
+        is False
+    )
+    # A route staying on the walkable side is allowed.
+    assert (
+        webwalk._route_clear_of_blocked(reachable, start, [start, (3050.0, 3300.0)])
+        is True
+    )
+
+
+def test_nearest_bank_uses_gate_detour_when_direct_routes_blocked(monkeypatch) -> None:
+    from opencvbot import webwalk
+    from opencvbot.plugin_feed import FeedObject, FeedPlayer
+
+    gate = FeedObject(
+        obj_id=12964,
+        name="Gate",
+        kind="wall",
+        world_x=3253,
+        world_y=3267,
+        plane=0,
+        distance=22,
+        category="gate",
+        actions=("Open",),
+        reachable=True,
+    )
+    snapshot = SimpleNamespace(
+        objects=(gate,),
+        logged_in=True,
+        player=FeedPlayer(name="Qwilogo", world_x=3244, world_y=3287),
+        reach=SimpleNamespace(tile_reachable=lambda _x, _y: True),
+    )
+
+    def fake_best(start, goal, blocked, **kw):
+        if kw.get("tile_reachable") is None:
+            # Remaining route after opening the gate exits the pen.
+            return [tuple(start), (3255.0, 3300.0), tuple(goal)], None
+        # Direct routes are blocked by the closed cow-pen gate.
+        return [], None
+
+    seen_detour_goals: list[tuple[float, float]] = []
+
+    def fake_detour(start, goal, *, snapshot, **kw):
+        seen_detour_goals.append(tuple(goal))
+        if goal == DRAYNOR_BANK.goal:
+            return (3253.0, 3267.0), [
+                tuple(start),
+                (3250.0, 3270.0),
+                (3253.0, 3267.0),
+            ]
+        return None
+
+    monkeypatch.setattr(webwalk, "_best_route", fake_best)
+    monkeypatch.setattr(webwalk, "_gate_detour_route", fake_detour)
+    result = nearest_bank(
+        (3244.0, 3287.0),
+        tile_reachable=snapshot.reach.tile_reachable,
+        snapshot=snapshot,
+    )
+    assert result is not None
+    assert result[0] is DRAYNOR_BANK
+    assert result[1] > 0
+    assert DRAYNOR_BANK.goal in seen_detour_goals
+
+
 def test_nearest_bank_selection_and_try_bank_dispatch() -> None:
     assert DRAYNOR_BANK in AUTO_BANKS and len(AUTO_BANKS) >= 8
     names = {bank.name for bank in AUTO_BANKS}

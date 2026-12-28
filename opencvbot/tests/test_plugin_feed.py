@@ -535,6 +535,28 @@ def test_find_target_with_feed_tracks_moved_npc_and_verifies() -> None:
     assert bot._rejected == []  # feed misses must not poison the rejection cache
 
 
+def test_wait_and_loot_skips_clicks_when_inventory_is_full() -> None:
+    from types import SimpleNamespace
+
+    from opencvbot.plugin_feed import FeedInventory
+
+    snapshot = SimpleNamespace(inventory=FeedInventory(28, 28))
+    bot = object.__new__(GoblinBot)
+    bot.pickup_loot = True
+    bot.wait_for_loot = True
+    bot.loot_wait_seconds = 5.0
+    bot._loot_full_logged = False
+    logs: list[str] = []
+    bot.log = logs.append
+
+    def fail_try_loot(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("must not click loot with a full inventory")
+
+    bot._try_loot = fail_try_loot
+    bot._wait_and_loot(640, 400, 1282, 812, snapshot=snapshot)
+    assert any("inventory full" in line for line in logs)
+
+
 def test_fight_and_loot_uses_feed_npc_index() -> None:
     class FakeFeed:
         def __init__(self) -> None:

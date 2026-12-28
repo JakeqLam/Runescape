@@ -156,6 +156,41 @@ def enable_dpi_awareness() -> None:
             pass
 
 
+def dpi_scale() -> float:
+    """Physical screen pixels per logical pixel for the calling thread.
+
+    RuneLite is normally DPI-unaware, so the Target Lens plugin reports
+    virtualized screen coordinates while this process (after
+    :func:`enable_dpi_awareness`) sees physical Win32 rectangles.  Returns
+    ``1.0`` when the calling process is not DPI-aware.
+    """
+    if not IS_WINDOWS:
+        return 1.0
+    try:
+        get_dpi = user32.GetDpiForSystem
+        get_dpi.restype = ctypes.c_uint
+        dpi = int(get_dpi())
+        if dpi > 0:
+            return max(1.0, dpi / 96.0)
+    except (OSError, AttributeError):
+        pass
+    try:
+        user32.GetDC.argtypes = [wt.HWND]
+        user32.GetDC.restype = ctypes.c_void_p
+        gdi32.GetDeviceCaps.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        gdi32.GetDeviceCaps.restype = ctypes.c_int
+        user32.ReleaseDC.argtypes = [wt.HWND, ctypes.c_void_p]
+        dc = user32.GetDC(0)
+        if dc:
+            dpi = int(gdi32.GetDeviceCaps(dc, 88))  # LOGPIXELSX
+            user32.ReleaseDC(0, dc)
+            if dpi > 0:
+                return max(1.0, dpi / 96.0)
+    except (OSError, AttributeError):
+        pass
+    return 1.0
+
+
 def get_window_title(hwnd: int) -> str:
     _require_windows()
     length = user32.GetWindowTextLengthW(hwnd)
@@ -598,11 +633,30 @@ class WindowCapture:
             raise RuntimeError("game window is gone or minimised")
         left, top, width, height = rect
         window = get_window_rect(self.hwnd)
+        scale = capture_raster_scale(self.hwnd)
         if window is not None:
-            crop = _client_crop_bounds(window, rect)
+            if scale != 1.0:
+
+                def _raster(
+                    values: tuple[int, int, int, int],
+                ) -> tuple[int, int, int, int]:
+                    x, y, w, h = values
+                    return (
+                        round(x * scale),
+                        round(y * scale),
+                        max(1, round(w * scale)),
+                        max(1, round(h * scale)),
+                    )
+
+                window_r = _raster(window)
+                rect_r = _raster(rect)
+            else:
+                window_r = window
+                rect_r = rect
+            crop = _client_crop_bounds(window_r, rect_r)
             if crop is not None:
                 offset_x, offset_y, crop_w, crop_h = crop
-                wwidth, wheight = window[2], window[3]
+                wwidth, wheight = window_r[2], window_r[3]
                 full = self._print_window(wwidth, wheight)
                 if full is not None:
                     return np.ascontiguousarray(
@@ -613,7 +667,12 @@ class WindowCapture:
                     )
         # Fallback: client-sized capture (some window managers do not render
         # the border through PrintWindow), then screen BitBlt.
-        frame = self._print_window(width, height)
+        if scale != 1.0:
+            rwidth = max(1, round(width * scale))
+            rheight = max(1, round(height * scale))
+        else:
+            rwidth, rheight = width, height
+        frame = self._print_window(rwidth, rheight)
         if frame is not None:
             return frame
         return capture_screen(left, top, width, height)
@@ -638,6 +697,41 @@ class WindowCapture:
     def __del__(self) -> None:
         if hasattr(self, "_mem_dc"):
             self.close()
+
+
+def window_is_dpi_unaware(hwnd: int) -> bool:
+    """True when ``hwnd`` belongs to a DPI-unaware window/process."""
+    if not IS_WINDOWS or not hwnd:
+        return False
+    try:
+        get_context = user32.GetWindowDpiAwarenessContext
+        get_context.argtypes = [wt.HWND]
+        get_context.restype = ctypes.c_void_p
+        get_awareness = user32.GetAwarenessFromDpiAwarenessContext
+        get_awareness.argtypes = [ctypes.c_void_p]
+        get_awareness.restype = ctypes.c_int
+        context = get_context(int(hwnd))
+        if not context:
+            return False
+        return int(get_awareness(ctypes.c_void_p(context))) == 0
+    except (OSError, AttributeError):
+        return False
+
+
+def capture_raster_scale(hwnd: int) -> float:
+    """Scale from physical screen pixels to pixels ``PrintWindow`` renders.
+
+    When this process is DPI-aware but the target window is DPI-unaware
+    (RuneLite is normally DPI-unaware), ``PrintWindow`` renders the window at
+    its virtualized logical size into the top-left of the bitmap instead of
+    stretching it to physical pixels.  Callers must allocate/crop the capture
+    using this scale so the raster matches the app's own logical coordinate
+    space.  Returns ``1.0`` when no adjustment is needed.
+    """
+    scale = dpi_scale()
+    if scale > 1.0 and window_is_dpi_unaware(hwnd):
+        return 1.0 / scale
+    return 1.0
 
 
 def capture_window(hwnd: int) -> np.ndarray:

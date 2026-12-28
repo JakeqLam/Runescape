@@ -164,8 +164,15 @@ are ignored by the bot.
     (`assets/waspweb.graph`, A* over 10,810 world nodes) route length from the
     current position to each supported ground-floor bank — Draynor, Falador
     West/East, Varrock West/East, Edgeville, Grand Exchange, Seers' Village,
-    Catherby — and picks the shortest reachable one (Lumbridge Castle bank is
-    upstairs and Al Kharid needs the toll gate, so they are excluded). It
+    Catherby — and picks the shortest **walkable** one, using reachable
+    gate/door detours when the player is inside a fenced pen with a closed gate
+    so straight-line proximity cannot pick a bank behind a fence (Lumbridge
+    Castle bank is upstairs and Al Kharid needs the toll gate, so they are
+    excluded). Gate-detour routes are validated so edges crossing a blocked
+    fence are ignored, and a gate whose detour cannot be walked is skipped on
+    the next replan instead of looping. While the inventory is full, loot
+    pickup/waits are skipped instead of clicking Take on full-inventory drops.
+    It
     clicks the resizable minimap (2 px/tile zoom, canvas-anchored at any
     resized window resolution, rotated by `camera_yaw`) toward a far route
     waypoint up to ~26 tiles ahead and waits while the
