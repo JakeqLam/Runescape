@@ -77,6 +77,12 @@ Detailed documentation:
   humanisation, settings, assets/tools and limitations.
 - [`runelite_plugin/README.md`](runelite_plugin/README.md) — Target Lens JSON
   schema, reachability, overlay, Jagex Launcher setup and build/install.
+- [`experiments/README.md`](experiments/README.md) — offline QH quest reasoning
+  harness, Cook's Assistant semantic benchmark and knowledge registry.
+- [`docs/research/qh-001-waspquests-architecture.md`](docs/research/qh-001-waspquests-architecture.md)
+  — QH-001 WaspQuests architectural study.
+- [`docs/research/qh-002-grounding-audit.md`](docs/research/qh-002-grounding-audit.md)
+  — QH-002 semantic grounding audit, real-screenshot measurements and capture gap.
 - [`AGENTS.md`](AGENTS.md) — concise working agreement and extension guide for
   coding agents.
 

@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "set_id": "cooks_assistant_recorded_demonstrations_v1",
+  "version": "1.0.0",
+  "description": "Versioned synthetic/curated Cook's Assistant recorded-demonstration episodes and declarative objective guide for QH-001.",
+  "provenance": "Project-owned deterministic synthetic/curated semantic observation demonstrations; no private captures, credentials, chat logs or upstream code/assets.",
+  "license": "Project-owned clean-room fixture data",
+  "files": [
+    {
+      "id": "quest_guide",
+      "kind": "objective_spec",
+      "path": "quest_guide.json",
+      "sha256": "6e3b0f640561dfb4a44184348af18dbda97d4b600136eb371e0a43238ee28535"
+    },
+    {
+      "id": "episodes",
+      "kind": "episode_set",
+      "path": "episodes.json",
+      "sha256": "e98dc53b6989354bf2013d8469dd0c6470a1f5d62ce6b30d8128c028b4b94337"
+    }
+  ],
+  "episodes": [
+    {
+      "id": "cooks_full_from_scratch",
+      "split": "synthetic_dev",
+      "observation_count": 14
+    },
+    {
+      "id": "cooks_partial_inventory_resume",
+      "split": "synthetic_dev",
+      "observation_count": 3
+    },
+    {
+      "id": "cooks_noop_action_ack",
+      "split": "synthetic_dev",
+      "observation_count": 3
+    },
+    {
+      "id": "cooks_stale_observation",
+      "split": "synthetic_dev",
+      "observation_count": 2
+    },
+    {
+      "id": "cooks_conflicting_inventory",
+      "split": "synthetic_dev",
+      "observation_count": 3
+    },
+    {
+      "id": "cooks_corrupted_payload",
+      "split": "synthetic_dev",
+      "observation_count": 2
+    },
+    {
+      "id": "cooks_dialogue_comprehension",
+      "split": "synthetic_dev",
+      "observation_count": 2
+    },
+    {
+      "id": "inventory_understanding_variants",
+      "split": "synthetic_dev",
+      "observation_count": 2
+    },
+    {
+      "id": "entity_recognition_variants",
+      "split": "synthetic_dev",
+      "observation_count": 3
+    },
+    {
+      "id": "spatial_reasoning_variants",
+      "split": "synthetic_dev",
+      "observation_count": 4
+    },
+    {
+      "id": "cooks_external_completion",
+      "split": "synthetic_dev",
+      "observation_count": 1
+    }
+  ]
+}

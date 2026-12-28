@@ -1,0 +1,2 @@
+# QH fixtures are SHA-256 verified byte-for-byte; keep canonical LF on Windows.
+experiments/cooks_assistant_quest_v1/fixtures/*.json text eol=lf

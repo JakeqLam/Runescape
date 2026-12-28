@@ -1,0 +1,729 @@
+{
+  "schema_version": 1,
+  "experiment": {
+    "id": "quest-grounding-benchmark-v1",
+    "version": "1.0.0",
+    "title": "QH-002 real-screenshot semantic grounding benchmark",
+    "scope": "Read-only OpenCV/template/frozen-recognizer evaluation on real tracked screenshots; no live-game control, no synthetic semantic substitution."
+  },
+  "dataset": {
+    "manifest": "experiments/quest_grounding/annotations/real_screenshots_v1.json",
+    "dataset_id": "real_screenshot_grounding_v1",
+    "version": "1.0.0",
+    "frame_count": 8,
+    "frame_ids": [
+      "woodcutting_scene",
+      "zoom_out_frame",
+      "heldout_01",
+      "heldout_02",
+      "heldout_03",
+      "chat_reach_fail",
+      "chat_no_fail",
+      "minimap_live"
+    ],
+    "provenance": "Existing project-owned tracked real captures under opencvbot/tests/fixtures and POC/experiments/heldout_v0.5; screenshots are referenced in place and hash-verified, never duplicated."
+  },
+  "aggregate": {
+    "inventory_panel_presence_accuracy": 1.0,
+    "inventory_slot_occupancy_accuracy": 1.0,
+    "inventory_slot_precision": 1.0,
+    "inventory_slot_recall": 1.0,
+    "inventory_slot_f1": 1.0,
+    "inventory_slot_false_positive_rate": 0.0,
+    "inventory_slot_unknown_abstention_rate": 0.0,
+    "inventory_item_identity_accuracy": null,
+    "inventory_item_identity_abstention_rate": 1.0,
+    "dialogue_panel_presence_accuracy": 1.0,
+    "dialogue_known_template_accuracy": 1.0,
+    "dialogue_semantic_abstention_rate": 1.0,
+    "dialogue_false_modal_claims": 0,
+    "dialogue_text_accuracy": null,
+    "dialogue_option_accuracy": null,
+    "entity_precision": 0.419355,
+    "entity_recall": 0.65,
+    "entity_f1": 0.509804,
+    "entity_mean_iou": 0.810098,
+    "entity_false_positives_per_frame": 18.0,
+    "spatial_layout_classification_accuracy": 1.0,
+    "spatial_minimap_presence_accuracy": 1.0,
+    "spatial_world_position_accuracy": null,
+    "spatial_world_semantic_abstention_rate": 1.0,
+    "quest_progression_status_accuracy": null,
+    "integration_smoke_passed": true,
+    "milestone_complete": false
+  },
+  "timings": {
+    "inventory": {
+      "median_ms": 129.055,
+      "p95_ms": 138.536,
+      "max_ms": 138.536
+    },
+    "dialogue": {
+      "median_ms": 5.663,
+      "p95_ms": 41.485,
+      "max_ms": 41.485
+    },
+    "entities": {
+      "median_ms": 494.56,
+      "p95_ms": 494.56,
+      "max_ms": 494.56
+    },
+    "spatial": {
+      "median_ms": 1.961,
+      "p95_ms": 3.12,
+      "max_ms": 3.12
+    }
+  },
+  "domains": {
+    "inventory": {
+      "metrics": {
+        "panel_presence_accuracy": 1.0,
+        "slot_occupancy_accuracy": 1.0,
+        "slot_true_positive": 8,
+        "slot_false_positive": 0,
+        "slot_false_negative": 0,
+        "slot_true_negative": 48,
+        "slot_unknown_abstention_rate": 0.0,
+        "slot_false_positive_rate": 0.0,
+        "slot_precision": 1.0,
+        "slot_recall": 1.0,
+        "slot_f1": 1.0,
+        "item_identity_classification_accuracy": null,
+        "item_identity_abstention_rate": 1.0,
+        "panel_count": 5,
+        "closed_panel_true_negatives": 3
+      },
+      "frames": [
+        {
+          "frame_id": "woodcutting_scene",
+          "expected_panel_open": true,
+          "predicted_panel_present": true,
+          "panel_confidence": 0.999279,
+          "layout_profile": "detected_4x7_190x262",
+          "panel_rect": [
+            1681,
+            741,
+            1871,
+            1003
+          ],
+          "latency_ms": 138.536,
+          "diagnostics": [
+            "panel_bbox=[1681, 741, 1871, 1003]",
+            "background_fraction=0.953"
+          ],
+          "expected_occupied_slots": [
+            0,
+            3,
+            4,
+            7
+          ],
+          "predicted_occupied_slots": [
+            0,
+            3,
+            4,
+            7
+          ],
+          "predicted_unknown_slots": [],
+          "slot_accuracy": 1.0,
+          "item_identity": {
+            "identified_occupied_slots": 0,
+            "unidentified_occupied_slots": 4,
+            "accuracy": null,
+            "note": "No authoritative item icon identity catalogue/labels were available; identity provider abstained."
+          },
+          "slot_confidences": [
+            {
+              "slot": 0,
+              "state": "occupied",
+              "confidence": 0.77871,
+              "metrics": {
+                "foreground_fraction": 0.2258,
+                "p95_distance": 140.49,
+                "mean_distance": 27.41
+              }
+            },
+            {
+              "slot": 3,
+              "state": "occupied",
+              "confidence": 0.70799,
+              "metrics": {
+                "foreground_fraction": 0.1787,
+                "p95_distance": 81.35,
+                "mean_distance": 14.71
+              }
+            },
+            {
+              "slot": 4,
+              "state": "occupied",
+              "confidence": 0.84024,
+              "metrics": {
+                "foreground_fraction": 0.2668,
+                "p95_distance": 221.06,
+                "mean_distance": 42.1
+              }
+            },
+            {
+              "slot": 7,
+              "state": "occupied",
+              "confidence": 1.0,
+              "metrics": {
+                "foreground_fraction": 0.4607,
+                "p95_distance": 241.49,
+                "mean_distance": 75.57
+              }
+            }
+          ]
+        },
+        {
+          "frame_id": "zoom_out_frame",
+          "expected_panel_open": true,
+          "predicted_panel_present": true,
+          "panel_confidence": 0.999279,
+          "layout_profile": "detected_4x7_190x262",
+          "panel_rect": [
+            1681,
+            741,
+            1871,
+            1003
+          ],
+          "latency_ms": 73.028,
+          "diagnostics": [
+            "panel_bbox=[1681, 741, 1871, 1003]",
+            "background_fraction=0.955"
+          ],
+          "expected_occupied_slots": [
+            0,
+            3,
+            4,
+            7
+          ],
+          "predicted_occupied_slots": [
+            0,
+            3,
+            4,
+            7
+          ],
+          "predicted_unknown_slots": [],
+          "slot_accuracy": 1.0,
+          "item_identity": {
+            "identified_occupied_slots": 0,
+            "unidentified_occupied_slots": 4,
+            "accuracy": null,
+            "note": "No authoritative item icon identity catalogue/labels were available; identity provider abstained."
+          },
+          "slot_confidences": [
+            {
+              "slot": 0,
+              "state": "occupied",
+              "confidence": 0.776228,
+              "metrics": {
+                "foreground_fraction": 0.2242,
+                "p95_distance": 139.99,
+                "mean_distance": 27.22
+              }
+            },
+            {
+              "slot": 3,
+              "state": "occupied",
+              "confidence": 0.706749,
+              "metrics": {
+                "foreground_fraction": 0.1778,
+                "p95_distance": 81.93,
+                "mean_distance": 14.55
+              }
+            },
+            {
+              "slot": 4,
+              "state": "occupied",
+              "confidence": 0.843846,
+              "metrics": {
+                "foreground_fraction": 0.2692,
+                "p95_distance": 217.57,
+                "mean_distance": 41.87
+              }
+            },
+            {
+              "slot": 7,
+              "state": "occupied",
+              "confidence": 1.0,
+              "metrics": {
+                "foreground_fraction": 0.4583,
+                "p95_distance": 240.07,
+                "mean_distance": 75.37
+              }
+            }
+          ]
+        },
+        {
+          "frame_id": "heldout_01",
+          "expected_panel_open": false,
+          "predicted_panel_present": false,
+          "panel_confidence": 0.0,
+          "layout_profile": "detected_4x7_not_visible",
+          "panel_rect": null,
+          "latency_ms": 129.055,
+          "diagnostics": [
+            "inventory_panel_not_detected"
+          ],
+          "semantic_inventory_emitted": false
+        },
+        {
+          "frame_id": "heldout_02",
+          "expected_panel_open": false,
+          "predicted_panel_present": false,
+          "panel_confidence": 0.0,
+          "layout_profile": "detected_4x7_not_visible",
+          "panel_rect": null,
+          "latency_ms": 128.823,
+          "diagnostics": [
+            "inventory_panel_not_detected"
+          ],
+          "semantic_inventory_emitted": false
+        },
+        {
+          "frame_id": "heldout_03",
+          "expected_panel_open": false,
+          "predicted_panel_present": false,
+          "panel_confidence": 0.0,
+          "layout_profile": "detected_4x7_not_visible",
+          "panel_rect": null,
+          "latency_ms": 132.859,
+          "diagnostics": [
+            "inventory_panel_not_detected"
+          ],
+          "semantic_inventory_emitted": false
+        }
+      ],
+      "limitations": [
+        "Only two panel-open real frames (4x7 grid, 1x UI scale) and three closed-panel frames were annotated.",
+        "Item identities were not available from an authoritative licensed icon catalogue; identity abstained.",
+        "Occupancy on a 2x-scaled local capture was checked manually but is not part of the tracked benchmark fixture set."
+      ]
+    },
+    "dialogue": {
+      "metrics": {
+        "panel_presence_accuracy": 1.0,
+        "known_template_true_positive": 1,
+        "known_template_false_positive": 0,
+        "known_template_false_negative": 0,
+        "known_template_true_negative": 3,
+        "known_template_accuracy": 1.0,
+        "known_template_precision": 1.0,
+        "known_template_recall": 1.0,
+        "semantic_abstention_rate": 1.0,
+        "false_dialogue_modal_claims": 0,
+        "npc_dialogue_text_accuracy": null,
+        "dialogue_option_accuracy": null,
+        "dialogue_choice_abstention_rate": 1.0,
+        "annotated_npc_dialogue_frames": 0,
+        "frame_count": 4
+      },
+      "frames": [
+        {
+          "frame_id": "woodcutting_scene",
+          "expected_chatbox_present": true,
+          "predicted_chatbox_present": true,
+          "expected_reach_fail": false,
+          "predicted_reach_fail": false,
+          "recognized_messages": [],
+          "abstained": true,
+          "abstention_reason": "dialogue_transcript_and_choice_ocr_not_available",
+          "confidence": 0.65,
+          "latency_ms": 41.485,
+          "diagnostics": [
+            "parchment_fraction=0.677",
+            "known_template_matches=reach_fail:0"
+          ]
+        },
+        {
+          "frame_id": "zoom_out_frame",
+          "expected_chatbox_present": true,
+          "predicted_chatbox_present": true,
+          "expected_reach_fail": false,
+          "predicted_reach_fail": false,
+          "recognized_messages": [],
+          "abstained": true,
+          "abstention_reason": "dialogue_transcript_and_choice_ocr_not_available",
+          "confidence": 0.65,
+          "latency_ms": 5.728,
+          "diagnostics": [
+            "parchment_fraction=0.663",
+            "known_template_matches=reach_fail:0"
+          ]
+        },
+        {
+          "frame_id": "chat_reach_fail",
+          "expected_chatbox_present": true,
+          "predicted_chatbox_present": true,
+          "expected_reach_fail": true,
+          "predicted_reach_fail": true,
+          "recognized_messages": [
+            "I can't reach that!"
+          ],
+          "abstained": true,
+          "abstention_reason": "dialogue_transcript_and_choice_ocr_not_available",
+          "confidence": 0.85,
+          "latency_ms": 5.598,
+          "diagnostics": [
+            "parchment_fraction=0.716",
+            "known_template_matches=reach_fail:1"
+          ]
+        },
+        {
+          "frame_id": "chat_no_fail",
+          "expected_chatbox_present": true,
+          "predicted_chatbox_present": true,
+          "expected_reach_fail": false,
+          "predicted_reach_fail": false,
+          "recognized_messages": [],
+          "abstained": true,
+          "abstention_reason": "dialogue_transcript_and_choice_ocr_not_available",
+          "confidence": 0.65,
+          "latency_ms": 5.3,
+          "diagnostics": [
+            "parchment_fraction=0.676",
+            "known_template_matches=reach_fail:0"
+          ]
+        }
+      ],
+      "limitations": [
+        "Existing OCR is UpText-only (W/a/l/k/h/e/r atlas plus Attack/Take templates); no general dialogue/option OCR exists.",
+        "No annotated real NPC dialogue-modal/choice screenshots exist in the checkout, so dialogue text/option accuracy is unavailable and abstention is required.",
+        "Chatbox template matching verifies only the known 'I can't reach that!' line."
+      ]
+    },
+    "entities": {
+      "metrics": {
+        "entity_precision": 0.419355,
+        "entity_recall": 0.65,
+        "entity_f1": 0.509804,
+        "entity_tp": 13,
+        "entity_fp": 18,
+        "entity_fn": 7,
+        "entity_mean_iou": 0.810098,
+        "false_positives_per_frame": 18.0,
+        "ignored_edited_boxes": 2,
+        "entity_class_coverage": [
+          "goblin"
+        ],
+        "confidence_threshold_sweep": [
+          {
+            "raw_score_floor": 0.0,
+            "detections": 31,
+            "ground_truth": 20,
+            "tp": 13,
+            "fp": 18,
+            "fn": 7,
+            "precision": 0.41935483870967744,
+            "recall": 0.65,
+            "f1": 0.5098039215686274,
+            "mean_iou": 0.810098
+          },
+          {
+            "raw_score_floor": 6.0,
+            "detections": 27,
+            "ground_truth": 20,
+            "tp": 10,
+            "fp": 17,
+            "fn": 10,
+            "precision": 0.37037037037037035,
+            "recall": 0.5,
+            "f1": 0.425531914893617,
+            "mean_iou": 0.829601
+          },
+          {
+            "raw_score_floor": 8.0,
+            "detections": 24,
+            "ground_truth": 20,
+            "tp": 10,
+            "fp": 14,
+            "fn": 10,
+            "precision": 0.4166666666666667,
+            "recall": 0.5,
+            "f1": 0.45454545454545453,
+            "mean_iou": 0.829601
+          },
+          {
+            "raw_score_floor": 10.0,
+            "detections": 21,
+            "ground_truth": 20,
+            "tp": 10,
+            "fp": 11,
+            "fn": 10,
+            "precision": 0.47619047619047616,
+            "recall": 0.5,
+            "f1": 0.4878048780487805,
+            "mean_iou": 0.829601
+          }
+        ]
+      },
+      "frames": [
+        {
+          "frame_id": "heldout_01",
+          "metrics": {
+            "raw_score_floor": 0.0,
+            "detections": 31,
+            "ground_truth": 20,
+            "tp": 13,
+            "fp": 18,
+            "fn": 7,
+            "precision": 0.41935483870967744,
+            "recall": 0.65,
+            "f1": 0.5098039215686274,
+            "mean_iou": 0.810098
+          },
+          "detections": 31,
+          "ground_truth": 20,
+          "ignored_boxes": 2,
+          "provider_timings_ms": {
+            "propose_ms": 325.8,
+            "features_ms": 101.3,
+            "post_ms": 50.9,
+            "total_ms": 478.0
+          },
+          "latency_ms": 494.56,
+          "coverage": [
+            "goblin"
+          ],
+          "confidence_note": "provider_score is raw detector score; QH confidence uses fixed score/(score+10) map"
+        }
+      ],
+      "limitations": [
+        "Only the frozen POC v0.5 goblin detector is available; Cook/cow/object classes have no validated detector.",
+        "Held-out ground truth is one manually reviewed frame (20 visible goblins, 2 ignored clipped).",
+        "Raw detector scores are not calibrated probabilities; QH confidence map is fixed and uncalibrated."
+      ]
+    },
+    "spatial": {
+      "metrics": {
+        "layout_classification_accuracy": 1.0,
+        "minimap_presence_accuracy": 1.0,
+        "spatial_world_position_accuracy": null,
+        "spatial_world_semantic_abstention_rate": 1.0,
+        "world_semantic_payloads_emitted": 0,
+        "minimap_dot_ground_truth_available": false,
+        "frame_count": 6
+      },
+      "frames": [
+        {
+          "frame_id": "woodcutting_scene",
+          "layout_name": "resizable",
+          "expected_layout": "resizable",
+          "minimap_present": true,
+          "expected_minimap_present": true,
+          "minimap_geometry": [
+            1810,
+            110,
+            82
+          ],
+          "npc_dot_count": 6,
+          "item_dot_count": 1,
+          "world_position_annotated": null,
+          "world_semantic_payload_emitted": false,
+          "latency_ms": 2.136,
+          "diagnostics": [
+            "world_position_plane_region_not_observed_from_pixels",
+            "minimap_dot_ground_truth_not_annotated"
+          ]
+        },
+        {
+          "frame_id": "zoom_out_frame",
+          "layout_name": "resizable",
+          "expected_layout": "resizable",
+          "minimap_present": true,
+          "expected_minimap_present": true,
+          "minimap_geometry": [
+            1810,
+            110,
+            82
+          ],
+          "npc_dot_count": 20,
+          "item_dot_count": 3,
+          "world_position_annotated": null,
+          "world_semantic_payload_emitted": false,
+          "latency_ms": 1.761,
+          "diagnostics": [
+            "world_position_plane_region_not_observed_from_pixels",
+            "minimap_dot_ground_truth_not_annotated"
+          ]
+        },
+        {
+          "frame_id": "heldout_01",
+          "layout_name": "resizable",
+          "expected_layout": "resizable",
+          "minimap_present": true,
+          "expected_minimap_present": true,
+          "minimap_geometry": [
+            2450,
+            110,
+            82
+          ],
+          "npc_dot_count": 0,
+          "item_dot_count": 0,
+          "world_position_annotated": null,
+          "world_semantic_payload_emitted": false,
+          "latency_ms": 1.99,
+          "diagnostics": [
+            "world_position_plane_region_not_observed_from_pixels",
+            "minimap_dot_ground_truth_not_annotated"
+          ]
+        },
+        {
+          "frame_id": "heldout_02",
+          "layout_name": "resizable",
+          "expected_layout": "resizable",
+          "minimap_present": true,
+          "expected_minimap_present": true,
+          "minimap_geometry": [
+            2450,
+            110,
+            82
+          ],
+          "npc_dot_count": 0,
+          "item_dot_count": 0,
+          "world_position_annotated": null,
+          "world_semantic_payload_emitted": false,
+          "latency_ms": 1.931,
+          "diagnostics": [
+            "world_position_plane_region_not_observed_from_pixels",
+            "minimap_dot_ground_truth_not_annotated"
+          ]
+        },
+        {
+          "frame_id": "heldout_03",
+          "layout_name": "resizable",
+          "expected_layout": "resizable",
+          "minimap_present": true,
+          "expected_minimap_present": true,
+          "minimap_geometry": [
+            2450,
+            110,
+            82
+          ],
+          "npc_dot_count": 0,
+          "item_dot_count": 0,
+          "world_position_annotated": null,
+          "world_semantic_payload_emitted": false,
+          "latency_ms": 1.769,
+          "diagnostics": [
+            "world_position_plane_region_not_observed_from_pixels",
+            "minimap_dot_ground_truth_not_annotated"
+          ]
+        },
+        {
+          "frame_id": "minimap_live",
+          "layout_name": "resizable",
+          "expected_layout": "resizable",
+          "minimap_present": true,
+          "expected_minimap_present": true,
+          "minimap_geometry": [
+            1197,
+            110,
+            82
+          ],
+          "npc_dot_count": 19,
+          "item_dot_count": 2,
+          "world_position_annotated": null,
+          "world_semantic_payload_emitted": false,
+          "latency_ms": 3.12,
+          "diagnostics": [
+            "world_position_plane_region_not_observed_from_pixels",
+            "minimap_dot_ground_truth_not_annotated"
+          ]
+        }
+      ],
+      "limitations": [
+        "Minimap dots and layout geometry are observable, but no recorded world tile/plane/region ground truth exists to validate spatial semantics.",
+        "Minimap NPC dot labels were not independently annotated, so dot-count output is descriptive only."
+      ]
+    }
+  },
+  "integration": {
+    "frames": [
+      {
+        "frame_id": "woodcutting_scene",
+        "payload_blocks": [
+          "inventory"
+        ],
+        "inventory_status": "known",
+        "inventory_unknown_slots": [
+          0,
+          3,
+          4,
+          7
+        ],
+        "world_status": "unknown",
+        "entities_status": "unknown",
+        "spatial_status": "unknown",
+        "dialogue_status": "unknown",
+        "diagnostic_codes": [
+          "dialogue_malformed",
+          "entities_malformed",
+          "inventory_slot_unreadable",
+          "spatial_malformed",
+          "world_malformed"
+        ],
+        "observation_hash_verified": true,
+        "manual_semantic_state_injected": false
+      },
+      {
+        "frame_id": "heldout_01",
+        "payload_blocks": [],
+        "inventory_status": "unknown",
+        "inventory_unknown_slots": [],
+        "world_status": "unknown",
+        "entities_status": "unknown",
+        "spatial_status": "unknown",
+        "dialogue_status": "unknown",
+        "diagnostic_codes": [
+          "dialogue_malformed",
+          "entities_malformed",
+          "inventory_malformed",
+          "spatial_malformed",
+          "world_malformed"
+        ],
+        "observation_hash_verified": true,
+        "manual_semantic_state_injected": false
+      }
+    ],
+    "passed": true
+  },
+  "quest_progression": {
+    "status": "unavailable_missing_visual_dataset",
+    "synthetic_substitution_used": false,
+    "real_visual_episode_count": 0,
+    "annotated_frame_count": 0,
+    "quest_status_accuracy": null,
+    "active_step_accuracy": null,
+    "completed_steps_accuracy": null,
+    "completion_accuracy": null,
+    "interrupted_state_metrics": null,
+    "ambiguous_state_metrics": null,
+    "partial_state_metrics": null,
+    "blocked_on": {
+      "plan_id": "cooks_assistant_visual_capture_v1",
+      "status": "required_missing_dataset",
+      "minimum_unique_frames": 22,
+      "minimum_episodes": 2,
+      "blocking_reason": "The repository contains real screenshots for goblin/woodcutting/chat/minimap verification only; it has no real annotated NPC dialogue-choice or Cook's Assistant quest progression screenshots."
+    },
+    "milestone_complete": false
+  },
+  "limitations": [
+    "The milestone's end-to-end Cook's Assistant visual replay cannot be evaluated: no real recorded Cook's Assistant screenshots/transcripts/annotations exist in the repository.",
+    "Synthetic semantic episodes from QH-001 were deliberately not substituted as visual evidence.",
+    "Threshold calibration and generalization across UI scales/resolutions remain unvalidated beyond the tracked fixtures."
+  ],
+  "capture_plan": {
+    "plan_id": "cooks_assistant_visual_capture_v1",
+    "status": "required_missing_dataset",
+    "minimum_unique_frames": 22,
+    "minimum_episodes": 2,
+    "blocking_reason": "The repository contains real screenshots for goblin/woodcutting/chat/minimap verification only; it has no real annotated NPC dialogue-choice or Cook's Assistant quest progression screenshots."
+  },
+  "regression": {
+    "status": "baseline_created",
+    "path": "C:\\Users\\jlam2\\code\\Runescape\\experiments\\quest_grounding\\results\\baseline.json",
+    "mismatches": []
+  }
+}

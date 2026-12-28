@@ -100,6 +100,19 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
 - `runelite_plugin/src/agent/java/targetlens/LauncherAgent.java` — Jagex
   Launcher-compatible agent adding API-extra + jagexauth jars without shadowing
   RuneLite classes.
+- `experiments/quest_harness/` + `experiments/cooks_assistant_quest_v1/` — QH-001
+  offline quest reasoning/evaluation harness and Cook's Assistant semantic
+  benchmark (stdlib only; no live capture/input/network imports).
+  `experiments/quest_grounding/` — QH-002 read-only pixel grounding observers,
+  QH-001 adapter, real-screenshot annotations/benchmark and the Cook's Assistant
+  capture plan (quest progression blocked until real annotated frames exist; never
+  substitute synthetic semantic observations for visual evidence).
+  `experiments/knowledge/` holds the reconciled QH knowledge registry (+
+  validation/report CLI), `docs/research/qh-001-waspquests-architecture.md` and
+  `docs/research/qh-002-grounding-audit.md` are the studies, tests are in
+  `opencvbot/tests/test_quest_harness.py` /
+  `opencvbot/tests/test_quest_grounding.py`, and QH ledger records live in
+  git-ignored `logs/experiments.jsonl`.
 
 ## Invariants / constraints to preserve
 
