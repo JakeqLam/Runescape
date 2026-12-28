@@ -750,15 +750,15 @@ class BotApp:
         )
         ttk.Checkbutton(
             inputs,
-            text="Occasional camera pitch rotation (+/-10 deg, up/down only)",
+            text="Occasional camera rotation (left/right arrow keys, up to 180 deg)",
             variable=self.camera_rotation_var,
             command=self._save_settings,
         ).pack(anchor="w", pady=(12, 0))
         ttk.Label(
             inputs,
-            text="When not fighting, every ~1-2.5 minutes (random) tilt the camera pitch "
-            "to a random +/-10 deg around the startup mid-angle rotation.  Only up/down "
-            "pitch is adjusted - never side-to-side/yaw.  Uncheck to disable.",
+            text="When not fighting, every ~1-2.5 minutes (random) turn the camera left or "
+            "right by a random angle up to 180 deg using the LEFT/RIGHT arrow keys.  "
+            "No up/down pitch tilt.  Uncheck to disable.",
             style="Muted.TLabel",
             wraplength=820,
             justify="left",
@@ -1706,7 +1706,10 @@ class BotApp:
             self.q.put(
                 (
                     "log",
-                    "camera: occasional +/-10 deg up/down pitch rotation enabled",
+                    (
+                        "camera: occasional left/right arrow-key rotation "
+                        "(up to 180 deg) enabled"
+                    ),
                 )
             )
         self.q.put(("log", sense.summary()))
