@@ -39,7 +39,7 @@ def smoke_test(output_path: str | None = None) -> int:
         manifest = load_manifest()
         objective = load_curriculum()
         reference = load_reference()
-        result = run_and_write()
+        result = run_and_write(output_dir=data_dir() / "benchmark")
         payload.update(
             {
                 "ok": bool(result["aggregate"]["independent_decision_accuracy"] == 1.0),

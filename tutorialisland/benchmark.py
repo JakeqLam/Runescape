@@ -243,6 +243,15 @@ def _evaluate_real_capture() -> dict[str, Any]:
     }
 
 
+def _portable_manifest_path(root: Path) -> str:
+    """Stable manifest path independent of the checkout/frozen temp directory."""
+    path = (root / "manifest.json").resolve()
+    try:
+        return path.relative_to(root.resolve().parents[1]).as_posix()
+    except (IndexError, ValueError):
+        return path.name
+
+
 def _stable_aggregate(result: dict[str, Any]) -> dict[str, Any]:
     sim = result["reasoning_simulation"]
     independent = sim["modes"][MODE_INDEPENDENT_VISUAL]
@@ -294,7 +303,7 @@ def run_benchmark(*, reference_enabled: bool = True) -> dict[str, Any]:
         "manifest": {
             "dataset_id": manifest.dataset_id,
             "version": manifest.version,
-            "path": str(manifest.root / "manifest.json"),
+            "path": _portable_manifest_path(manifest.root),
             "file_hashes": manifest.hashes,
         },
         "curriculum": {
@@ -330,16 +339,19 @@ def run_benchmark(*, reference_enabled: bool = True) -> dict[str, Any]:
     return result
 
 
-def regression_check(current: dict[str, Any], baseline_path: Path) -> dict[str, Any]:
+def regression_check(
+    current: dict[str, Any], baseline_path: Path, *, display_path: str | None = None
+) -> dict[str, Any]:
+    path_label = display_path or baseline_path.name
     if not baseline_path.exists():
         return {
             "status": "baseline_created",
-            "path": str(baseline_path),
+            "path": path_label,
             "mismatches": [],
         }
     baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
     if baseline.get("aggregate") == current.get("aggregate"):
-        return {"status": "passed", "path": str(baseline_path), "mismatches": []}
+        return {"status": "passed", "path": path_label, "mismatches": []}
     mismatches = []
     b = baseline.get("aggregate", {})
     c = current.get("aggregate", {})
@@ -348,7 +360,7 @@ def regression_check(current: dict[str, Any], baseline_path: Path) -> dict[str, 
             mismatches.append(
                 {"metric": key, "baseline": b.get(key), "current": c.get(key)}
             )
-    return {"status": "failed", "path": str(baseline_path), "mismatches": mismatches}
+    return {"status": "failed", "path": path_label, "mismatches": mismatches}
 
 
 def render_report(result: dict[str, Any]) -> str:

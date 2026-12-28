@@ -99,7 +99,7 @@ def test_ti_reference_provider_is_optional_and_never_controls_completion(monkeyp
     assert OptionalReferenceProvider().available is False
 
 
-def test_ti_benchmark_reasoning_modes_real_superhehe_capture_and_regression():
+def test_ti_benchmark_reasoning_modes_real_superhehe_capture_and_regression(tmp_path):
     result = run_benchmark()
     assert result["experiment"]["id"] == EXPERIMENT_ID
     agg = result["aggregate"]
@@ -130,10 +130,26 @@ def test_ti_benchmark_reasoning_modes_real_superhehe_capture_and_regression():
         == 1.0
     )
     assert "authorized simulation" in result["limitations"][0].lower()
-    # Persisted result/baseline/report regression works.
-    written = run_and_write()
+    # Persisted result/baseline/report regression works in an isolated output dir.
+    written = run_and_write(output_dir=tmp_path)
     assert written["aggregate"] == result["aggregate"]
-    assert written["regression"]["status"] == "passed"
+    assert written["regression"] == {
+        "status": "passed",
+        "path": "baseline.json",
+        "mismatches": [],
+    }
+    assert (tmp_path / "baseline.json").is_file()
+    baseline = json.loads((tmp_path / "baseline.json").read_text(encoding="utf-8"))
+    assert baseline["regression"]["status"] == "baseline_created"
+    assert (tmp_path / "latest.json").is_file()
+    assert written["manifest"]["path"] == "experiments/tutorial_island/manifest.json"
+    assert (tmp_path / "report.md").is_file()
+    again = run_and_write(output_dir=tmp_path)
+    assert again["regression"] == {
+        "status": "passed",
+        "path": "baseline.json",
+        "mismatches": [],
+    }
     report = (
         Path(__file__).resolve().parents[2]
         / "experiments"

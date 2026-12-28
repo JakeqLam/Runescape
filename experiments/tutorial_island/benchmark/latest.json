@@ -9,7 +9,7 @@
   "manifest": {
     "dataset_id": "ti001_tutorial_island_v1",
     "version": "1.0.0",
-    "path": "C:\\Users\\thexa\\OneDrive\\Documents\\GitHub\\Runescape\\experiments\\tutorial_island\\manifest.json",
+    "path": "experiments/tutorial_island/manifest.json",
     "file_hashes": {
       "runescape_guide_v1": "159193783b9b53fcf94bd4b57696ab7d0824ba5c4106d07f159d0bfad1d20433",
       "quest_helper_tutorial_island_reference_v1": "38c23fcfe3604bda9bf04a012b6665f1f34c8b1af8908f1cfc1a907956b5aaf0",
@@ -1492,7 +1492,7 @@
     "inventory_panel_predicted_open": false,
     "inventory_panel_accuracy": 1.0,
     "manual_semantic_input_used": false,
-    "pixel_observation_latency_ms": 247.973,
+    "pixel_observation_latency_ms": 127.714,
     "qh_decision_status": "blocked_unknown",
     "qh_decision_active_step": null,
     "qh_completion": false,
@@ -1642,7 +1642,7 @@
   },
   "regression": {
     "status": "passed",
-    "path": "C:\\Users\\thexa\\OneDrive\\Documents\\GitHub\\Runescape\\experiments\\tutorial_island\\benchmark\\baseline.json",
+    "path": "baseline.json",
     "mismatches": []
   }
 }
