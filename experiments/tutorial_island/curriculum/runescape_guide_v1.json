@@ -1,0 +1,210 @@
+{
+  "schema_version": 1,
+  "objective_id": "tutorial_island_gielinor_guide_v1",
+  "version": "1.0.0",
+  "quest_id": "learning_the_ropes",
+  "title": "Tutorial Island - Gielinor Guide (RuneScape Guide) stage",
+  "description": "Versioned, independently verifiable first-stage Tutorial Island curriculum. Reference guidance is optional; completion is verified only by QH-001 predicates over grounded observations.",
+  "provenance": "Clean-room objective authored for TI-001 from public OSRS Wiki pages Tutorial Island, Gielinor Guide and Learning the Ropes (accessed 2026-12-28). No upstream code or assets copied.",
+  "license": "Project-owned clean-room curriculum data; wiki facts attributed in reference file.",
+  "metadata": {
+    "stage": "runescape_guide",
+    "legacy_name": "RuneScape Guide",
+    "location_hint": "Starting house, Tutorial Island (Gielinor Guide; NPC ids 3308/16899 or 9476)",
+    "reference_provider_optional": true,
+    "non_executable": true
+  },
+  "preconditions": [
+    {
+      "type": "world_equals",
+      "field": "logged_in",
+      "value": true
+    }
+  ],
+  "dialogue_topics": {
+    "guide_welcome": {
+      "description": "Gielinor Guide welcomes the player to Gielinor.",
+      "required_term_groups": [
+        [
+          "welcome"
+        ],
+        [
+          "gielinor",
+          "runescape",
+          "world"
+        ]
+      ],
+      "min_group_similarity": 0.75,
+      "min_confidence": 0.6
+    },
+    "guide_experience_question": {
+      "description": "Guide asks about the player's RuneScape experience.",
+      "required_term_groups": [
+        [
+          "played",
+          "experience"
+        ],
+        [
+          "runescape",
+          "before",
+          "game"
+        ]
+      ],
+      "min_group_similarity": 0.75,
+      "min_confidence": 0.6
+    },
+    "guide_settings_briefing": {
+      "description": "Guide explains the settings/options menu and controls help.",
+      "required_term_groups": [
+        [
+          "settings",
+          "options"
+        ],
+        [
+          "wrench",
+          "menu",
+          "controls"
+        ]
+      ],
+      "min_group_similarity": 0.75,
+      "min_confidence": 0.6
+    }
+  },
+  "steps": [
+    {
+      "id": "locate_gielinor_guide",
+      "title": "Locate the Gielinor Guide",
+      "kind": "observe",
+      "action_hint": "Look for the Gielinor Guide inside the starting house (guidance only).",
+      "preconditions": [
+        {
+          "type": "world_equals",
+          "field": "logged_in",
+          "value": true
+        }
+      ],
+      "completion": {
+        "type": "entity_present",
+        "name": "Gielinor Guide",
+        "min_confidence": 0.6
+      },
+      "expected_observations": [
+        {
+          "type": "entity_present",
+          "name": "Gielinor Guide",
+          "min_confidence": 0.6
+        }
+      ],
+      "repeatable": true,
+      "metadata": {
+        "reference_step": "talk_to_gielinor_guide"
+      }
+    },
+    {
+      "id": "talk_to_gielinor_guide",
+      "title": "Talk to the Gielinor Guide",
+      "kind": "talk",
+      "action_hint": "Open dialogue with the Gielinor Guide and hear the welcome (guidance only).",
+      "preconditions": [
+        {
+          "type": "entity_present",
+          "name": "Gielinor Guide",
+          "min_confidence": 0.6
+        }
+      ],
+      "completion": {
+        "type": "dialogue_topic",
+        "topic": "guide_welcome"
+      },
+      "expected_observations": [
+        {
+          "type": "dialogue_topic",
+          "topic": "guide_welcome"
+        }
+      ],
+      "repeatable": true,
+      "metadata": {}
+    },
+    {
+      "id": "choose_experience_path",
+      "title": "Answer the experience question",
+      "kind": "dialogue_select",
+      "action_hint": "Review the guide's experience question and available choices; do not fabricate an answer without seeing options (guidance only).",
+      "preconditions": [
+        {
+          "type": "dialogue_active"
+        }
+      ],
+      "completion": {
+        "type": "all",
+        "predicates": [
+          {
+            "type": "dialogue_topic",
+            "topic": "guide_experience_question"
+          },
+          {
+            "type": "dialogue_option_contains",
+            "text": "brand new"
+          }
+        ]
+      },
+      "expected_observations": [
+        {
+          "type": "dialogue_topic",
+          "topic": "guide_experience_question"
+        },
+        {
+          "type": "dialogue_option_contains",
+          "text": "brand new"
+        }
+      ],
+      "repeatable": true,
+      "metadata": {}
+    },
+    {
+      "id": "review_settings_briefing",
+      "title": "Review settings briefing",
+      "kind": "observe",
+      "action_hint": "Read the guide's explanation of the settings/options menu (guidance only).",
+      "preconditions": [
+        {
+          "type": "dialogue_active"
+        }
+      ],
+      "completion": {
+        "type": "dialogue_topic",
+        "topic": "guide_settings_briefing"
+      },
+      "expected_observations": [
+        {
+          "type": "dialogue_topic",
+          "topic": "guide_settings_briefing"
+        }
+      ],
+      "repeatable": true,
+      "metadata": {}
+    }
+  ],
+  "completion": {
+    "type": "all",
+    "predicates": [
+      {
+        "type": "dialogue_topic_seen",
+        "topic": "guide_welcome"
+      },
+      {
+        "type": "dialogue_topic_seen",
+        "topic": "guide_experience_question"
+      },
+      {
+        "type": "dialogue_topic_seen",
+        "topic": "guide_settings_briefing"
+      },
+      {
+        "type": "signal_equals",
+        "name": "tutorial.runescape_guide_stage_complete",
+        "value": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "dataset_id": "ti001_tutorial_island_v1",
+  "version": "1.0.0",
+  "description": "TI-001 standalone Tutorial Island datasets: curriculum, optional reference guidance, authorized reasoning simulation, real SuperHehe capture annotation and capture plan.",
+  "provenance": "Project-owned clean-room data; upstream Quest Helper/tsps only inspected statically, not copied; real frame captured read-only from RuneLite - SuperHehe.",
+  "license": "Project-owned clean-room datasets; wiki facts attributed; no upstream code/assets copied.",
+  "files": [
+    {
+      "id": "runescape_guide_v1",
+      "kind": "curriculum",
+      "path": "curriculum/runescape_guide_v1.json",
+      "sha256": "159193783b9b53fcf94bd4b57696ab7d0824ba5c4106d07f159d0bfad1d20433"
+    },
+    {
+      "id": "quest_helper_tutorial_island_reference_v1",
+      "kind": "reference_source",
+      "path": "reference/quest_helper_tutorial_island_reference_v1.json",
+      "sha256": "38c23fcfe3604bda9bf04a012b6665f1f34c8b1af8908f1cfc1a907956b5aaf0"
+    },
+    {
+      "id": "runescape_guide_reasoning_sim_v1",
+      "kind": "authorized_simulation_dataset",
+      "path": "datasets/simulation/runescape_guide_reasoning_sim_v1.json",
+      "sha256": "86035695969787eaf58328421a7b84933140f2ad5aca6b9261baa5978e177891"
+    },
+    {
+      "id": "superhehe_001",
+      "kind": "real_recorded_frame",
+      "path": "datasets/recorded/superhehe_001.png",
+      "sha256": "9ebe8d25a7f3bec5de09991d6393438a0f4d41ff6524be19865bf56743683903"
+    },
+    {
+      "id": "superhehe_001.annotations",
+      "kind": "real_recorded_annotations",
+      "path": "datasets/recorded/superhehe_001.annotations.json",
+      "sha256": "8ce9f8890e876d5db767e9a7fd413a0c596ff6f724f8b65c478bfd7674ced490"
+    },
+    {
+      "id": "runescape_guide_capture_plan_v1",
+      "kind": "capture_plan",
+      "path": "datasets/capture_plan/runescape_guide_capture_plan_v1.json",
+      "sha256": "f5d5ba53bbdbd6b8f80875c54aff2a70ce6614e6fac470dcee8661c6e4bee515"
+    }
+  ],
+  "models": [],
+  "model_note": "No TI-specific model introduced; reuse existing frozen recognition/OCR where applicable."
+}

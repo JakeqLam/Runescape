@@ -1,0 +1,1648 @@
+{
+  "schema_version": 1,
+  "experiment": {
+    "id": "ti-001-runescape-guide-benchmark-v1",
+    "version": "1.0.0",
+    "title": "TI-001 RuneScape Guide standalone curriculum benchmark",
+    "scope": "Authorized reasoning simulation for QH-001 progression/reference comparison + real recorded SuperHehe frame perception smoke. Simulation is explicitly not perception evidence."
+  },
+  "manifest": {
+    "dataset_id": "ti001_tutorial_island_v1",
+    "version": "1.0.0",
+    "path": "C:\\Users\\jlam2\\code\\Runescape\\experiments\\tutorial_island\\manifest.json",
+    "file_hashes": {
+      "runescape_guide_v1": "159193783b9b53fcf94bd4b57696ab7d0824ba5c4106d07f159d0bfad1d20433",
+      "quest_helper_tutorial_island_reference_v1": "38c23fcfe3604bda9bf04a012b6665f1f34c8b1af8908f1cfc1a907956b5aaf0",
+      "runescape_guide_reasoning_sim_v1": "86035695969787eaf58328421a7b84933140f2ad5aca6b9261baa5978e177891",
+      "superhehe_001": "9ebe8d25a7f3bec5de09991d6393438a0f4d41ff6524be19865bf56743683903",
+      "superhehe_001.annotations": "8ce9f8890e876d5db767e9a7fd413a0c596ff6f724f8b65c478bfd7674ced490",
+      "runescape_guide_capture_plan_v1": "f5d5ba53bbdbd6b8f80875c54aff2a70ce6614e6fac470dcee8661c6e4bee515"
+    }
+  },
+  "curriculum": {
+    "objective_id": "tutorial_island_gielinor_guide_v1",
+    "version": "1.0.0",
+    "step_ids": [
+      "locate_gielinor_guide",
+      "talk_to_gielinor_guide",
+      "choose_experience_path",
+      "review_settings_briefing"
+    ],
+    "sha256": "5a6dd2740c638902252f45c44b07584dc0827c9e86dc0035242353fd413dabe2"
+  },
+  "reference_provider": {
+    "upstream_reviewed": {
+      "repository": "https://github.com/Zoinkwiz/quest-helper",
+      "reviewed_commit": "b7cd9948b4c8ecadaa6856e5b9df5c089f75bc33",
+      "version": "4.19.0",
+      "license": "BSD-2-Clause",
+      "tutorial_island_helper_supported": false,
+      "finding": "Upstream QuestHelperQuest enum and helpers contain Cook's Assistant but no Tutorial Island helper; tutorial island is not an upstream Java quest route."
+    },
+    "tsps_bridge_reference": {
+      "repository": "https://github.com/RSPSApp/tsps/tree/main/tools/quest-helper-bridge",
+      "license_note": "Bridge/RSPSApp code not copied; architectural reference only. Upstream Quest Helper BSD-2-Clause notices retained by bridge implementers.",
+      "finding": "Bridge README states 199 Java routes plus a native Tutorial Island route supplied by the server, not upstream Quest Helper. Protocol 1 loopback POST /evaluate with read-only snapshots is an architectural example.",
+      "artifact_catalog_note": "catalog.json in the reviewed tsps bridge lists cook's assistant native=false; no tutorial_island row found in that file."
+    },
+    "provider_model": "optional_reference_provider_not_mandatory",
+    "source_attribution": [
+      {
+        "title": "OSRS Wiki Tutorial Island",
+        "url": "https://oldschool.runescape.wiki/w/Tutorial_Island",
+        "accessed": "2026-12-28"
+      },
+      {
+        "title": "OSRS Wiki Gielinor Guide",
+        "url": "https://oldschool.runescape.wiki/w/Gielinor_Guide",
+        "accessed": "2026-12-28"
+      },
+      {
+        "title": "OSRS Wiki Learning the Ropes",
+        "url": "https://oldschool.runescape.wiki/w/Learning_the_Ropes",
+        "accessed": "2026-12-28"
+      }
+    ],
+    "limitations": [
+      "Not obtained through a supported Quest Helper plugin API; no supported external API was verified. This is an optional locally recorded reference provider populated from public wiki facts.",
+      "Exact in-game dialogue wording and option strings for the current game revision are not verified; real SuperHehe captures are required before promoting them."
+    ]
+  },
+  "reasoning_simulation": {
+    "provider_enabled": true,
+    "provider_available": true,
+    "provider_status": "available_optional_recorded_reference",
+    "modes": {
+      "independent_visual": {
+        "observation_count": 11,
+        "decision_accuracy": 1.0,
+        "status_accuracy": 1.0,
+        "active_step_accuracy": 1.0,
+        "completed_steps_accuracy": 1.0,
+        "completion_accuracy": 1.0,
+        "reference_hint_availability": null,
+        "comparative_discrepancy_accuracy": null,
+        "expected_discrepancy_events": null,
+        "expected_diagnostic_accuracy": 0.5,
+        "episodes": [
+          {
+            "episode_id": "guide_full_success",
+            "observations": [
+              {
+                "observation_id": "sim_full_01_locate",
+                "mode": "independent_visual",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              },
+              {
+                "observation_id": "sim_full_02_welcome",
+                "mode": "independent_visual",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "choose_experience_path",
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "choose_experience_path",
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              },
+              {
+                "observation_id": "sim_full_03_experience",
+                "mode": "independent_visual",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "review_settings_briefing",
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide",
+                    "choose_experience_path"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "review_settings_briefing",
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide",
+                    "choose_experience_path"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              },
+              {
+                "observation_id": "sim_full_04_settings",
+                "mode": "independent_visual",
+                "actual": {
+                  "status": "awaiting_final_completion",
+                  "active_step": null,
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide",
+                    "choose_experience_path",
+                    "review_settings_briefing"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "final_completion_not_observed",
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "awaiting_final_completion",
+                  "active_step": null,
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide",
+                    "choose_experience_path",
+                    "review_settings_briefing"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              },
+              {
+                "observation_id": "sim_full_05_final_signal",
+                "mode": "independent_visual",
+                "actual": {
+                  "status": "completed",
+                  "active_step": null,
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide",
+                    "choose_experience_path",
+                    "review_settings_briefing"
+                  ],
+                  "completion": true,
+                  "diagnostic_codes": [
+                    "objective_completed"
+                  ],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "completed",
+                  "active_step": null,
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide",
+                    "choose_experience_path",
+                    "review_settings_briefing"
+                  ],
+                  "completion": true
+                },
+                "expected_reference_kinds": [],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              }
+            ],
+            "passed": true
+          },
+          {
+            "episode_id": "guide_ambiguous_dialogue",
+            "observations": [
+              {
+                "observation_id": "sim_amb_01_locate",
+                "mode": "independent_visual",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              },
+              {
+                "observation_id": "sim_amb_02_abstain",
+                "mode": "independent_visual",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "dialogue_comprehension_abstained"
+                  ],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              }
+            ],
+            "passed": true
+          },
+          {
+            "episode_id": "guide_noop_action_ack",
+            "observations": [
+              {
+                "observation_id": "sim_noop_01_ack",
+                "mode": "independent_visual",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              },
+              {
+                "observation_id": "sim_noop_02_welcome",
+                "mode": "independent_visual",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "choose_experience_path",
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "choose_experience_path",
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              }
+            ],
+            "passed": true
+          },
+          {
+            "episode_id": "guide_reference_mismatch",
+            "observations": [
+              {
+                "observation_id": "sim_mis_01_locate",
+                "mode": "independent_visual",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              },
+              {
+                "observation_id": "sim_mis_02_experience_before_welcome",
+                "mode": "independent_visual",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_contradicted_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              }
+            ],
+            "passed": true
+          }
+        ]
+      },
+      "reference_assisted": {
+        "observation_count": 11,
+        "decision_accuracy": 1.0,
+        "status_accuracy": 1.0,
+        "active_step_accuracy": 1.0,
+        "completed_steps_accuracy": 1.0,
+        "completion_accuracy": 1.0,
+        "reference_hint_availability": 1.0,
+        "comparative_discrepancy_accuracy": null,
+        "expected_discrepancy_events": null,
+        "expected_diagnostic_accuracy": 0.5,
+        "episodes": [
+          {
+            "episode_id": "guide_full_success",
+            "observations": [
+              {
+                "observation_id": "sim_full_01_locate",
+                "mode": "reference_assisted",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              },
+              {
+                "observation_id": "sim_full_02_welcome",
+                "mode": "reference_assisted",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "choose_experience_path",
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "choose_experience_path",
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              },
+              {
+                "observation_id": "sim_full_03_experience",
+                "mode": "reference_assisted",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "review_settings_briefing",
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide",
+                    "choose_experience_path"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "review_settings_briefing",
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide",
+                    "choose_experience_path"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              },
+              {
+                "observation_id": "sim_full_04_settings",
+                "mode": "reference_assisted",
+                "actual": {
+                  "status": "awaiting_final_completion",
+                  "active_step": null,
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide",
+                    "choose_experience_path",
+                    "review_settings_briefing"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "final_completion_not_observed",
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "awaiting_final_completion",
+                  "active_step": null,
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide",
+                    "choose_experience_path",
+                    "review_settings_briefing"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              },
+              {
+                "observation_id": "sim_full_05_final_signal",
+                "mode": "reference_assisted",
+                "actual": {
+                  "status": "completed",
+                  "active_step": null,
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide",
+                    "choose_experience_path",
+                    "review_settings_briefing"
+                  ],
+                  "completion": true,
+                  "diagnostic_codes": [
+                    "objective_completed"
+                  ],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "completed",
+                  "active_step": null,
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide",
+                    "choose_experience_path",
+                    "review_settings_briefing"
+                  ],
+                  "completion": true
+                },
+                "expected_reference_kinds": [],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              }
+            ],
+            "passed": true
+          },
+          {
+            "episode_id": "guide_ambiguous_dialogue",
+            "observations": [
+              {
+                "observation_id": "sim_amb_01_locate",
+                "mode": "reference_assisted",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              },
+              {
+                "observation_id": "sim_amb_02_abstain",
+                "mode": "reference_assisted",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "dialogue_comprehension_abstained"
+                  ],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              }
+            ],
+            "passed": true
+          },
+          {
+            "episode_id": "guide_noop_action_ack",
+            "observations": [
+              {
+                "observation_id": "sim_noop_01_ack",
+                "mode": "reference_assisted",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              },
+              {
+                "observation_id": "sim_noop_02_welcome",
+                "mode": "reference_assisted",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "choose_experience_path",
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "choose_experience_path",
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              }
+            ],
+            "passed": true
+          },
+          {
+            "episode_id": "guide_reference_mismatch",
+            "observations": [
+              {
+                "observation_id": "sim_mis_01_locate",
+                "mode": "reference_assisted",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              },
+              {
+                "observation_id": "sim_mis_02_experience_before_welcome",
+                "mode": "reference_assisted",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_contradicted_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              }
+            ],
+            "passed": true
+          }
+        ]
+      },
+      "comparative": {
+        "observation_count": 11,
+        "decision_accuracy": 1.0,
+        "status_accuracy": 1.0,
+        "active_step_accuracy": 1.0,
+        "completed_steps_accuracy": 1.0,
+        "completion_accuracy": 1.0,
+        "reference_hint_availability": 1.0,
+        "comparative_discrepancy_accuracy": 1.0,
+        "expected_discrepancy_events": 9,
+        "expected_diagnostic_accuracy": 0.5,
+        "episodes": [
+          {
+            "episode_id": "guide_full_success",
+            "observations": [
+              {
+                "observation_id": "sim_full_01_locate",
+                "mode": "comparative",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": [
+                    {
+                      "kind": "reference_unconfirmed_by_observation",
+                      "step_id": "talk_to_gielinor_guide",
+                      "reference_expected": {
+                        "type": "dialogue_topic",
+                        "topic": "guide_welcome"
+                      },
+                      "observed_predicate_status": "false",
+                      "observed_detail": "dialogue topic 'guide_welcome' not recognized",
+                      "evidence_ids": [
+                        "sim_full_01_locate"
+                      ],
+                      "reference_source": "wiki_summary",
+                      "reference_confidence": 0.85
+                    }
+                  ]
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              },
+              {
+                "observation_id": "sim_full_02_welcome",
+                "mode": "comparative",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "choose_experience_path",
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": [
+                    {
+                      "kind": "reference_unconfirmed_by_observation",
+                      "step_id": "choose_experience_path",
+                      "reference_expected": {
+                        "type": "dialogue_topic",
+                        "topic": "guide_experience_question"
+                      },
+                      "observed_predicate_status": "false",
+                      "observed_detail": "dialogue topic 'guide_experience_question' not recognized",
+                      "evidence_ids": [
+                        "sim_full_02_welcome"
+                      ],
+                      "reference_source": "wiki_summary_unverified_exact_wording",
+                      "reference_confidence": 0.7
+                    }
+                  ]
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "choose_experience_path",
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              },
+              {
+                "observation_id": "sim_full_03_experience",
+                "mode": "comparative",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "review_settings_briefing",
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide",
+                    "choose_experience_path"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": [
+                    {
+                      "kind": "reference_unconfirmed_by_observation",
+                      "step_id": "review_settings_briefing",
+                      "reference_expected": {
+                        "type": "dialogue_topic",
+                        "topic": "guide_settings_briefing"
+                      },
+                      "observed_predicate_status": "false",
+                      "observed_detail": "dialogue topic 'guide_settings_briefing' not recognized",
+                      "evidence_ids": [
+                        "sim_full_03_experience"
+                      ],
+                      "reference_source": "wiki_summary_unverified_exact_wording",
+                      "reference_confidence": 0.7
+                    }
+                  ]
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "review_settings_briefing",
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide",
+                    "choose_experience_path"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              },
+              {
+                "observation_id": "sim_full_04_settings",
+                "mode": "comparative",
+                "actual": {
+                  "status": "awaiting_final_completion",
+                  "active_step": null,
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide",
+                    "choose_experience_path",
+                    "review_settings_briefing"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "final_completion_not_observed",
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "awaiting_final_completion",
+                  "active_step": null,
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide",
+                    "choose_experience_path",
+                    "review_settings_briefing"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              },
+              {
+                "observation_id": "sim_full_05_final_signal",
+                "mode": "comparative",
+                "actual": {
+                  "status": "completed",
+                  "active_step": null,
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide",
+                    "choose_experience_path",
+                    "review_settings_briefing"
+                  ],
+                  "completion": true,
+                  "diagnostic_codes": [
+                    "objective_completed"
+                  ],
+                  "reference_discrepancies": []
+                },
+                "expected": {
+                  "status": "completed",
+                  "active_step": null,
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide",
+                    "choose_experience_path",
+                    "review_settings_briefing"
+                  ],
+                  "completion": true
+                },
+                "expected_reference_kinds": [],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              }
+            ],
+            "passed": true
+          },
+          {
+            "episode_id": "guide_ambiguous_dialogue",
+            "observations": [
+              {
+                "observation_id": "sim_amb_01_locate",
+                "mode": "comparative",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": [
+                    {
+                      "kind": "reference_unconfirmed_by_observation",
+                      "step_id": "talk_to_gielinor_guide",
+                      "reference_expected": {
+                        "type": "dialogue_topic",
+                        "topic": "guide_welcome"
+                      },
+                      "observed_predicate_status": "false",
+                      "observed_detail": "dialogue topic 'guide_welcome' not recognized",
+                      "evidence_ids": [
+                        "sim_amb_01_locate"
+                      ],
+                      "reference_source": "wiki_summary",
+                      "reference_confidence": 0.85
+                    }
+                  ]
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              },
+              {
+                "observation_id": "sim_amb_02_abstain",
+                "mode": "comparative",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "dialogue_comprehension_abstained"
+                  ],
+                  "reference_discrepancies": [
+                    {
+                      "kind": "reference_unconfirmed_by_observation",
+                      "step_id": "talk_to_gielinor_guide",
+                      "reference_expected": {
+                        "type": "dialogue_topic",
+                        "topic": "guide_welcome"
+                      },
+                      "observed_predicate_status": "unknown",
+                      "observed_detail": "dialogue state is unknown (dialogue_comprehension_abstained)",
+                      "evidence_ids": [
+                        "sim_amb_02_abstain"
+                      ],
+                      "reference_source": "wiki_summary",
+                      "reference_confidence": 0.85
+                    }
+                  ]
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              }
+            ],
+            "passed": true
+          },
+          {
+            "episode_id": "guide_noop_action_ack",
+            "observations": [
+              {
+                "observation_id": "sim_noop_01_ack",
+                "mode": "comparative",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": [
+                    {
+                      "kind": "reference_unconfirmed_by_observation",
+                      "step_id": "talk_to_gielinor_guide",
+                      "reference_expected": {
+                        "type": "dialogue_topic",
+                        "topic": "guide_welcome"
+                      },
+                      "observed_predicate_status": "false",
+                      "observed_detail": "dialogue topic 'guide_welcome' not recognized",
+                      "evidence_ids": [
+                        "sim_noop_01_ack"
+                      ],
+                      "reference_source": "wiki_summary",
+                      "reference_confidence": 0.85
+                    }
+                  ]
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              },
+              {
+                "observation_id": "sim_noop_02_welcome",
+                "mode": "comparative",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "choose_experience_path",
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": [
+                    {
+                      "kind": "reference_unconfirmed_by_observation",
+                      "step_id": "choose_experience_path",
+                      "reference_expected": {
+                        "type": "dialogue_topic",
+                        "topic": "guide_experience_question"
+                      },
+                      "observed_predicate_status": "false",
+                      "observed_detail": "dialogue topic 'guide_experience_question' not recognized",
+                      "evidence_ids": [
+                        "sim_noop_02_welcome"
+                      ],
+                      "reference_source": "wiki_summary_unverified_exact_wording",
+                      "reference_confidence": 0.7
+                    }
+                  ]
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "choose_experience_path",
+                  "completed_steps": [
+                    "locate_gielinor_guide",
+                    "talk_to_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              }
+            ],
+            "passed": true
+          },
+          {
+            "episode_id": "guide_reference_mismatch",
+            "observations": [
+              {
+                "observation_id": "sim_mis_01_locate",
+                "mode": "comparative",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [
+                    "step_completed"
+                  ],
+                  "reference_discrepancies": [
+                    {
+                      "kind": "reference_unconfirmed_by_observation",
+                      "step_id": "talk_to_gielinor_guide",
+                      "reference_expected": {
+                        "type": "dialogue_topic",
+                        "topic": "guide_welcome"
+                      },
+                      "observed_predicate_status": "false",
+                      "observed_detail": "dialogue topic 'guide_welcome' not recognized",
+                      "evidence_ids": [
+                        "sim_mis_01_locate"
+                      ],
+                      "reference_source": "wiki_summary",
+                      "reference_confidence": 0.85
+                    }
+                  ]
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_unconfirmed_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              },
+              {
+                "observation_id": "sim_mis_02_experience_before_welcome",
+                "mode": "comparative",
+                "actual": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false,
+                  "diagnostic_codes": [],
+                  "reference_discrepancies": [
+                    {
+                      "kind": "reference_contradicted_by_observation",
+                      "step_id": "talk_to_gielinor_guide",
+                      "reference_expected": {
+                        "type": "dialogue_topic",
+                        "topic": "guide_welcome"
+                      },
+                      "observed_predicate_status": "false",
+                      "observed_detail": "dialogue topic 'guide_welcome' not recognized",
+                      "evidence_ids": [
+                        "sim_mis_02_experience_before_welcome"
+                      ],
+                      "reference_source": "wiki_summary",
+                      "reference_confidence": 0.85
+                    }
+                  ]
+                },
+                "expected": {
+                  "status": "ready",
+                  "active_step": "talk_to_gielinor_guide",
+                  "completed_steps": [
+                    "locate_gielinor_guide"
+                  ],
+                  "completion": false
+                },
+                "expected_reference_kinds": [
+                  "reference_contradicted_by_observation"
+                ],
+                "matches": {
+                  "status": true,
+                  "active_step": true,
+                  "completed_steps": true,
+                  "completion": true
+                }
+              }
+            ],
+            "passed": true
+          }
+        ]
+      }
+    },
+    "independent_vs_reference_progression_identical": true,
+    "reference_never_changes_completion": true
+  },
+  "real_capture": {
+    "dataset_id": "ti001_superhehe_recorded_v1",
+    "frame_id": "superhehe_001",
+    "frame_sha256": "9ebe8d25a7f3bec5de09991d6393438a0f4d41ff6524be19865bf56743683903",
+    "source_window": "RuneLite - SuperHehe",
+    "frame_width": 1036,
+    "frame_height": 493,
+    "stage_annotation": "tutorial_after_gielinor_guide_moving_on",
+    "dialogue_panel_expected": true,
+    "dialogue_panel_predicted": true,
+    "dialogue_panel_accuracy": 1.0,
+    "dialogue_abstained": true,
+    "dialogue_abstention_rate": 1.0,
+    "dialogue_text_extracted_lines": [],
+    "dialogue_text_manual_line_count": 2,
+    "dialogue_text_recall": 0.0,
+    "dialogue_false_transcription_count": 0,
+    "dialogue_options_expected_count": 0,
+    "dialogue_options_extracted_count": 0,
+    "inventory_panel_expected_open": false,
+    "inventory_panel_predicted_open": false,
+    "inventory_panel_accuracy": 1.0,
+    "manual_semantic_input_used": false,
+    "pixel_observation_latency_ms": 288.87,
+    "qh_decision_status": "blocked_unknown",
+    "qh_decision_active_step": null,
+    "qh_completion": false,
+    "block_statuses": {
+      "world": "unknown",
+      "inventory": "unknown",
+      "entities": "unknown",
+      "spatial": "unknown",
+      "dialogue": "unknown"
+    },
+    "fail_closed_without_world_evidence": true,
+    "diagnostic_codes": [
+      "dialogue_malformed",
+      "entities_malformed",
+      "inventory_malformed",
+      "objective_precondition_unknown",
+      "spatial_malformed",
+      "world_malformed"
+    ],
+    "capability_gap": "Existing OCR/templates do not transcribe NPC dialogue text; QH-002 dialogue observer abstains rather than fabricating text."
+  },
+  "capture_plan": {
+    "schema_version": 1,
+    "plan_id": "ti001_runescape_guide_real_capture_v1",
+    "status": "required_missing_real_guide_frames",
+    "purpose": "Minimum manually operated real Tutorial Island frames needed to measure interface/NPC/dialogue perception for the Gielinor Guide (RuneScape Guide) curriculum stage.",
+    "collection_constraints": [
+      "Manually operated gameplay only; no automated input or bot control.",
+      "Use RuneLite window bound to the tutorial account (e.g. RuneLite - SuperHehe).",
+      "Record full game canvas/client at native resolution and note layout/scale.",
+      "Redact account/private chat; screenshots remain local unless explicitly approved.",
+      "Annotations must be independently verified against raw frames, not derived only from model output."
+    ],
+    "minimum_frames": 6,
+    "required_frames": [
+      {
+        "id": "guide_in_world",
+        "must_show": [
+          "Gielinor Guide NPC in starting house",
+          "Talk-to NPC hover/metrics if available"
+        ],
+        "annotations": [
+          "npc bbox/name",
+          "stage/player position if visible"
+        ]
+      },
+      {
+        "id": "guide_welcome_dialogue",
+        "must_show": [
+          "NPC dialogue panel with welcome text and/or continue affordance"
+        ],
+        "annotations": [
+          "dialogue panel bbox",
+          "speaker",
+          "exact text lines",
+          "available options"
+        ]
+      },
+      {
+        "id": "guide_experience_question",
+        "must_show": [
+          "dialogue panel with experience question",
+          "visible choice options"
+        ],
+        "annotations": [
+          "exact text",
+          "exact option labels and order"
+        ]
+      },
+      {
+        "id": "guide_settings_briefing",
+        "must_show": [
+          "dialogue explaining settings/options menu"
+        ],
+        "annotations": [
+          "exact text",
+          "options if any"
+        ]
+      },
+      {
+        "id": "guide_stage_exit",
+        "must_show": [
+          "post-guide instructions/door or controls guide"
+        ],
+        "annotations": [
+          "text",
+          "stage transition ground truth"
+        ]
+      },
+      {
+        "id": "guide_ambiguous_negative",
+        "must_show": [
+          "occluded/blurred or closed dialogue frame"
+        ],
+        "annotations": [
+          "expected abstention/unknown labels"
+        ]
+      }
+    ],
+    "capture_matrix": {
+      "layouts": [
+        "fixed_765x503",
+        "resizable if used"
+      ],
+      "UI_scales": [
+        "native SuperHehe observed scale"
+      ],
+      "required_annotation_domains": [
+        "dialogue panel/text/options",
+        "NPC identification/bbox",
+        "controls guide",
+        "inventory if shown",
+        "quest/stage ground truth"
+      ]
+    },
+    "blocking_reason": "Repository has one real post-guide SuperHehe frame but no real annotated frames covering the Gielinor Guide welcome/experience/settings dialogue sequence."
+  },
+  "limitations": [
+    "Reasoning simulation observations are authorized simulation payloads, not real perception measurements and not substituted for pixel-recognition accuracy.",
+    "Upstream Quest Helper v4.19.0 has no Tutorial Island helper and no verified supported external API; optional reference provider is a locally recorded wiki-derived reference artifact.",
+    "Real SuperHehe capture covers the post-guide Moving on frame only; Gielinor Guide welcome/experience/settings dialogue frames are still required for real guide-stage perception measurement.",
+    "Existing shared OCR has no general dialogue transcription; the real frame dialogue observer abstains and the app/benchmark do not claim text extraction accuracy.",
+    "No automated live-game control was implemented; captures and live viewport are read-only and human-operated."
+  ],
+  "capture_blocked": {
+    "status": "required_missing_real_guide_frames",
+    "minimum_frames": 6,
+    "blocking_reason": "Repository has one real post-guide SuperHehe frame but no real annotated frames covering the Gielinor Guide welcome/experience/settings dialogue sequence."
+  },
+  "aggregate": {
+    "reasoning_observation_count": 11,
+    "independent_decision_accuracy": 1.0,
+    "reference_assisted_decision_accuracy": 1.0,
+    "comparative_decision_accuracy": 1.0,
+    "independent_status_accuracy": 1.0,
+    "independent_completion_accuracy": 1.0,
+    "reference_hint_availability": 1.0,
+    "comparative_discrepancy_accuracy": 1.0,
+    "independent_vs_reference_progression_identical": true,
+    "reference_never_changes_completion": true,
+    "real_frame_dialogue_panel_accuracy": 1.0,
+    "real_frame_dialogue_abstention_rate": 1.0,
+    "real_frame_dialogue_text_recall": 0.0,
+    "real_frame_inventory_panel_accuracy": 1.0,
+    "real_frame_fail_closed_without_world_evidence": true,
+    "real_guide_stage_perception_measured": false
+  },
+  "regression": {
+    "status": "baseline_created",
+    "path": "C:\\Users\\jlam2\\code\\Runescape\\experiments\\tutorial_island\\benchmark\\baseline.json",
+    "mismatches": []
+  }
+}

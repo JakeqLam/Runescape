@@ -1188,12 +1188,12 @@ class GoblinBot:
         )
         return True
 
-    def _bank_layout_supported(self) -> bool:
+    def _bank_layout_supported(self, snapshot: FeedSnapshot | None = None) -> bool:
         """Auto-banking layout check.
 
         Live bots use the logical viewport mapping and support both resizable
         and Fixed-classic/stretched canvases; object.__new__ unit bots without
-        that mapping keep the upstream resizable-only guard.
+        that mapping keep the resizable-only guard.
         """
         if getattr(self, "_viewport_logical", False):
             return True
@@ -1206,15 +1206,20 @@ class GoblinBot:
             return True
         if rect is None:
             return True
-        layout_name = resolve_layout(
-            int(rect[2]), int(rect[3]), getattr(self, "layout", "auto")
-        ).name
-        if (
-            layout_name == "resizable"
-            and str(getattr(self, "layout", "auto")).lower() == "auto"
-            and (int(rect[2]), int(rect[3])) == (804, 534)
-        ):
-            layout_name = "fixed"
+        if snapshot is None:
+            feed = getattr(self, "feed", None)
+            if feed is not None:
+                try:
+                    snapshot = feed.read()
+                except Exception:  # noqa: BLE001 - optional telemetry
+                    snapshot = None
+        layout_name = self._effective_layout(snapshot)
+        if layout_name == "auto":
+            configured = getattr(self, "layout", "auto")
+            layout_name = resolve_layout(int(rect[2]), int(rect[3]), configured).name
+            if str(configured).lower() == "auto" and int(rect[2]) < 1000:
+                # Legacy no-feed fallback: narrow clients were classic fixed.
+                layout_name = "fixed"
         if layout_name == "resizable":
             return True
         self._bank_disabled = True
@@ -1233,10 +1238,16 @@ class GoblinBot:
             return False
         if not self._focus_ok():
             return False
-        if not self._bank_layout_supported():
-            return False
-        snapshot = self.feed.read()
+        snapshot = None
+        feed = getattr(self, "feed", None)
+        if feed is not None:
+            try:
+                snapshot = feed.read()
+            except Exception:  # noqa: BLE001 - optional telemetry
+                snapshot = None
         if not self._bank_due(snapshot):
+            return False
+        if not self._bank_layout_supported(snapshot):
             return False
         kills = getattr(self, "_kills_since_bank", 0)
         target = int(getattr(self, "bank_after_kills", 0))
@@ -1305,36 +1316,6 @@ class GoblinBot:
                 else "resizable"
             )
         return "auto"
-
-    def _layout_exclusions(
-        self,
-        snapshot: FeedSnapshot | None,
-        left: int,
-        top: int,
-        width: int,
-        height: int,
-    ) -> list[tuple[int, int, int, int]]:
-        """HUD exclusion rectangles in client-frame pixels for this snapshot."""
-        canvas_offset: tuple[int, int] | None = None
-        canvas_size: tuple[int, int] | None = None
-        if (
-            snapshot is not None
-            and snapshot.canvas_screen is not None
-            and int(snapshot.canvas_w) > 0
-            and int(snapshot.canvas_h) > 0
-        ):
-            canvas_offset = (
-                int(snapshot.canvas_screen[0]) - int(left),
-                int(snapshot.canvas_screen[1]) - int(top),
-            )
-            canvas_size = (int(snapshot.canvas_w), int(snapshot.canvas_h))
-        return exclusions_in_frame(
-            width,
-            height,
-            self._effective_layout(snapshot),
-            canvas_offset=canvas_offset,
-            canvas_size=canvas_size,
-        )
 
     def _bank_box(
         self,

@@ -77,10 +77,19 @@ Detailed documentation:
   humanisation, settings, assets/tools and limitations.
 - [`runelite_plugin/README.md`](runelite_plugin/README.md) — Target Lens JSON
   schema, reachability, overlay, Jagex Launcher setup and build/install.
+- [`experiments/README.md`](experiments/README.md) — offline QH quest reasoning
+  harness, Cook's Assistant semantic benchmark and knowledge registry.
+- [`tutorialisland/README.md`](tutorialisland/README.md) — TI-001 standalone Tutorial Island Agent Lab, isolated data paths, benchmark and build instructions.
+- [`docs/research/ti-001-quest-helper-discovery.md`](docs/research/ti-001-quest-helper-discovery.md)
+  — TI-001 Quest Helper/RuneLite integration discovery and capability gaps.
+- [`docs/research/qh-001-waspquests-architecture.md`](docs/research/qh-001-waspquests-architecture.md)
+  — QH-001 WaspQuests architectural study.
+- [`docs/research/qh-002-grounding-audit.md`](docs/research/qh-002-grounding-audit.md)
+  — QH-002 semantic grounding audit, real-screenshot measurements and capture gap.
 - [`AGENTS.md`](AGENTS.md) — concise working agreement and extension guide for
   coding agents.
 
-Generated folders (`outputs/`, `build/`, `dist/`, `opencvbot_data/` and caches)
+Generated folders (`outputs/`, `build/`, `dist/`, `opencvbot_data/`, `tutorial_island_data/` and caches)
 are not source; user settings/macros/player profiles live in
 `%LOCALAPPDATA%\OSRS OpenCV Bot\opencvbot_data` for the frozen exe (stable
 across rebuilds; legacy `dist\opencvbot_data` is migrated) and repo-root

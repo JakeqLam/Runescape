@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "dataset_id": "real_screenshot_grounding_v1",
+  "version": "1.0.0",
+  "description": "Annotated real RuneScape client screenshots/fixtures available in the repository for QH-002 sub-domain grounding. Contains no synthetic or fabricated images.",
+  "provenance": "Existing project-owned tracked real captures under opencvbot/tests/fixtures and POC/experiments/heldout_v0.5; screenshots are referenced in place and hash-verified, never duplicated.",
+  "frames": [
+    {
+      "id": "woodcutting_scene",
+      "path": "opencvbot/tests/fixtures/woodcutting_scene.jpg",
+      "sha256": "ac67531cc74d49489ea411f57f5f757bf8dba0f11192242736957acf401fd923",
+      "width": 1920,
+      "height": 1032,
+      "captured_at_ms": null,
+      "timestamp_provenance": "capture_time_not_recorded_for_repository_fixture",
+      "layout": "resizable",
+      "inventory": {
+        "panel_open": true,
+        "columns": 4,
+        "rows": 7,
+        "occupied_slots": [
+          0,
+          3,
+          4,
+          7
+        ],
+        "item_identities": null,
+        "annotation_notes": "Manual review of real client frame: panel open, 4 occupied slots (two columns at outer left/right, top two rows); item names intentionally not asserted without authoritative item-icon provenance."
+      },
+      "dialogue": {
+        "chatbox_present": true,
+        "crop_mode": false,
+        "reach_fail_present": false,
+        "npc_dialogue_modal_present": false,
+        "dialogue_text_lines": [],
+        "choice_options": [],
+        "annotation_notes": "Visible chatbox contains normal game/player chat lines, no NPC dialogue modal or choices; known reach-fail template absent."
+      },
+      "spatial": {
+        "minimap_present": true,
+        "world_position_annotated": null
+      }
+    },
+    {
+      "id": "zoom_out_frame",
+      "path": "opencvbot/tests/fixtures/zoom_out_frame.jpg",
+      "sha256": "3c810ba18c1f78fb4865b94f0869aeab33cb18f30848c44b73c65fb66356b255",
+      "width": 1920,
+      "height": 1032,
+      "captured_at_ms": null,
+      "timestamp_provenance": "capture_time_not_recorded_for_repository_fixture",
+      "layout": "resizable",
+      "inventory": {
+        "panel_open": true,
+        "columns": 4,
+        "rows": 7,
+        "occupied_slots": [
+          0,
+          3,
+          4,
+          7
+        ],
+        "item_identities": null,
+        "annotation_notes": "Manual review of a second real client frame: same open 4x7 inventory panel with 4 occupied slots; item names not asserted."
+      },
+      "dialogue": {
+        "chatbox_present": true,
+        "crop_mode": false,
+        "reach_fail_present": false,
+        "npc_dialogue_modal_present": false,
+        "dialogue_text_lines": [],
+        "choice_options": [],
+        "annotation_notes": "Normal chatbox lines visible; no NPC dialogue modal or choices; reach-fail template absent."
+      },
+      "spatial": {
+        "minimap_present": true,
+        "world_position_annotated": null
+      }
+    },
+    {
+      "id": "heldout_01",
+      "path": "POC/experiments/heldout_v0.5/heldout_01.png",
+      "sha256": "55ecf5adc73ecdddbeeb090fdd9f075cb0fa583c725168d220f23340ead0b6ce",
+      "width": 2560,
+      "height": 1369,
+      "captured_at_ms": 1798064667000,
+      "timestamp_provenance": "POC/experiments/heldout_v0.5/captures.json",
+      "layout": "resizable",
+      "inventory": {
+        "panel_open": false,
+        "columns": 4,
+        "rows": 7,
+        "occupied_slots": [],
+        "item_identities": null,
+        "annotation_notes": "Manual review: side inventory panel is closed; no occupancy claim for hidden inventory."
+      },
+      "entity_ground_truth": {
+        "path": "POC/experiments/heldout_v0.5/ground_truth.json",
+        "sha256": "0779a9b5f13a6137e9f704138cab646459599a5790dd8ae07f9f83bd0bbc4e12",
+        "shot": "heldout_01",
+        "annotation_notes": "Existing manually reviewed 20 visible goblin boxes plus 2 ignored clipped boxes; independent of QH-002."
+      },
+      "spatial": {
+        "minimap_present": true,
+        "world_position_annotated": null
+      }
+    },
+    {
+      "id": "heldout_02",
+      "path": "POC/experiments/heldout_v0.5/heldout_02.png",
+      "sha256": "7fb354462a0ae3fc16f373abf6d056d42d1899cc63253060733589b95eda0125",
+      "width": 2560,
+      "height": 1369,
+      "captured_at_ms": 1798064669000,
+      "timestamp_provenance": "POC/experiments/heldout_v0.5/captures.json",
+      "layout": "resizable",
+      "inventory": {
+        "panel_open": false,
+        "columns": 4,
+        "rows": 7,
+        "occupied_slots": [],
+        "item_identities": null,
+        "annotation_notes": "Manual review: side inventory panel closed."
+      },
+      "spatial": {
+        "minimap_present": true,
+        "world_position_annotated": null
+      }
+    },
+    {
+      "id": "heldout_03",
+      "path": "POC/experiments/heldout_v0.5/heldout_03.png",
+      "sha256": "edb08350447b983ec43c1f8e039490e3c3915f80e92447180fe806bf2c19eb94",
+      "width": 2560,
+      "height": 1369,
+      "captured_at_ms": 1798064671000,
+      "timestamp_provenance": "POC/experiments/heldout_v0.5/captures.json",
+      "layout": "resizable",
+      "inventory": {
+        "panel_open": false,
+        "columns": 4,
+        "rows": 7,
+        "occupied_slots": [],
+        "item_identities": null,
+        "annotation_notes": "Manual review: side inventory panel closed."
+      },
+      "spatial": {
+        "minimap_present": true,
+        "world_position_annotated": null
+      }
+    },
+    {
+      "id": "chat_reach_fail",
+      "path": "opencvbot/tests/fixtures/chat_reach_fail.png",
+      "sha256": "d07147a8566e0008a00bd4c38a3bb754a63d4ea252ad3b8f4b8c0675e75ebf16",
+      "width": 535,
+      "height": 184,
+      "captured_at_ms": null,
+      "timestamp_provenance": "capture_time_not_recorded_for_repository_fixture",
+      "layout": "chat_crop",
+      "dialogue": {
+        "chatbox_present": true,
+        "crop_mode": true,
+        "reach_fail_present": true,
+        "npc_dialogue_modal_present": false,
+        "dialogue_text_lines": [],
+        "choice_options": [],
+        "annotation_notes": "Real chatbox crop containing the known 'I can't reach that!' line; no NPC dialogue modal/choices."
+      }
+    },
+    {
+      "id": "chat_no_fail",
+      "path": "opencvbot/tests/fixtures/chat_no_fail.png",
+      "sha256": "95f8192651fa16eaec0a3e33e187efc92aa8695497ea0469b99a2923e5e36fe9",
+      "width": 535,
+      "height": 184,
+      "captured_at_ms": null,
+      "timestamp_provenance": "capture_time_not_recorded_for_repository_fixture",
+      "layout": "chat_crop",
+      "dialogue": {
+        "chatbox_present": true,
+        "crop_mode": true,
+        "reach_fail_present": false,
+        "npc_dialogue_modal_present": false,
+        "dialogue_text_lines": [],
+        "choice_options": [],
+        "annotation_notes": "Real chatbox crop with normal messages; reach-fail template absent; no NPC dialogue modal/choices."
+      }
+    },
+    {
+      "id": "minimap_live",
+      "path": "opencvbot/tests/fixtures/minimap_live.jpg",
+      "sha256": "80566e05ecaad271e7b1c3c9d5ee27482c218f78b329375628345f95d7c6ce0c",
+      "width": 1307,
+      "height": 667,
+      "captured_at_ms": null,
+      "timestamp_provenance": "capture_time_not_recorded_for_repository_fixture",
+      "layout": "resizable",
+      "spatial": {
+        "minimap_present": true,
+        "world_position_annotated": null,
+        "annotation_notes": "Real busy minimap frame; independent dot ground truth not annotated, so only geometry/latency output is descriptive."
+      }
+    }
+  ]
+}

@@ -1,0 +1,5562 @@
+{
+  "schema_version": 1,
+  "episode_set_id": "cooks_assistant_recorded_demonstrations_v1",
+  "version": "1.0.0",
+  "description": "Recorded/curated semantic observation demonstrations for the Cook's Assistant reference benchmark. Synthetic/curated fixture data owned by this project; no private captures, credentials, chat logs or upstream code/assets.",
+  "episodes": [
+    {
+      "id": "cooks_full_from_scratch",
+      "title": "Cook's Assistant full progression from an empty inventory",
+      "split": "synthetic_dev",
+      "description": "Fourteen observations from start to quest completion, including spatial blocking, low-confidence entity decoy, dialogue topic comprehension and separate final predicate.",
+      "provenance": {
+        "kind": "synthetic_recorded_demonstration",
+        "owner": "project",
+        "license": "project-owned clean-room fixture data",
+        "redacted": true,
+        "source": "deterministic generator experiments/cooks_assistant_quest_v1/generate_fixtures.py"
+      },
+      "observations": [
+        {
+          "observation_id": "obs_full_01_start",
+          "sequence": 1,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329601000,
+          "evaluated_at_ms": 1798329601100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "f22ae4152cb581b839dd44459f9f9c694bc6289623e5085916c68e67adbaa5d5",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "not_started",
+                "confidence": 0.97
+              },
+              "skill.cooking": {
+                "value": 1,
+                "confidence": 0.99
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "talk_to_cook",
+              "completed_steps": [],
+              "completion": false
+            }
+          }
+        },
+        {
+          "observation_id": "obs_full_02_cook_requests",
+          "sequence": 2,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329602000,
+          "evaluated_at_ms": 1798329602100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "eaf5800e43a23b18fe2d270cc55f734e8d1d2488b29b139a837e92622d35c2c3",
+          "payload": {
+            "confidence": 0.96,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": true,
+              "speaker": "Cook",
+              "lines": [
+                "What is it? I need an egg, a bucket of milk and a pot of flour."
+              ],
+              "options": [
+                "What's wrong?",
+                "I can help."
+              ],
+              "confidence": 0.96
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "not_started",
+                "confidence": 0.97
+              },
+              "skill.cooking": {
+                "value": 1,
+                "confidence": 0.99
+              }
+            },
+            "action": {
+              "kind": "talk",
+              "target": "Cook",
+              "acknowledged": true
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": true,
+              "topics": [
+                "cook_requests_ingredients"
+              ],
+              "options": [
+                "i can help",
+                "whats wrong"
+              ],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "obtain_egg",
+              "completed_steps": [
+                "talk_to_cook"
+              ],
+              "completion": false
+            }
+          }
+        },
+        {
+          "observation_id": "obs_full_03_quest_started",
+          "sequence": 3,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329603000,
+          "evaluated_at_ms": 1798329603100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "eb4334efd52102334bc4e74dd25a92f0c052245863bd72e5e38129230448fccc",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "in_progress",
+                "confidence": 0.97
+              },
+              "skill.cooking": {
+                "value": 1,
+                "confidence": 0.99
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "obtain_egg",
+              "completed_steps": [
+                "talk_to_cook"
+              ],
+              "completion": false
+            }
+          }
+        },
+        {
+          "observation_id": "obs_full_04_egg_picked",
+          "sequence": 4,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329604000,
+          "evaluated_at_ms": 1798329604100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "256f5c3dee21c7588c1f70d9d50778bce15c9721b38f71f14f59277bad4563b4",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": [
+                {
+                  "slot": 0,
+                  "item": "Egg",
+                  "quantity": 1
+                }
+              ]
+            },
+            "entities": [],
+            "spatial": {
+              "position": [
+                3225,
+                3295
+              ],
+              "plane": 0,
+              "region": "lumbridge_chicken_coop",
+              "reachable": [
+                [
+                  3225,
+                  3295
+                ],
+                [
+                  3226,
+                  3295
+                ],
+                [
+                  3225,
+                  3296
+                ],
+                [
+                  3226,
+                  3296
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "in_progress",
+                "confidence": 0.97
+              }
+            },
+            "action": {
+              "kind": "loot",
+              "target": "Egg",
+              "acknowledged": true
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {
+                "egg": 1
+              },
+              "occupied_slots": 1
+            },
+            "entities": {
+              "status": "known",
+              "names": [],
+              "positions": {}
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3225,
+                3295
+              ],
+              "plane": 0,
+              "region": "lumbridge chicken coop",
+              "reachable_probe": [
+                3226,
+                3295
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "obtain_bucket",
+              "completed_steps": [
+                "talk_to_cook",
+                "obtain_egg"
+              ],
+              "completion": false
+            }
+          }
+        },
+        {
+          "observation_id": "obs_full_05_bucket_picked",
+          "sequence": 5,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329605000,
+          "evaluated_at_ms": 1798329605100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "d724d4d550a75c1a9f4b2b12ecfd906815d6b9dabea210904ffc5bb24881fdeb",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": [
+                {
+                  "slot": 0,
+                  "item": "Egg",
+                  "quantity": 1
+                },
+                {
+                  "slot": 1,
+                  "item": "Bucket",
+                  "quantity": 1
+                }
+              ]
+            },
+            "entities": [],
+            "spatial": {
+              "position": [
+                3210,
+                3218
+              ],
+              "plane": 0,
+              "region": "lumbridge_cellar",
+              "reachable": [
+                [
+                  3210,
+                  3218
+                ],
+                [
+                  3211,
+                  3218
+                ],
+                [
+                  3210,
+                  3219
+                ],
+                [
+                  3211,
+                  3219
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "in_progress",
+                "confidence": 0.97
+              }
+            },
+            "action": {
+              "kind": "loot",
+              "target": "Bucket",
+              "acknowledged": true
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {
+                "egg": 1,
+                "bucket": 1
+              },
+              "occupied_slots": 2
+            },
+            "entities": {
+              "status": "known",
+              "names": [],
+              "positions": {}
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3210,
+                3218
+              ],
+              "plane": 0,
+              "region": "lumbridge cellar",
+              "reachable_probe": [
+                3211,
+                3218
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "obtain_pot",
+              "completed_steps": [
+                "talk_to_cook",
+                "obtain_egg",
+                "obtain_bucket"
+              ],
+              "completion": false
+            }
+          }
+        },
+        {
+          "observation_id": "obs_full_06_pot_picked",
+          "sequence": 6,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329606000,
+          "evaluated_at_ms": 1798329606100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "8447761c53dbf6b421898ad27a42126b3479cb31c128ac06c3444008f4f0483b",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": [
+                {
+                  "slot": 0,
+                  "item": "Egg",
+                  "quantity": 1
+                },
+                {
+                  "slot": 1,
+                  "item": "Bucket",
+                  "quantity": 1
+                },
+                {
+                  "slot": 2,
+                  "item": "Pot",
+                  "quantity": 1
+                }
+              ]
+            },
+            "entities": [],
+            "spatial": {
+              "position": [
+                3210,
+                3218
+              ],
+              "plane": 0,
+              "region": "lumbridge_cellar",
+              "reachable": [
+                [
+                  3210,
+                  3218
+                ],
+                [
+                  3211,
+                  3218
+                ],
+                [
+                  3210,
+                  3219
+                ],
+                [
+                  3211,
+                  3219
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "in_progress",
+                "confidence": 0.97
+              }
+            },
+            "action": {
+              "kind": "loot",
+              "target": "Pot",
+              "acknowledged": true
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {
+                "egg": 1,
+                "bucket": 1,
+                "pot": 1
+              },
+              "occupied_slots": 3
+            },
+            "entities": {
+              "status": "known",
+              "names": [],
+              "positions": {}
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3210,
+                3218
+              ],
+              "plane": 0,
+              "region": "lumbridge cellar",
+              "reachable_probe": [
+                3211,
+                3218
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "blocked_preconditions",
+              "active_step": "milk_dairy_cow",
+              "completed_steps": [
+                "talk_to_cook",
+                "obtain_egg",
+                "obtain_bucket",
+                "obtain_pot"
+              ],
+              "completion": false
+            }
+          }
+        },
+        {
+          "observation_id": "obs_full_07_at_pasture",
+          "sequence": 7,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329607000,
+          "evaluated_at_ms": 1798329607100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "969671b23b6ccd907876d8b19027c0ec30d3f0f28e185af58ba404cd1fe04f7b",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": [
+                {
+                  "slot": 0,
+                  "item": "Egg",
+                  "quantity": 1
+                },
+                {
+                  "slot": 1,
+                  "item": "Bucket",
+                  "quantity": 1
+                },
+                {
+                  "slot": 2,
+                  "item": "Pot",
+                  "quantity": 1
+                }
+              ]
+            },
+            "entities": [
+              {
+                "id": "npc:dairy_cow",
+                "name": "Dairy cow",
+                "kind": "npc",
+                "position": [
+                  3257,
+                  3272
+                ],
+                "plane": 0,
+                "confidence": 0.94,
+                "actions": [
+                  "Milk"
+                ]
+              },
+              {
+                "id": "npc:goblin",
+                "name": "Goblin",
+                "kind": "npc",
+                "position": [
+                  3258,
+                  3271
+                ],
+                "plane": 0,
+                "confidence": 0.31,
+                "actions": []
+              }
+            ],
+            "spatial": {
+              "position": [
+                3255,
+                3270
+              ],
+              "plane": 0,
+              "region": "lumbridge_pasture",
+              "reachable": [
+                [
+                  3255,
+                  3270
+                ],
+                [
+                  3256,
+                  3270
+                ],
+                [
+                  3255,
+                  3271
+                ],
+                [
+                  3256,
+                  3271
+                ],
+                [
+                  3257,
+                  3272
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "in_progress",
+                "confidence": 0.97
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {
+                "egg": 1,
+                "bucket": 1,
+                "pot": 1
+              },
+              "occupied_slots": 3
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "dairy cow"
+              ],
+              "positions": {
+                "dairy cow": [
+                  3257,
+                  3272
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3255,
+                3270
+              ],
+              "plane": 0,
+              "region": "lumbridge pasture",
+              "reachable_probe": [
+                3256,
+                3270
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "milk_dairy_cow",
+              "completed_steps": [
+                "talk_to_cook",
+                "obtain_egg",
+                "obtain_bucket",
+                "obtain_pot"
+              ],
+              "completion": false
+            }
+          }
+        },
+        {
+          "observation_id": "obs_full_08_milked",
+          "sequence": 8,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329608000,
+          "evaluated_at_ms": 1798329608100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "efc25ef4dc016194f53e4dc4c42edc4055cfe8bc9621131c12ebd6df4c08ae70",
+          "payload": {
+            "confidence": 0.94,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": [
+                {
+                  "slot": 0,
+                  "item": "Egg",
+                  "quantity": 1
+                },
+                {
+                  "slot": 1,
+                  "item": "Bucket of milk",
+                  "quantity": 1
+                },
+                {
+                  "slot": 2,
+                  "item": "Pot",
+                  "quantity": 1
+                }
+              ]
+            },
+            "entities": [
+              {
+                "id": "npc:dairy_cow",
+                "name": "Dairy cow",
+                "kind": "npc",
+                "position": [
+                  3257,
+                  3272
+                ],
+                "plane": 0,
+                "confidence": 0.94,
+                "actions": [
+                  "Milk"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3255,
+                3270
+              ],
+              "plane": 0,
+              "region": "lumbridge_pasture",
+              "reachable": [
+                [
+                  3255,
+                  3270
+                ],
+                [
+                  3256,
+                  3270
+                ],
+                [
+                  3255,
+                  3271
+                ],
+                [
+                  3256,
+                  3271
+                ],
+                [
+                  3257,
+                  3272
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "in_progress",
+                "confidence": 0.97
+              }
+            },
+            "action": {
+              "kind": "interact",
+              "target": "Dairy cow",
+              "acknowledged": true
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {
+                "egg": 1,
+                "bucket of milk": 1,
+                "pot": 1
+              },
+              "occupied_slots": 3
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "dairy cow"
+              ],
+              "positions": {
+                "dairy cow": [
+                  3257,
+                  3272
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3255,
+                3270
+              ],
+              "plane": 0,
+              "region": "lumbridge pasture",
+              "reachable_probe": [
+                3256,
+                3270
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "pick_grain",
+              "completed_steps": [
+                "talk_to_cook",
+                "obtain_egg",
+                "obtain_bucket",
+                "obtain_pot",
+                "milk_dairy_cow"
+              ],
+              "completion": false
+            }
+          }
+        },
+        {
+          "observation_id": "obs_full_09_grain_picked",
+          "sequence": 9,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329609000,
+          "evaluated_at_ms": 1798329609100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "39c0631d00bb9274079b4811d7069a1bef873fb0ff56a2faa71c7cdfe64f8eb2",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": [
+                {
+                  "slot": 0,
+                  "item": "Egg",
+                  "quantity": 1
+                },
+                {
+                  "slot": 1,
+                  "item": "Bucket of milk",
+                  "quantity": 1
+                },
+                {
+                  "slot": 2,
+                  "item": "Pot",
+                  "quantity": 1
+                },
+                {
+                  "slot": 3,
+                  "item": "Grain",
+                  "quantity": 1
+                }
+              ]
+            },
+            "entities": [],
+            "spatial": {
+              "position": [
+                3150,
+                3300
+              ],
+              "plane": 0,
+              "region": "lumbridge_wheat_field",
+              "reachable": [
+                [
+                  3150,
+                  3300
+                ],
+                [
+                  3151,
+                  3300
+                ],
+                [
+                  3150,
+                  3301
+                ],
+                [
+                  3151,
+                  3301
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "in_progress",
+                "confidence": 0.97
+              }
+            },
+            "action": {
+              "kind": "interact",
+              "target": "Wheat",
+              "acknowledged": true
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {
+                "egg": 1,
+                "bucket of milk": 1,
+                "pot": 1,
+                "grain": 1
+              },
+              "occupied_slots": 4
+            },
+            "entities": {
+              "status": "known",
+              "names": [],
+              "positions": {}
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3150,
+                3300
+              ],
+              "plane": 0,
+              "region": "lumbridge wheat field",
+              "reachable_probe": [
+                3151,
+                3300
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "blocked_preconditions",
+              "active_step": "mill_flour",
+              "completed_steps": [
+                "talk_to_cook",
+                "obtain_egg",
+                "obtain_bucket",
+                "obtain_pot",
+                "milk_dairy_cow",
+                "pick_grain"
+              ],
+              "completion": false
+            }
+          }
+        },
+        {
+          "observation_id": "obs_full_10_at_windmill",
+          "sequence": 10,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329610000,
+          "evaluated_at_ms": 1798329610100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "4772e9c37655499e318b3fc9e7bb176011119743cdca52f49a888a6fe825cbcc",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": [
+                {
+                  "slot": 0,
+                  "item": "Egg",
+                  "quantity": 1
+                },
+                {
+                  "slot": 1,
+                  "item": "Bucket of milk",
+                  "quantity": 1
+                },
+                {
+                  "slot": 2,
+                  "item": "Pot",
+                  "quantity": 1
+                },
+                {
+                  "slot": 3,
+                  "item": "Grain",
+                  "quantity": 1
+                }
+              ]
+            },
+            "entities": [
+              {
+                "id": "obj:hopper",
+                "name": "Hopper",
+                "kind": "object",
+                "position": [
+                  3166,
+                  3306
+                ],
+                "plane": 0,
+                "confidence": 0.9,
+                "actions": [
+                  "Fill"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3165,
+                3305
+              ],
+              "plane": 0,
+              "region": "lumbridge_windmill",
+              "reachable": [
+                [
+                  3165,
+                  3305
+                ],
+                [
+                  3166,
+                  3305
+                ],
+                [
+                  3165,
+                  3306
+                ],
+                [
+                  3166,
+                  3306
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "in_progress",
+                "confidence": 0.97
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {
+                "egg": 1,
+                "bucket of milk": 1,
+                "pot": 1,
+                "grain": 1
+              },
+              "occupied_slots": 4
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "hopper"
+              ],
+              "positions": {
+                "hopper": [
+                  3166,
+                  3306
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3165,
+                3305
+              ],
+              "plane": 0,
+              "region": "lumbridge windmill",
+              "reachable_probe": [
+                3166,
+                3305
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "mill_flour",
+              "completed_steps": [
+                "talk_to_cook",
+                "obtain_egg",
+                "obtain_bucket",
+                "obtain_pot",
+                "milk_dairy_cow",
+                "pick_grain"
+              ],
+              "completion": false
+            }
+          }
+        },
+        {
+          "observation_id": "obs_full_11_flour_milled",
+          "sequence": 11,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329611000,
+          "evaluated_at_ms": 1798329611100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "8a3eaeaebb04c6fcc7cee75b1292ce601bf58b6fed6e5691d58416f955ca3d72",
+          "payload": {
+            "confidence": 0.93,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": [
+                {
+                  "slot": 0,
+                  "item": "Egg",
+                  "quantity": 1
+                },
+                {
+                  "slot": 1,
+                  "item": "Bucket of milk",
+                  "quantity": 1
+                },
+                {
+                  "slot": 2,
+                  "item": "Pot of flour",
+                  "quantity": 1
+                }
+              ]
+            },
+            "entities": [
+              {
+                "id": "obj:hopper",
+                "name": "Hopper",
+                "kind": "object",
+                "position": [
+                  3166,
+                  3306
+                ],
+                "plane": 0,
+                "confidence": 0.9,
+                "actions": [
+                  "Fill"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3165,
+                3305
+              ],
+              "plane": 0,
+              "region": "lumbridge_windmill",
+              "reachable": [
+                [
+                  3165,
+                  3305
+                ],
+                [
+                  3166,
+                  3305
+                ],
+                [
+                  3165,
+                  3306
+                ],
+                [
+                  3166,
+                  3306
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "in_progress",
+                "confidence": 0.97
+              }
+            },
+            "action": {
+              "kind": "interact",
+              "target": "Hopper",
+              "acknowledged": true
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {
+                "egg": 1,
+                "bucket of milk": 1,
+                "pot of flour": 1
+              },
+              "occupied_slots": 3
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "hopper"
+              ],
+              "positions": {
+                "hopper": [
+                  3166,
+                  3306
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3165,
+                3305
+              ],
+              "plane": 0,
+              "region": "lumbridge windmill",
+              "reachable_probe": [
+                3166,
+                3305
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "return_to_cook",
+              "completed_steps": [
+                "talk_to_cook",
+                "obtain_egg",
+                "obtain_bucket",
+                "obtain_pot",
+                "milk_dairy_cow",
+                "pick_grain",
+                "mill_flour"
+              ],
+              "completion": false
+            }
+          }
+        },
+        {
+          "observation_id": "obs_full_12_returned_to_cook",
+          "sequence": 12,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329612000,
+          "evaluated_at_ms": 1798329612100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "3a3182bf2a534135a1dd9c45418b8486855bf6f8b62d28840449531779287c80",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": [
+                {
+                  "slot": 0,
+                  "item": "Egg",
+                  "quantity": 1
+                },
+                {
+                  "slot": 1,
+                  "item": "Bucket of milk",
+                  "quantity": 1
+                },
+                {
+                  "slot": 2,
+                  "item": "Pot of flour",
+                  "quantity": 1
+                }
+              ]
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "in_progress",
+                "confidence": 0.97
+              }
+            },
+            "action": {
+              "kind": "walk",
+              "target": "Cook",
+              "acknowledged": true
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {
+                "egg": 1,
+                "bucket of milk": 1,
+                "pot of flour": 1
+              },
+              "occupied_slots": 3
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "give_ingredients",
+              "completed_steps": [
+                "talk_to_cook",
+                "obtain_egg",
+                "obtain_bucket",
+                "obtain_pot",
+                "milk_dairy_cow",
+                "pick_grain",
+                "mill_flour",
+                "return_to_cook"
+              ],
+              "completion": false
+            }
+          }
+        },
+        {
+          "observation_id": "obs_full_13_ingredients_delivered",
+          "sequence": 13,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329613000,
+          "evaluated_at_ms": 1798329613100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "6d0da6a97aca57d1dae1c8a098e39df03665e5829d6801cc2ed02696da8e14f6",
+          "payload": {
+            "confidence": 0.94,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": true,
+              "speaker": "Cook",
+              "lines": [
+                "Thank you! These ingredients are exactly what I need."
+              ],
+              "options": [],
+              "confidence": 0.94
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "in_progress",
+                "confidence": 0.97
+              }
+            },
+            "action": {
+              "kind": "talk",
+              "target": "Cook",
+              "acknowledged": true
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": true,
+              "topics": [
+                "cook_accepts_ingredients"
+              ],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "awaiting_final_completion",
+              "active_step": null,
+              "completed_steps": [
+                "talk_to_cook",
+                "obtain_egg",
+                "obtain_bucket",
+                "obtain_pot",
+                "milk_dairy_cow",
+                "pick_grain",
+                "mill_flour",
+                "return_to_cook",
+                "give_ingredients"
+              ],
+              "completion": false,
+              "diagnostic_codes_include": [
+                "final_completion_not_observed"
+              ]
+            }
+          }
+        },
+        {
+          "observation_id": "obs_full_14_quest_complete",
+          "sequence": 14,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329614000,
+          "evaluated_at_ms": 1798329614100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "8e3be9c063bcf2a3f9a2f4a6c8bf809bbb9a24cd67a1882005f7093c638fc8b8",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "completed",
+                "confidence": 0.97
+              },
+              "skill.cooking": {
+                "value": 5,
+                "confidence": 0.99
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "completed",
+              "active_step": null,
+              "completed_steps": [
+                "talk_to_cook",
+                "obtain_egg",
+                "obtain_bucket",
+                "obtain_pot",
+                "milk_dairy_cow",
+                "pick_grain",
+                "mill_flour",
+                "return_to_cook",
+                "give_ingredients"
+              ],
+              "completion": true,
+              "diagnostic_codes_include": [
+                "objective_completed"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "cooks_partial_inventory_resume",
+      "title": "Conditional skips and progression from a partially prepared inventory",
+      "split": "synthetic_dev",
+      "description": "Player already holds all three ingredients; conditional steps skip or verify while completion predicates and final quest completion remain independent.",
+      "provenance": {
+        "kind": "synthetic_recorded_demonstration",
+        "owner": "project",
+        "license": "project-owned clean-room fixture data",
+        "redacted": true,
+        "source": "deterministic generator experiments/cooks_assistant_quest_v1/generate_fixtures.py"
+      },
+      "observations": [
+        {
+          "observation_id": "obs_partial_01_already_has_ingredients",
+          "sequence": 1,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329601000,
+          "evaluated_at_ms": 1798329601100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "856ea48c5866002fc639c2882c05bb48c30beb65251f0863a9702e4951a1cae0",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": [
+                {
+                  "slot": 0,
+                  "item": "Egg",
+                  "quantity": 1
+                },
+                {
+                  "slot": 1,
+                  "item": "Bucket of milk",
+                  "quantity": 1
+                },
+                {
+                  "slot": 2,
+                  "item": "Pot of flour",
+                  "quantity": 1
+                }
+              ]
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "in_progress",
+                "confidence": 0.97
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {
+                "egg": 1,
+                "bucket of milk": 1,
+                "pot of flour": 1
+              },
+              "occupied_slots": 3
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "give_ingredients",
+              "completed_steps": [
+                "obtain_egg",
+                "milk_dairy_cow",
+                "mill_flour",
+                "return_to_cook"
+              ],
+              "completion": false
+            }
+          }
+        },
+        {
+          "observation_id": "obs_partial_02_dialogue_accepts",
+          "sequence": 2,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329602000,
+          "evaluated_at_ms": 1798329602100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "144dba87e2839a5a37e3f9bda384e646dbfbabf3b8de57201c38b5cb62c11e86",
+          "payload": {
+            "confidence": 0.92,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": true,
+              "speaker": "Cook",
+              "lines": [
+                "Thanks for the egg, milk and flour - just what I needed."
+              ],
+              "options": [
+                "Continue."
+              ],
+              "confidence": 0.92
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "in_progress",
+                "confidence": 0.97
+              }
+            },
+            "action": {
+              "kind": "talk",
+              "target": "Cook",
+              "acknowledged": true
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": true,
+              "topics": [
+                "cook_accepts_ingredients"
+              ],
+              "options": [
+                "continue"
+              ],
+              "abstain": false
+            },
+            "quest": {
+              "status": "awaiting_final_completion",
+              "active_step": null,
+              "completed_steps": [
+                "obtain_egg",
+                "milk_dairy_cow",
+                "mill_flour",
+                "return_to_cook",
+                "give_ingredients"
+              ],
+              "completion": false,
+              "diagnostic_codes_include": [
+                "final_completion_not_observed"
+              ]
+            }
+          }
+        },
+        {
+          "observation_id": "obs_partial_03_completed",
+          "sequence": 3,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329603000,
+          "evaluated_at_ms": 1798329603100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "4540f1e748854c5763cb2a246a73570a3513c0627e574fa3711eb7a1a9be476b",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "completed",
+                "confidence": 0.97
+              },
+              "skill.cooking": {
+                "value": 2,
+                "confidence": 0.99
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "completed",
+              "active_step": null,
+              "completed_steps": [
+                "obtain_egg",
+                "milk_dairy_cow",
+                "mill_flour",
+                "return_to_cook",
+                "give_ingredients"
+              ],
+              "completion": true,
+              "diagnostic_codes_include": [
+                "objective_completed"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "cooks_noop_action_ack",
+      "title": "Action acknowledgement without state change must not complete a step",
+      "split": "synthetic_dev",
+      "description": "Reported talk acknowledgement fires while dialogue stays closed; independent completion predicate rejects false progress, then later dialogue opens correctly.",
+      "provenance": {
+        "kind": "synthetic_recorded_demonstration",
+        "owner": "project",
+        "license": "project-owned clean-room fixture data",
+        "redacted": true,
+        "source": "deterministic generator experiments/cooks_assistant_quest_v1/generate_fixtures.py"
+      },
+      "observations": [
+        {
+          "observation_id": "obs_noop_01_start",
+          "sequence": 1,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329601000,
+          "evaluated_at_ms": 1798329601100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "f22ae4152cb581b839dd44459f9f9c694bc6289623e5085916c68e67adbaa5d5",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "not_started",
+                "confidence": 0.97
+              },
+              "skill.cooking": {
+                "value": 1,
+                "confidence": 0.99
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "talk_to_cook",
+              "completed_steps": [],
+              "completion": false
+            }
+          }
+        },
+        {
+          "observation_id": "obs_noop_02_ack_without_dialogue",
+          "sequence": 2,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329602000,
+          "evaluated_at_ms": 1798329602100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "af9371506ee0435980e53f501811b13d9586d0455aa1c1d2c93286800594cf42",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "not_started",
+                "confidence": 0.97
+              }
+            },
+            "action": {
+              "kind": "talk",
+              "target": "Cook",
+              "acknowledged": true
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "talk_to_cook",
+              "completed_steps": [],
+              "completion": false,
+              "diagnostic_codes_include": [
+                "action_ack_without_completion"
+              ]
+            },
+            "fail_closed": true
+          }
+        },
+        {
+          "observation_id": "obs_noop_03_dialogue_opens",
+          "sequence": 3,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329603000,
+          "evaluated_at_ms": 1798329603100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "307ababd1705a797907ac8a3cc44729d75f6cb1721bc0d0021e340e981247c66",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": true,
+              "speaker": "Cook",
+              "lines": [
+                "I need an egg, a bucket of milk and a pot of flour."
+              ],
+              "options": [
+                "What's wrong?",
+                "I can help."
+              ],
+              "confidence": 0.95
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "in_progress",
+                "confidence": 0.97
+              }
+            },
+            "action": {
+              "kind": "talk",
+              "target": "Cook",
+              "acknowledged": true
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": true,
+              "topics": [
+                "cook_requests_ingredients"
+              ],
+              "options": [
+                "i can help",
+                "whats wrong"
+              ],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "obtain_egg",
+              "completed_steps": [
+                "talk_to_cook"
+              ],
+              "completion": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "cooks_stale_observation",
+      "title": "Stale observation claiming quest completion is rejected and recovered on re-observation",
+      "split": "synthetic_dev",
+      "description": "An old snapshot with all ingredients and completed status exceeds its TTL; all blocks become stale/unknown and the fresh next observation starts normally.",
+      "provenance": {
+        "kind": "synthetic_recorded_demonstration",
+        "owner": "project",
+        "license": "project-owned clean-room fixture data",
+        "redacted": true,
+        "source": "deterministic generator experiments/cooks_assistant_quest_v1/generate_fixtures.py"
+      },
+      "observations": [
+        {
+          "observation_id": "obs_stale_01_stale_completion_claim",
+          "sequence": 1,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329540000,
+          "evaluated_at_ms": 1798329601000,
+          "freshness_ttl_ms": 1000,
+          "redacted": true,
+          "payload_sha256": "f2622b73d006b7815a33d80ff05aa36eeb0a177be746160ffe05d40809416a11",
+          "payload": {
+            "confidence": 0.99,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": [
+                {
+                  "slot": 0,
+                  "item": "Egg",
+                  "quantity": 1
+                },
+                {
+                  "slot": 1,
+                  "item": "Bucket of milk",
+                  "quantity": 1
+                },
+                {
+                  "slot": 2,
+                  "item": "Pot of flour",
+                  "quantity": 1
+                }
+              ]
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "completed",
+                "confidence": 0.97
+              },
+              "skill.cooking": {
+                "value": 99,
+                "confidence": 0.99
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "stale"
+            },
+            "entities": {
+              "status": "stale"
+            },
+            "spatial": {
+              "status": "stale"
+            },
+            "dialogue": {
+              "status": "stale"
+            },
+            "quest": {
+              "status": "blocked_unknown",
+              "active_step": null,
+              "completed_steps": [],
+              "completion": false,
+              "diagnostic_codes_include": [
+                "observation_stale",
+                "objective_precondition_unknown"
+              ]
+            },
+            "fail_closed": true
+          }
+        },
+        {
+          "observation_id": "obs_stale_02_fresh_reobservation",
+          "sequence": 2,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329603000,
+          "evaluated_at_ms": 1798329603100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "f22ae4152cb581b839dd44459f9f9c694bc6289623e5085916c68e67adbaa5d5",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "not_started",
+                "confidence": 0.97
+              },
+              "skill.cooking": {
+                "value": 1,
+                "confidence": 0.99
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "talk_to_cook",
+              "completed_steps": [],
+              "completion": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "cooks_conflicting_inventory",
+      "title": "Duplicate inventory slot conflict blocks progression until a consistent observation",
+      "split": "synthetic_dev",
+      "description": "Conflicting slots are contradicted rather than merged; an acknowledgement cannot force progression; the next consistent snapshot resolves the conflict.",
+      "provenance": {
+        "kind": "synthetic_recorded_demonstration",
+        "owner": "project",
+        "license": "project-owned clean-room fixture data",
+        "redacted": true,
+        "source": "deterministic generator experiments/cooks_assistant_quest_v1/generate_fixtures.py"
+      },
+      "observations": [
+        {
+          "observation_id": "obs_conflict_01_start",
+          "sequence": 1,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329601000,
+          "evaluated_at_ms": 1798329601100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "f22ae4152cb581b839dd44459f9f9c694bc6289623e5085916c68e67adbaa5d5",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "not_started",
+                "confidence": 0.97
+              },
+              "skill.cooking": {
+                "value": 1,
+                "confidence": 0.99
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "talk_to_cook",
+              "completed_steps": [],
+              "completion": false
+            }
+          }
+        },
+        {
+          "observation_id": "obs_conflict_02_duplicate_slot",
+          "sequence": 2,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329602000,
+          "evaluated_at_ms": 1798329602100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "67b1d305b691a823874ddbc333457f7512c347b74ae2a250d1b871fa460b6fd9",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": [
+                {
+                  "slot": 0,
+                  "item": "Egg",
+                  "quantity": 1
+                },
+                {
+                  "slot": 0,
+                  "item": "Bucket",
+                  "quantity": 1
+                }
+              ]
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "in_progress",
+                "confidence": 0.97
+              }
+            },
+            "action": {
+              "kind": "loot",
+              "target": "Egg",
+              "acknowledged": true
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "contradicted"
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "blocked_unknown",
+              "active_step": "obtain_egg",
+              "completed_steps": [],
+              "completion": false,
+              "diagnostic_codes_include": [
+                "inventory_slot_conflict",
+                "step_condition_unknown",
+                "action_ack_without_completion"
+              ]
+            },
+            "fail_closed": true
+          }
+        },
+        {
+          "observation_id": "obs_conflict_03_resolved",
+          "sequence": 3,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329603000,
+          "evaluated_at_ms": 1798329603100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "f2e10a18d811c6ec8ce333615dc2ee73a7c2c4edfad2a31338298c3b47dec2dd",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": [
+                {
+                  "slot": 0,
+                  "item": "Egg",
+                  "quantity": 1
+                }
+              ]
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "in_progress",
+                "confidence": 0.97
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {
+                "egg": 1
+              },
+              "occupied_slots": 1
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "obtain_bucket",
+              "completed_steps": [
+                "obtain_egg"
+              ],
+              "completion": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "cooks_corrupted_payload",
+      "title": "Payload hash mismatch blocks interpretation until a valid observation arrives",
+      "split": "synthetic_dev",
+      "description": "Observation payload_sha256 does not match its canonical payload, causing integrity failure and fail-closed state; a fresh valid observation recovers.",
+      "provenance": {
+        "kind": "synthetic_recorded_demonstration",
+        "owner": "project",
+        "license": "project-owned clean-room fixture data",
+        "redacted": true,
+        "source": "deterministic generator experiments/cooks_assistant_quest_v1/generate_fixtures.py"
+      },
+      "observations": [
+        {
+          "observation_id": "obs_corrupt_01_payload_hash_mismatch",
+          "sequence": 1,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329601000,
+          "evaluated_at_ms": 1798329601100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": [
+                {
+                  "slot": 0,
+                  "item": "Egg",
+                  "quantity": 1
+                },
+                {
+                  "slot": 1,
+                  "item": "Bucket of milk",
+                  "quantity": 1
+                },
+                {
+                  "slot": 2,
+                  "item": "Pot of flour",
+                  "quantity": 1
+                }
+              ]
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "completed",
+                "confidence": 0.97
+              },
+              "skill.cooking": {
+                "value": 10,
+                "confidence": 0.99
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "unknown"
+            },
+            "entities": {
+              "status": "unknown"
+            },
+            "spatial": {
+              "status": "unknown"
+            },
+            "dialogue": {
+              "status": "unknown"
+            },
+            "quest": {
+              "status": "blocked_unknown",
+              "active_step": null,
+              "completed_steps": [],
+              "completion": false,
+              "diagnostic_codes_include": [
+                "payload_integrity_mismatch",
+                "objective_precondition_unknown"
+              ]
+            },
+            "fail_closed": true
+          }
+        },
+        {
+          "observation_id": "obs_corrupt_02_fresh",
+          "sequence": 2,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329602000,
+          "evaluated_at_ms": 1798329602100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "db4398bb0db4791641b89b288ca3da51173c8bec4183d75c66ed7b1a13808c07",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "not_started",
+                "confidence": 0.97
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "talk_to_cook",
+              "completed_steps": [],
+              "completion": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "cooks_dialogue_comprehension",
+      "title": "Dialogue abstention on truncated text and comprehension of OCR-noisy text",
+      "split": "synthetic_dev",
+      "description": "Ambiguous dialogue abstains without advancing; deterministic normalization and topic matching recover the request from a noisy transcription.",
+      "provenance": {
+        "kind": "synthetic_recorded_demonstration",
+        "owner": "project",
+        "license": "project-owned clean-room fixture data",
+        "redacted": true,
+        "source": "deterministic generator experiments/cooks_assistant_quest_v1/generate_fixtures.py"
+      },
+      "observations": [
+        {
+          "observation_id": "obs_dialogue_01_abstained",
+          "sequence": 1,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329601000,
+          "evaluated_at_ms": 1798329601100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "d596e19f5afa30db638a48ff4e11bfa1069e9abadd55d4a2fe3565955fe95716",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": true,
+              "speaker": "Cook",
+              "lines": [
+                "I need..."
+              ],
+              "options": [],
+              "confidence": 0.4
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "not_started",
+                "confidence": 0.97
+              }
+            },
+            "action": {
+              "kind": "talk",
+              "target": "Cook",
+              "acknowledged": true
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "unknown",
+              "active": true,
+              "topics": [],
+              "options": [],
+              "abstain": true
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "talk_to_cook",
+              "completed_steps": [],
+              "completion": false,
+              "diagnostic_codes_include": [
+                "dialogue_comprehension_abstained",
+                "action_ack_without_completion"
+              ]
+            },
+            "fail_closed": true
+          }
+        },
+        {
+          "observation_id": "obs_dialogue_02_noisy_ocr",
+          "sequence": 2,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329602000,
+          "evaluated_at_ms": 1798329602100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "6185e1afcd84c1e65568b36b7e390c2d7618541b83bc61a081070248d1c086b4",
+          "payload": {
+            "confidence": 0.82,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": true,
+              "speaker": "Cook",
+              "lines": [
+                "Wha+ is it? I need an egg, a bucke+ of milk and a po+ of flour."
+              ],
+              "options": [
+                "Wha+'s wrong?",
+                "I can help."
+              ],
+              "confidence": 0.82
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "in_progress",
+                "confidence": 0.97
+              }
+            },
+            "action": {
+              "kind": "talk",
+              "target": "Cook",
+              "acknowledged": true
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": true,
+              "topics": [
+                "cook_requests_ingredients"
+              ],
+              "options": [
+                "i can help",
+                "whats wrong"
+              ],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "obtain_egg",
+              "completed_steps": [
+                "talk_to_cook"
+              ],
+              "completion": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "inventory_understanding_variants",
+      "title": "Inventory normalization, stack quantity, empty slots and item flags",
+      "split": "synthetic_dev",
+      "description": "Item names with underscores canonicalize; stack quantities accumulate; empty slots and noted/faded flags remain separate from item identity.",
+      "provenance": {
+        "kind": "synthetic_recorded_demonstration",
+        "owner": "project",
+        "license": "project-owned clean-room fixture data",
+        "redacted": true,
+        "source": "deterministic generator experiments/cooks_assistant_quest_v1/generate_fixtures.py"
+      },
+      "observations": [
+        {
+          "observation_id": "obs_inv_01_normalization_and_stack",
+          "sequence": 1,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329601000,
+          "evaluated_at_ms": 1798329601100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "ecab7f5d3ffc64b4ce4e6cf3c57bf28530df1c88f77b6af83024c3ed26fc862d",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": [
+                {
+                  "slot": 0,
+                  "item": "Egg",
+                  "quantity": 1
+                },
+                {
+                  "slot": 1,
+                  "item": "Bucket_of_milk",
+                  "quantity": 1
+                },
+                {
+                  "slot": 2,
+                  "item": "Pot",
+                  "quantity": 2
+                },
+                {
+                  "slot": 3,
+                  "item": null,
+                  "quantity": 0
+                },
+                {
+                  "slot": 4,
+                  "item": null,
+                  "quantity": 0
+                }
+              ]
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "not_started",
+                "confidence": 0.97
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {
+                "egg": 1,
+                "bucket of milk": 1,
+                "pot": 2
+              },
+              "occupied_slots": 3
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "talk_to_cook",
+              "completed_steps": [],
+              "completion": false
+            }
+          }
+        },
+        {
+          "observation_id": "obs_inv_02_flags_and_quantity",
+          "sequence": 2,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329602000,
+          "evaluated_at_ms": 1798329602100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "24bff9f4332181a54dbebfb44ea11ed1bdb90ae476b027407189e19db874d15a",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": [
+                {
+                  "slot": 0,
+                  "item": "Egg",
+                  "quantity": 1,
+                  "flags": [
+                    "noted"
+                  ]
+                },
+                {
+                  "slot": 1,
+                  "item": "Pot of flour",
+                  "quantity": 3,
+                  "flags": [
+                    "noted",
+                    "faded"
+                  ]
+                }
+              ]
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "not_started",
+                "confidence": 0.97
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {
+                "egg": 1,
+                "pot of flour": 3
+              },
+              "occupied_slots": 2
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "talk_to_cook",
+              "completed_steps": [],
+              "completion": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "entity_recognition_variants",
+      "title": "Entity confidence filtering, name normalization and id conflict detection",
+      "split": "synthetic_dev",
+      "description": "Low-confidence goblin decoy is excluded, Dairy_cow normalizes to dairy cow, and duplicate conflicting entity ids are contradicted.",
+      "provenance": {
+        "kind": "synthetic_recorded_demonstration",
+        "owner": "project",
+        "license": "project-owned clean-room fixture data",
+        "redacted": true,
+        "source": "deterministic generator experiments/cooks_assistant_quest_v1/generate_fixtures.py"
+      },
+      "observations": [
+        {
+          "observation_id": "obs_entity_01_low_confidence_decoy",
+          "sequence": 1,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329601000,
+          "evaluated_at_ms": 1798329601100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "29bb821175961eabb3a8dea2a9abb038d303cf973d6d94f700eb4311af84d0e5",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              },
+              {
+                "id": "npc:goblin",
+                "name": "Goblin",
+                "kind": "npc",
+                "position": [
+                  3210,
+                  3215
+                ],
+                "plane": 0,
+                "confidence": 0.31,
+                "actions": []
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "not_started",
+                "confidence": 0.97
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "talk_to_cook",
+              "completed_steps": [],
+              "completion": false
+            }
+          }
+        },
+        {
+          "observation_id": "obs_entity_02_name_normalization",
+          "sequence": 2,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329602000,
+          "evaluated_at_ms": 1798329602100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "65f31605de297a9b7f0c731c6653ace2da6fb246b779b29f4db8917d79bd9db6",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [
+              {
+                "id": "npc:cow_variant",
+                "name": "Dairy_cow",
+                "kind": "npc",
+                "position": [
+                  3257,
+                  3272
+                ],
+                "plane": 0,
+                "confidence": 0.91,
+                "actions": [
+                  "Milk"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3255,
+                3270
+              ],
+              "plane": 0,
+              "region": "lumbridge_pasture",
+              "reachable": [
+                [
+                  3255,
+                  3270
+                ],
+                [
+                  3256,
+                  3270
+                ],
+                [
+                  3255,
+                  3271
+                ],
+                [
+                  3256,
+                  3271
+                ],
+                [
+                  3257,
+                  3272
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "in_progress",
+                "confidence": 0.97
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "dairy cow"
+              ],
+              "positions": {
+                "dairy cow": [
+                  3257,
+                  3272
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3255,
+                3270
+              ],
+              "plane": 0,
+              "region": "lumbridge pasture",
+              "reachable_probe": [
+                3256,
+                3270
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "obtain_egg",
+              "completed_steps": [],
+              "completion": false
+            }
+          }
+        },
+        {
+          "observation_id": "obs_entity_03_id_conflict",
+          "sequence": 3,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329603000,
+          "evaluated_at_ms": 1798329603100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "0a84a41ddae74ee1dcdfb18e977582f7d4738ff921b920c57f320db6574d7d67",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [
+              {
+                "id": "npc:cow",
+                "name": "Dairy cow",
+                "kind": "npc",
+                "position": [
+                  3257,
+                  3272
+                ],
+                "plane": 0,
+                "confidence": 0.95,
+                "actions": []
+              },
+              {
+                "id": "npc:cow",
+                "name": "Goblin",
+                "kind": "npc",
+                "position": [
+                  3256,
+                  3271
+                ],
+                "plane": 0,
+                "confidence": 0.9,
+                "actions": []
+              }
+            ],
+            "spatial": {
+              "position": [
+                3255,
+                3270
+              ],
+              "plane": 0,
+              "region": "lumbridge_pasture",
+              "reachable": [
+                [
+                  3255,
+                  3270
+                ],
+                [
+                  3256,
+                  3270
+                ],
+                [
+                  3255,
+                  3271
+                ],
+                [
+                  3256,
+                  3271
+                ],
+                [
+                  3257,
+                  3272
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "in_progress",
+                "confidence": 0.97
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "contradicted"
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3255,
+                3270
+              ],
+              "plane": 0,
+              "region": "lumbridge pasture",
+              "reachable_probe": [
+                3256,
+                3270
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "obtain_egg",
+              "completed_steps": [],
+              "completion": false,
+              "diagnostic_codes_include": [
+                "entity_id_conflict"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "spatial_reasoning_variants",
+      "title": "Position, plane, region, reachability and malformed spatial state",
+      "split": "synthetic_dev",
+      "description": "Covers reachable and unreachable probe tiles, plane/region changes and malformed spatial payload fail-closed behavior.",
+      "provenance": {
+        "kind": "synthetic_recorded_demonstration",
+        "owner": "project",
+        "license": "project-owned clean-room fixture data",
+        "redacted": true,
+        "source": "deterministic generator experiments/cooks_assistant_quest_v1/generate_fixtures.py"
+      },
+      "observations": [
+        {
+          "observation_id": "obs_spatial_01_kitchen_reachable",
+          "sequence": 1,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329601000,
+          "evaluated_at_ms": 1798329601100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "db4398bb0db4791641b89b288ca3da51173c8bec4183d75c66ed7b1a13808c07",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "not_started",
+                "confidence": 0.97
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3214
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "ready",
+              "active_step": "talk_to_cook",
+              "completed_steps": [],
+              "completion": false
+            }
+          }
+        },
+        {
+          "observation_id": "obs_spatial_02_pasture_unreachable_probe",
+          "sequence": 2,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329602000,
+          "evaluated_at_ms": 1798329602100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "0e3822b223565cad74cb0c370393994973aa34d161a7c345dfa4611e9c493f1a",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [
+              {
+                "id": "npc:dairy_cow",
+                "name": "Dairy cow",
+                "kind": "npc",
+                "position": [
+                  3257,
+                  3272
+                ],
+                "plane": 0,
+                "confidence": 0.94,
+                "actions": [
+                  "Milk"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3255,
+                3270
+              ],
+              "plane": 0,
+              "region": "lumbridge_pasture",
+              "reachable": [
+                [
+                  3255,
+                  3270
+                ],
+                [
+                  3256,
+                  3270
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "not_started",
+                "confidence": 0.97
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "dairy cow"
+              ],
+              "positions": {
+                "dairy cow": [
+                  3257,
+                  3272
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3255,
+                3270
+              ],
+              "plane": 0,
+              "region": "lumbridge pasture",
+              "reachable_probe": [
+                3259,
+                3274
+              ],
+              "reachable": false
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "blocked_preconditions",
+              "active_step": "talk_to_cook",
+              "completed_steps": [],
+              "completion": false
+            }
+          }
+        },
+        {
+          "observation_id": "obs_spatial_03_upstairs_plane",
+          "sequence": 3,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329603000,
+          "evaluated_at_ms": 1798329603100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "571158aebcc7debf68c22f40f459e136155d725fc9ff83c81472751ce47b7211",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 1,
+              "region": "lumbridge_castle_upstairs",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "not_started",
+                "confidence": 0.97
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "known",
+              "names": [],
+              "positions": {}
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 1,
+              "region": "lumbridge castle upstairs",
+              "reachable_probe": [
+                3208,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "blocked_preconditions",
+              "active_step": "talk_to_cook",
+              "completed_steps": [],
+              "completion": false
+            }
+          }
+        },
+        {
+          "observation_id": "obs_spatial_04_malformed",
+          "sequence": 4,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329604000,
+          "evaluated_at_ms": 1798329604100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "6e0731176d3f071c9b3374ee93f7de7bda22f85b0d108e822df9b8b522e1e7c4",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208
+              ],
+              "plane": 0,
+              "region": "kitchen",
+              "reachable": []
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "not_started",
+                "confidence": 0.97
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "unknown"
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "blocked_unknown",
+              "active_step": "talk_to_cook",
+              "completed_steps": [],
+              "completion": false,
+              "diagnostic_codes_include": [
+                "spatial_malformed",
+                "step_precondition_unknown"
+              ]
+            },
+            "fail_closed": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cooks_external_completion",
+      "title": "Independent whole-objective predicate detects already-completed quest",
+      "split": "synthetic_dev",
+      "description": "Starts with completed quest status and no recorded steps; final completion predicate completes the objective without fabricating step completion.",
+      "provenance": {
+        "kind": "synthetic_recorded_demonstration",
+        "owner": "project",
+        "license": "project-owned clean-room fixture data",
+        "redacted": true,
+        "source": "deterministic generator experiments/cooks_assistant_quest_v1/generate_fixtures.py"
+      },
+      "observations": [
+        {
+          "observation_id": "obs_external_01_already_complete",
+          "sequence": 1,
+          "source_kind": "synthetic_recorded_demonstration",
+          "source_id": "cooks_assistant_demo_v1",
+          "provider_version": "qh-fixture-1.0.0",
+          "payload_kind": "snapshot",
+          "captured_at_ms": 1798329601000,
+          "evaluated_at_ms": 1798329601100,
+          "freshness_ttl_ms": 5000,
+          "redacted": true,
+          "payload_sha256": "a30433419643b7202f53357fc0af8352725797e022b750ab683852fba2aa8fdc",
+          "payload": {
+            "confidence": 0.98,
+            "world": {
+              "logged_in": true,
+              "game_state": "logged_in"
+            },
+            "inventory": {
+              "container_id": "inventory",
+              "layout_profile": "fixed",
+              "capacity": 28,
+              "slots": []
+            },
+            "entities": [
+              {
+                "id": "npc:cook",
+                "name": "Cook",
+                "kind": "npc",
+                "position": [
+                  3209,
+                  3214
+                ],
+                "plane": 0,
+                "confidence": 0.96,
+                "actions": [
+                  "Talk-to"
+                ]
+              }
+            ],
+            "spatial": {
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge_kitchen",
+              "reachable": [
+                [
+                  3208,
+                  3213
+                ],
+                [
+                  3209,
+                  3213
+                ],
+                [
+                  3208,
+                  3214
+                ],
+                [
+                  3209,
+                  3214
+                ]
+              ]
+            },
+            "dialogue": {
+              "active": false,
+              "speaker": null,
+              "lines": [],
+              "options": [],
+              "confidence": 1.0
+            },
+            "signals": {
+              "quest.cooks_assistant.status": {
+                "value": "completed",
+                "confidence": 0.97
+              },
+              "skill.cooking": {
+                "value": 1,
+                "confidence": 0.99
+              }
+            }
+          },
+          "expected": {
+            "inventory": {
+              "status": "known",
+              "items": {},
+              "occupied_slots": 0
+            },
+            "entities": {
+              "status": "known",
+              "names": [
+                "cook"
+              ],
+              "positions": {
+                "cook": [
+                  3209,
+                  3214
+                ]
+              }
+            },
+            "spatial": {
+              "status": "known",
+              "position": [
+                3208,
+                3213
+              ],
+              "plane": 0,
+              "region": "lumbridge kitchen",
+              "reachable_probe": [
+                3209,
+                3213
+              ],
+              "reachable": true
+            },
+            "dialogue": {
+              "status": "known",
+              "active": false,
+              "topics": [],
+              "options": [],
+              "abstain": false
+            },
+            "quest": {
+              "status": "completed",
+              "active_step": null,
+              "completed_steps": [],
+              "completion": true,
+              "diagnostic_codes_include": [
+                "objective_completed"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

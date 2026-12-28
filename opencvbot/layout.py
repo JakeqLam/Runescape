@@ -251,10 +251,8 @@ def frame_exclusions(
     if width <= 0 or height <= 0:
         return ()
     layout_name = name
-    if str(name).lower() == "auto":
-        layout_name = (
-            "fixed" if (width, height) == FIXED_CLASSIC_CANVAS else "resizable"
-        )
+    if layout_name.lower() == "auto":
+        layout_name = "fixed" if is_fixed_classic_canvas(width, height) else "resizable"
     zones = [
         (x1 + x, y1 + y, x2 + x, y2 + y)
         for x1, y1, x2, y2 in resolve_layout(width, height, layout_name).exclusions(

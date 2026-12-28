@@ -1,0 +1,464 @@
+{
+  "schema_version": 1,
+  "objective_id": "cooks_assistant_cleanroom_v1",
+  "version": "1.0.0",
+  "quest_id": "cooks_assistant",
+  "title": "Cook's Assistant (clean-room reference objective)",
+  "description": "Declarative, non-executable quest objective used as the QH-001 reference benchmark. It separates applicability conditions, preconditions, independent completion predicates and final quest completion.",
+  "provenance": "Clean-room objective authored for QH-001 from public quest structure and architectural comparison with WaspQuests setups/cooksAssistant.simba; no upstream code or assets copied.",
+  "license": "Project-owned clean-room fixture data",
+  "metadata": {
+    "reference_benchmark": "WaspQuests Cook's Assistant (architecture comparison only)",
+    "non_executable": true
+  },
+  "preconditions": [
+    {
+      "type": "world_equals",
+      "field": "logged_in",
+      "value": true
+    }
+  ],
+  "dialogue_topics": {
+    "cook_requests_ingredients": {
+      "description": "Cook asks for an egg, a bucket of milk and a pot of flour.",
+      "required_term_groups": [
+        [
+          "need an"
+        ],
+        [
+          "egg"
+        ],
+        [
+          "bucket",
+          "milk"
+        ],
+        [
+          "pot",
+          "flour"
+        ]
+      ],
+      "min_group_similarity": 0.75,
+      "min_confidence": 0.6
+    },
+    "cook_accepts_ingredients": {
+      "description": "Cook accepts the delivered ingredients with thanks.",
+      "required_term_groups": [
+        [
+          "thank",
+          "thanks"
+        ],
+        [
+          "egg",
+          "milk",
+          "flour",
+          "ingredients"
+        ]
+      ],
+      "min_group_similarity": 0.75,
+      "min_confidence": 0.6
+    }
+  },
+  "steps": [
+    {
+      "id": "talk_to_cook",
+      "title": "Talk to the Cook",
+      "kind": "talk",
+      "action_hint": "Talk to the Cook in the Lumbridge kitchen to learn the request (guidance only).",
+      "when": {
+        "type": "not",
+        "predicate": {
+          "type": "quest_status_in",
+          "quest_id": "cooks_assistant",
+          "statuses": [
+            "in_progress",
+            "completed"
+          ]
+        }
+      },
+      "preconditions": [
+        {
+          "type": "entity_near",
+          "name": "Cook",
+          "radius": 8,
+          "same_plane": true,
+          "min_confidence": 0.6
+        }
+      ],
+      "completion": {
+        "type": "dialogue_topic",
+        "topic": "cook_requests_ingredients"
+      },
+      "expected_observations": [
+        {
+          "type": "quest_status_in",
+          "quest_id": "cooks_assistant",
+          "statuses": [
+            "in_progress"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "obtain_egg",
+      "title": "Obtain an egg",
+      "kind": "loot",
+      "action_hint": "Collect an egg from the chicken coop (guidance only).",
+      "when": {
+        "type": "not",
+        "predicate": {
+          "type": "has_item",
+          "item": "Egg",
+          "quantity": 1
+        }
+      },
+      "preconditions": [],
+      "completion": {
+        "type": "has_item",
+        "item": "Egg",
+        "quantity": 1
+      },
+      "expected_observations": [
+        {
+          "type": "has_item",
+          "item": "Egg",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "id": "obtain_bucket",
+      "title": "Obtain a bucket",
+      "kind": "loot",
+      "action_hint": "Collect a bucket (guidance only).",
+      "when": {
+        "type": "not",
+        "predicate": {
+          "type": "any",
+          "predicates": [
+            {
+              "type": "has_item",
+              "item": "Bucket",
+              "quantity": 1
+            },
+            {
+              "type": "has_item",
+              "item": "Bucket of milk",
+              "quantity": 1
+            }
+          ]
+        }
+      },
+      "preconditions": [],
+      "completion": {
+        "type": "has_item",
+        "item": "Bucket",
+        "quantity": 1
+      },
+      "expected_observations": [
+        {
+          "type": "has_item",
+          "item": "Bucket",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "id": "obtain_pot",
+      "title": "Obtain a pot",
+      "kind": "loot",
+      "action_hint": "Collect a pot (guidance only).",
+      "when": {
+        "type": "not",
+        "predicate": {
+          "type": "any",
+          "predicates": [
+            {
+              "type": "has_item",
+              "item": "Pot",
+              "quantity": 1
+            },
+            {
+              "type": "has_item",
+              "item": "Pot of flour",
+              "quantity": 1
+            }
+          ]
+        }
+      },
+      "preconditions": [],
+      "completion": {
+        "type": "has_item",
+        "item": "Pot",
+        "quantity": 1
+      },
+      "expected_observations": [
+        {
+          "type": "has_item",
+          "item": "Pot",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "id": "milk_dairy_cow",
+      "title": "Milk the dairy cow",
+      "kind": "interact_npc",
+      "action_hint": "Milk a dairy cow while carrying a bucket (guidance only).",
+      "when": {
+        "type": "not",
+        "predicate": {
+          "type": "has_item",
+          "item": "Bucket of milk",
+          "quantity": 1
+        }
+      },
+      "preconditions": [
+        {
+          "type": "has_item",
+          "item": "Bucket",
+          "quantity": 1
+        },
+        {
+          "type": "entity_near",
+          "name": "Dairy cow",
+          "radius": 10,
+          "same_plane": true,
+          "min_confidence": 0.6
+        }
+      ],
+      "completion": {
+        "type": "has_item",
+        "item": "Bucket of milk",
+        "quantity": 1
+      },
+      "expected_observations": [
+        {
+          "type": "has_item",
+          "item": "Bucket of milk",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "id": "pick_grain",
+      "title": "Pick grain",
+      "kind": "interact_object",
+      "action_hint": "Pick grain from the wheat field (guidance only).",
+      "when": {
+        "type": "not",
+        "predicate": {
+          "type": "any",
+          "predicates": [
+            {
+              "type": "has_item",
+              "item": "Grain",
+              "quantity": 1
+            },
+            {
+              "type": "has_item",
+              "item": "Pot of flour",
+              "quantity": 1
+            }
+          ]
+        }
+      },
+      "preconditions": [],
+      "completion": {
+        "type": "has_item",
+        "item": "Grain",
+        "quantity": 1
+      },
+      "expected_observations": [
+        {
+          "type": "has_item",
+          "item": "Grain",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "id": "mill_flour",
+      "title": "Mill grain into flour",
+      "kind": "combine_process",
+      "action_hint": "Use the windmill hopper with grain and collect flour in a pot (guidance only).",
+      "when": {
+        "type": "not",
+        "predicate": {
+          "type": "has_item",
+          "item": "Pot of flour",
+          "quantity": 1
+        }
+      },
+      "preconditions": [
+        {
+          "type": "has_item",
+          "item": "Grain",
+          "quantity": 1
+        },
+        {
+          "type": "has_item",
+          "item": "Pot",
+          "quantity": 1
+        },
+        {
+          "type": "in_region",
+          "region": "lumbridge_windmill"
+        }
+      ],
+      "completion": {
+        "type": "has_item",
+        "item": "Pot of flour",
+        "quantity": 1
+      },
+      "expected_observations": [
+        {
+          "type": "has_item",
+          "item": "Pot of flour",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "id": "return_to_cook",
+      "title": "Return to the Cook",
+      "kind": "walk",
+      "action_hint": "Return to the Lumbridge kitchen with all three ingredients (guidance only).",
+      "when": {
+        "type": "all",
+        "predicates": [
+          {
+            "type": "has_item",
+            "item": "Egg",
+            "quantity": 1
+          },
+          {
+            "type": "has_item",
+            "item": "Bucket of milk",
+            "quantity": 1
+          },
+          {
+            "type": "has_item",
+            "item": "Pot of flour",
+            "quantity": 1
+          }
+        ]
+      },
+      "preconditions": [
+        {
+          "type": "has_item",
+          "item": "Egg",
+          "quantity": 1
+        },
+        {
+          "type": "has_item",
+          "item": "Bucket of milk",
+          "quantity": 1
+        },
+        {
+          "type": "has_item",
+          "item": "Pot of flour",
+          "quantity": 1
+        }
+      ],
+      "completion": {
+        "type": "all",
+        "predicates": [
+          {
+            "type": "in_region",
+            "region": "lumbridge_kitchen"
+          },
+          {
+            "type": "entity_near",
+            "name": "Cook",
+            "radius": 8,
+            "same_plane": true,
+            "min_confidence": 0.6
+          }
+        ]
+      },
+      "expected_observations": [
+        {
+          "type": "in_region",
+          "region": "lumbridge_kitchen"
+        },
+        {
+          "type": "entity_near",
+          "name": "Cook",
+          "radius": 8,
+          "same_plane": true,
+          "min_confidence": 0.6
+        }
+      ]
+    },
+    {
+      "id": "give_ingredients",
+      "title": "Give ingredients to the Cook",
+      "kind": "talk",
+      "action_hint": "Give the egg, bucket of milk and pot of flour to the Cook (guidance only).",
+      "when": {
+        "type": "not",
+        "predicate": {
+          "type": "quest_status_in",
+          "quest_id": "cooks_assistant",
+          "statuses": [
+            "completed"
+          ]
+        }
+      },
+      "preconditions": [
+        {
+          "type": "entity_near",
+          "name": "Cook",
+          "radius": 8,
+          "same_plane": true,
+          "min_confidence": 0.6
+        },
+        {
+          "type": "has_item",
+          "item": "Egg",
+          "quantity": 1
+        },
+        {
+          "type": "has_item",
+          "item": "Bucket of milk",
+          "quantity": 1
+        },
+        {
+          "type": "has_item",
+          "item": "Pot of flour",
+          "quantity": 1
+        }
+      ],
+      "completion": {
+        "type": "dialogue_topic_seen",
+        "topic": "cook_accepts_ingredients"
+      },
+      "expected_observations": [
+        {
+          "type": "quest_status_in",
+          "quest_id": "cooks_assistant",
+          "statuses": [
+            "completed"
+          ]
+        }
+      ]
+    }
+  ],
+  "completion": {
+    "type": "all",
+    "predicates": [
+      {
+        "type": "quest_status_in",
+        "quest_id": "cooks_assistant",
+        "statuses": [
+          "completed"
+        ]
+      },
+      {
+        "type": "world_equals",
+        "field": "logged_in",
+        "value": true
+      }
+    ]
+  }
+}
