@@ -7,8 +7,14 @@ import pytest
 from opencvbot.layout import (
     FIXED,
     RESIZABLE,
+<<<<<<< Updated upstream
     frame_canvas_rect,
     frame_exclusions,
+=======
+    exclusions_in_frame,
+    is_fixed_classic_canvas,
+    is_fixed_classic_snapshot,
+>>>>>>> Stashed changes
     resolve_layout,
 )
 
@@ -20,7 +26,8 @@ def _contains(rects, x: int, y: int) -> bool:
 def test_resolve_layout_auto() -> None:
     assert resolve_layout(1920, 1032, "auto") is RESIZABLE
     assert resolve_layout(1280, 720, "auto") is RESIZABLE
-    assert resolve_layout(765, 503, "auto") is FIXED
+    assert resolve_layout(765, 503, "auto") is RESIZABLE
+    assert resolve_layout(765, 503, "fixed") is FIXED
     assert resolve_layout(1920, 1032, "fixed") is FIXED
     assert resolve_layout(800, 600, "resizable") is RESIZABLE
     assert resolve_layout(1920, 1032, "none").exclusions(1920, 1032) == []
@@ -65,10 +72,66 @@ def test_resizable_hud_zones_stay_anchored_when_window_is_resized() -> None:
 
 def test_fixed_hud_zones_leave_central_viewport() -> None:
     rects = FIXED.exclusions(765, 503)
-    assert _contains(rects, 100, 100)  # minimap (fixed mode is top-left)
+    assert _contains(rects, 650, 80)  # minimap (top of right side panel)
     assert _contains(rects, 100, 450)  # chatbox
     assert _contains(rects, 650, 250)  # side panel
     assert not _contains(rects, 382, 200)  # scene viewport
+    # The top-left of the fixed-classic viewport is playfield, not HUD.
+    assert not _contains(rects, 100, 100)
+    assert not _contains(rects, 100, 250)
+
+
+def test_fixed_exclusions_shift_with_canvas_inside_client_frame() -> None:
+    # RuneLite fixed client: canvas 765x503 at client offset (4, 27) in an
+    # 804x534 client frame (RuneLite toolbar/sidebar around the game canvas).
+    rects = exclusions_in_frame(
+        804,
+        534,
+        "fixed",
+        canvas_offset=(4, 27),
+        canvas_size=(765, 503),
+    )
+    assert _contains(rects, 4 + 650, 27 + 80)  # minimap
+    assert _contains(rects, 4 + 650, 27 + 250)  # side panel
+    assert _contains(rects, 4 + 100, 27 + 450)  # chatbox
+    assert not _contains(rects, 4 + 100, 27 + 100)  # playfield top-left
+    assert not _contains(rects, 4 + 250, 27 + 250)  # playfield centre
+
+
+def test_resized_exclusions_shift_with_canvas_inside_large_client_frame() -> None:
+    # Live resized RuneLite: 807x717 canvas at (4, 27) inside a 1088x748 client
+    # because the RuneLite sidebar is expanded (277 px) on the right.
+    rects = exclusions_in_frame(
+        1088,
+        748,
+        "resizable",
+        canvas_offset=(4, 27),
+        canvas_size=(807, 717),
+    )
+    assert _contains(rects, 635, 468)  # inventory side panel inside canvas
+    assert _contains(rects, 700, 100)  # minimap/orbs inside canvas
+    assert _contains(rects, 100, 600)  # chatbox inside canvas
+    assert _contains(rects, 100, 10)  # RuneLite top toolbar
+    assert not _contains(rects, 405, 426)  # live cow target in playfield
+    assert not _contains(rects, 300, 200)  # central playfield
+
+
+def test_fixed_classic_layout_detection_prefers_resized_flag() -> None:
+    from types import SimpleNamespace
+
+    assert is_fixed_classic_canvas(765, 503)
+    assert not is_fixed_classic_canvas(1243, 754)
+    assert is_fixed_classic_snapshot(
+        SimpleNamespace(canvas_w=765, canvas_h=503, is_resized=False)
+    )
+    # Resizable mode can keep a 765x503 canvas right after switching layout.
+    assert not is_fixed_classic_snapshot(
+        SimpleNamespace(canvas_w=765, canvas_h=503, is_resized=True)
+    )
+    # Old plugin jars have no resized flag: canvas-size fallback.
+    assert is_fixed_classic_snapshot(
+        SimpleNamespace(canvas_w=765, canvas_h=503, is_resized=None)
+    )
 
 
 def test_exclusions_reject_non_positive_sizes() -> None:

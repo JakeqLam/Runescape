@@ -48,14 +48,17 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   `%USERPROFILE%\.runelite\target-lens.json`. Missing or stale feed falls back
   to screen CV. Also parses the open right-click `menu` export and the
   plugin's collision reachability grid (`reach`: base world tile + base64 bit
-  grid of tiles reachable from the player in the current scene).
-- `opencvbot/webwalk.py` + `banking.py` — WaspLib web-graph A* minimap walking
-  (resizable minimap zoom 2 px/tile, rotated by `camera_yaw`; picks the nearby
-  start connection with the shortest total route, skips start nodes outside
-  the plugin's reachable grid, bans nodes that turn out unreachable and
-  replans, opens only closed gates/doors near the upcoming route segments) and
-  auto bank-trip helpers (bank UI detection + fixed canvas-relative bank button
-  points).
+  grid of tiles reachable from the player in the current scene), plus the
+  inventory usage export (`inventory`: used/slots; full triggers banking).
+- `opencvbot/webwalk.py` + `banking.py` - WaspLib web-graph A* minimap walking
+  (resizable minimap zoom 2 px/tile, canvas-anchored at any resized
+  resolution, rotated by `camera_yaw`; picks the nearby start connection with
+  the shortest total route, skips start nodes outside the plugin's reachable
+  grid, bans nodes that turn out unreachable and replans, opens only closed
+  gates/doors near the upcoming route segments) and auto bank-trip helpers
+  (detect the open bank's brown interior rectangle in the captured frame and
+  click Deposit inventory / close relative to it; humanlike bank reaction
+  timing and polling).
 - `opencvbot/assets/waspweb.graph` — bundled WaspLib/Simba world web graph used
   by `webwalk.py`.
 - `opencvbot/bots/` — registry (`__init__.py`), shared `BotSpec`/`BotRunContext`
@@ -66,6 +69,7 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   paths, timing policy, short/long breaks, per-account persistent traits.
 - `opencvbot/background.py` / `antiban.HumanMouse` / `input.py` — background
   posted-message input vs cursor `SendInput`.
+<<<<<<< Updated upstream
 - **RuneLite client binding:** the GUI lists every visible game window in a
   main-screen dropdown (`PID · title · size`), persists the chosen client in
   `gui_settings.json["client"]`, honors `OPENCVBOT_CLIENT_PID` at startup and
@@ -91,6 +95,12 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   `is_logged_in()` boolean check, and reusable `logout_login_break()` /
   `take_break()` long-break cycle; optional `opencvbot/tools/login.py` CLI and
   main-panel **Log in to game** button.
+=======
+- `opencvbot/win32.py`, `layout.py`, `viewport.py`, `minimap.py`, `chat.py`,
+  `candidates.py`, `vision.py`, `hover.py`, `probe.py` — capture/window/layout/
+  logical-canvas mapping (Stretched Mode scaling + normalized frames)/vision
+  primitives.
+>>>>>>> Stashed changes
 - `opencvbot/tools/` — `run_ui.py`, `run_bot.py`, `capture_hover.py`,
   `capture_template.py`, `detect_preview.py`, `update_loot_db.py`.
 - `opencvbot/assets/` — bundled hover words/masks, templates, loot DB, icon and
@@ -173,15 +183,20 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   a dedicated hover word if captured, else the generic `Attack` hover word
   (`hover_label`) for tooltip verification; `any` matches any attackable NPC.
 - Gates/doors: Target Lens exports `gate`/`door` objects only when they carry an
-  `Open` action, always shown (no extra visible checkbox). When a wanted monster
-  within kill radius is `reachable=false`, `_try_open_gate` hovers/clicks the
-  nearest reachable closed gate/door (fresh-feed recheck + 8 s retry cooldown)
-  and waits for reachability to update; it must never click while already in
-  combat or ignore gate reachability. Rebuild/install the plugin jar after Java
-  changes and restart RuneLite.
+  `Open` action, always shown (no extra visible checkbox), and exports them
+  within ~40 tiles even when off-screen (as world-coordinate navigation
+  metadata without a click point until they become visible). When a wanted
+  monster within kill radius is `reachable=false`, `_try_open_gate`
+  hovers/clicks the nearest reachable visible closed gate/door (fresh-feed
+  recheck + 8 s retry cooldown) and waits for reachability to update; it must
+  never click while already in combat or ignore gate reachability. Rebuild/
+  install the plugin jar after Java changes and restart RuneLite.
 - Combat banking: the only combat bank option is `bank_after_kills` (default 25,
-  0 = off); there is no combat bank macro dropdown and recorded bank macros are
-  not replayed in combat. After that many confirmed kills the main loop banks
+  0 = banking off); there is no combat bank macro dropdown and recorded bank
+  macros are not replayed in combat. After that many confirmed kills **or when
+  the plugin reports a full inventory (`inventory.used >= inventory.slots`,
+  the standard 28-slot backpack; older truncated exports are normalized to 28)**
+  the main loop banks
   only when not in combat/targeting, automatically picks the nearest supported
   ground-floor bank by web-graph route distance (`banking.nearest_bank` over
   `banking.AUTO_BANKS`: Draynor, Falador West/East, Varrock West/East,
@@ -191,18 +206,65 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   never interrupt an active fight. Woodcutting keeps its recorded `bank_macro`
   dropdown and the **Record bank macro** button; the combat page has no
   recorder button.
+- **Any layout/resolution including RuneLite Stretched Mode:** do not force a
+  fixed game layout; Target Lens `canvas.resized` is informational and the bot
+  works in resized layouts at any resolution. RuneLite's Stretched Mode (Fixed -
+  Classic 765x503 logical canvas rendered into a larger actual SunAwtCanvas,
+  e.g. 1092x718) reports logical feed/plugin coordinates while the rendered
+  game, tooltips and HUD are scaled up: `opencvbot/viewport.py` wraps the
+  capture/mouse in `GoblinBot` so mouse coordinates are mapped logical→actual
+  screen, captured client frames are normalized back to the logical canvas at
+  the canvas frame offset (HUD exclusions, minimap geometry, tooltip matching,
+  lens boxes and chat regions all stay in logical canvas coordinates), and
+  `ScaledMouse._pos` exposes a logical cursor position. Never assume feed
+  `canvas.w/h` equals the actual AWT canvas size; query
+  `win32.find_game_canvas(hwnd)`. If the RuneLite window is minimized, the bot
+  logs a clear minimized message and pauses (`_focus_ok` checks
+  `win32.is_minimized`): background mode still needs the game window restored
+  to capture frames/tooltips.
 - Auto bank trip (nearest bank): uses `webwalk.walk_to` (resizable
-  minimap at 2 px/tile, live player world position + `camera_yaw`, A* over
+  minimap at 2 px/tile anchored to the canvas at any resized resolution, live
+  player world position + `camera_yaw`, A* over
   `assets/waspweb.graph`; picks a nearby start connection with the shortest
   full route, skips start nodes marked unreachable by the plugin's reachability
-  grid, bans nodes that turn out unreachable and replans, skips a single
+  grid, uses the same grid to block A* edges through closed gates/fences
+  (applied locally within ~30 tiles where navigation gates are exported within
+  ~40 tiles, re-checked against every fresh snapshot so a stale/out-of-grid
+  reading cannot keep clicking through a closed fence; when the goal lies outside the loaded reachability window, or it is marked unreachable but no entrance gate/door is in scan range yet, partial grid blockers are ignored and the walker follows the unfiltered guide route until the scene recenters or the gate is exported, then replans to the gate detour), measures clicks from
+  the canvas-anchored minimap centre, walks to a reachable openable gate/door
+  (including off-screen gates exported as navigation metadata; prefers fence/
+  wall gates over nearby house doors, polls the fresh feed until the object is
+  no longer openable before treating it as opened, and lets the reachability
+  grid refresh after opening) and opens it before replanning when the goal is
+  closed off, bans nodes that turn out
+  unreachable (never banning graph nodes within ~8 tiles of the goal) and
+  replans, skips a single
   blocked waypoint, and opens closed reachable gates/doors near the upcoming
-  route when stuck; clicks the minimap toward a far route waypoint up to ~26
-  tiles ahead and waits while the character walks instead of re-clicking every
-  tick), clicks a reachable
-  bank booth from the feed (not a Deposit Box), clicks Deposit inventory and
-  closes the bank at the measured canvas-relative points, then walks back to
-  `_start_world`. Only ground-floor/resizable; otherwise logs and aborts.
+  route only when the fresh reachability grid marks the goal unreachable
+  (never when the goal is reachable on foot - no random town-door detours);
+  clicks the minimap toward a far route waypoint up to ~26 tiles ahead with
+  slight anti-pattern variation (randomized 20-26.5 tile lookahead, ±1 px
+  click jitter, randomized 0.30-0.55 s click gaps and occasional alternative
+  near-equal start connection) and waits while the character walks instead of
+  re-clicking every tick. Minimap lookahead clicks are wall-safe: targets are
+  snapped to walkable tile centres, the straight line from the player to the
+  target must not cross blocked tiles according to the fresh reach grid (else
+  an earlier route waypoint around the corner is used), the click pixel is
+  decoded back to a tile and rejected if that tile is unreachable (OSRS would
+  otherwise walk to the nearest reachable tile on the wrong side of a bank
+  wall/fence), and ±1 px jitter is dropped if it would land on a blocked tile.
+  `plan_route` only invokes closed-gate detours when the goal is blocked or
+  outside the grid (`goal_raw is not True`), retrying a reachable goal's graph
+  route without stale banned nodes instead of opening unrelated doors; then
+  clicks a reachable
+  bank booth from the feed (not a Deposit Box), waits out the bank opening
+  animation/settle, clicks Deposit inventory twice (idempotent second click)
+  and closes the bank using points derived from the detected bank interior box
+  (works at any resized client resolution), with humanlike reaction pauses,
+  booth-click settle and deposit confirmation polling before closing, then
+  walks back to `_start_world`. Only ground-floor areas; otherwise logs and
+  aborts. Do not force a fixed game layout; Target Lens `canvas.resized` is
+  informational and the bot works in resized layouts at any resolution.
 - Recorded bank macros (woodcutting): `MacroRecorder(feed=...)` records a click
   on a closed Target Lens gate/door as semantic `kind:"gate"` (name/obj_id/
   world/plane + raw `u,v` fallback); `play_macro`/`play_named_macro` accept
@@ -213,12 +275,31 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   another player (`owner == 2`) are skipped; only our/neutral drops are
   considered. Every pickup must be confirmed against a fresh feed snapshot
   (item gone or quantity decreased) before counting as looted. With wait
-  enabled `_click_loot_at` right-clicks the tile and selects the exact
-  `Take <item>` display row from the plugin's open-menu export (`menu`, using
-  row height 15 px / 18 px header, top row = last array entry); an older jar
-  without `menu` falls back to the first Take row (~23-31 px below the click).
-  It must finish loot/wait before acquiring the next monster and must not loop
-  forever if a drop stays in the feed.
+  enabled `_click_loot_at` right-clicks the tile (short quick press) and polls
+  the plugin's open-menu export (`menu`) immediately, selecting the exact
+  `Take <item>` display row (row height 15 px / 18 px header, top row = last
+  array entry) with an immediate `click_fast` (single move + left click, no
+  human trajectory), re-reading the menu right before clicking so moving
+  cows/players cannot shift rows under the click. OSRS/RuneLite hides a
+  context menu as soon as the real OS cursor is outside the menu box, which is
+  always the case with posted background input (the real cursor never moves),
+  so there must be no post-right-click human pause before the row click; if
+  the menu vanishes or its rows change before the click, `_click_loot_at`
+  re-opens it right away (bounded right-click retries) instead of returning
+  and wasting the loot wait. An older jar without `menu` falls back to the
+  first Take row (~23-31 px below the click). When the plugin exposes menus
+  but the open menu has no matching Take row (e.g. a cow covers the drop) the
+  bot cancels the menu instead of blind-clicking, and it never uses the old
+  fixed-offset fallback with a current jar. Each remaining pickup re-reads its
+  live Target Lens screen point before hovering (the camera follows the
+  player, so taking one drop shifts the rest); pickup hover points and drop
+  order are lightly jittered; pickup verification polls the feed for a
+  distance-scaled 3-8 s (the character may walk to the drop before taking it),
+  ignores other players' drops (`owner == 2`) on the same tile and accepts
+  either the stack disappearing or its owned quantity shrinking; if the player
+  has not moved for 2.6 s and the item is unchanged, verification fails fast
+  so the wait loop can retry. It must finish loot/wait before acquiring the
+  next monster and must not loop forever if a drop stays in the feed.
 - Break UI wording/grouping: `Scheduled break: after [min] minutes, for a
   duration of [min] minutes (0 = off)`, both fields persisted. Each long break
   randomises ±1–30 minutes around configured after/duration. Scheduled long

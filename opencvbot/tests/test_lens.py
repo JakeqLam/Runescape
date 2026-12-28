@@ -603,7 +603,9 @@ def test_try_loot_custom_list_uses_lens_item_names_and_any_monster() -> None:
     bot.log = logs.append
     bot._verify_loot_picked = lambda item, timeout=1.4: True
     bot._try_loot(510, 310, 1280, 720)
-    assert bot.mouse.hovered == [(500, 300)]
+    assert len(bot.mouse.hovered) == 1
+    hx, hy = bot.mouse.hovered[0]
+    assert abs(hx - 500) <= 2 and abs(hy - 300) <= 2  # jittered hover
     assert bot.mouse.clicks == 1
     assert bot.stats.loots == 1
     assert any(
@@ -728,7 +730,9 @@ def test_try_loot_with_item_lens_clicks_matching_drop() -> None:
     bot._try_loot(510, 310, 1280, 720)
     # Only the Coins stack near the kill point (within 140 px) and allowed by
     # the valuable loot mode is clicked; far/unrelated items are ignored.
-    assert bot.mouse.hovered == [(500, 300)]
+    assert len(bot.mouse.hovered) == 1
+    hx, hy = bot.mouse.hovered[0]
+    assert abs(hx - 500) <= 2 and abs(hy - 300) <= 2  # jittered hover
     assert bot.mouse.clicks == 1
     assert bot.stats.loots == 1
     assert any("looted Coins x15" in line and "lensitem" in line for line in logs)

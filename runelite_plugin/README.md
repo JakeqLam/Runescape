@@ -42,6 +42,7 @@ ticks, including when the window is covered.
     "x": 3168, "y": 3136, "w": 104, "h": 104,
     "bits": "<base64 bitmask of reachable scene tiles>"
   },
+  "inventory": {"used": 28, "slots": 28},
   "player": {
     "name": "Qwilogo", "world": [3222, 3219], "plane": 0,
     "hp": 250, "hps": 255, "targeting": -1, "anim": -1,
@@ -94,6 +95,8 @@ ticks, including when the window is covered.
   posts/clicks).
 - `game_state` is the RuneLite `GameState` name; the bot only trusts
   `LOGGED_IN`. `ts` is wall-clock milliseconds.
+- `canvas.resized` mirrors `client.isResized()` (`false` for fixed mode,
+  `true` for resizable); informational layout metadata.
 - `canvas.camera_*` are raw client camera values (14-bit angle: 16384 units
   = 360?; default third-person pitch is 1024 ? 22.5?); the bot reads
   `camera_pitch` to set the startup third-person view. `canvas.viewport_*` are
@@ -105,10 +108,16 @@ ticks, including when the window is covered.
   NPCs), `bank` (bankers). Other NPCs are filtered out. Enemy NPCs that another
   player is interacting with, or that are interacting with another player, are
   omitted entirely so the bot never attacks someone else's monster.
-- `objects` (max 160, nearest first): interactable objects; exported categories are
+- `objects` (nearest first): interactable objects; exported categories are
   `tree` (`Chop down`), `bank` (`Bank`), and **`gate`/`door`** objects carrying an
   `Open` action (always exported so the bot can open them to reach blocked
-  monsters). Dead trees and stumps are always rejected, even if named in filters.
+  monsters). Gates/doors are exported within ~40 tiles, even when off-screen,
+  with `hull`/`hit`/`screen_hit` as `null`, so the walker can route to the
+  correct entrance; the click point appears once the object is visible. Regular
+  objects use the configured max distance and a 160-entry quota, while all
+  in-range navigation gates/doors are always kept (never truncated by nearby
+  trees/regular objects). Dead trees and stumps are always rejected, even if
+  named in filters.
 - `items` (max 128, nearest first): every ground item/drop on tiles around the
   player; `owner` is the RuneLite ownership value (`0` none, `1` self, `2`
   other player, `3` group). The bot skips `owner=2` drops.
@@ -118,6 +127,12 @@ ticks, including when the window is covered.
   with cleaned `option`, `target` and `id` (item id for Take rows). The bot
   uses this to click the exact `Take <item>` row instead of guessing menu row
   offsets. Only sampled while open, so the client-thread cost stays negligible.
+- `inventory`: `null` while logged out, otherwise the player inventory usage
+  `{"used": n, "slots": 28}` (counts non-empty slots; `slots` comes from the
+  backpack container size, never the trimmed item-array length, and Python
+  normalizes older truncated values to 28). The combat bot uses
+  `used >= slots` to trigger an automatic nearest-bank trip even before the
+  configured kill threshold.
 - `reach`: `null` when the collision map is unavailable, otherwise the full
   flood-fill grid for the local scene: `x`/`y` base world tile, `w`/`h` grid
   size (usually 104x104), and `bits` a base64 bitmask in row-major world tile

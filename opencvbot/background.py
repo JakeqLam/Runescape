@@ -383,6 +383,29 @@ class BackgroundMouse:
         self._post(up, 0, x, y)
         return True
 
+    def click_fast(
+        self,
+        x: int,
+        y: int,
+        *,
+        button: str = "left",
+        hold: tuple[float, float] = (0.03, 0.06),
+    ) -> bool:
+        """Post a near-instant click at screen ``(x, y)``.
+
+        Used to pick an entry from the OSRS context menu: the menu is closed
+        by the client soon after the right button is released, so a human
+        trajectory from the item to the menu row is too slow.
+        """
+        if not self.guard():
+            return False
+        down, up, flag = _BUTTONS[button]
+        self._post(WM_MOUSEMOVE, 0, x, y)
+        self._post(down, flag, x, y)
+        _wait_until(time.perf_counter() + self.rng.uniform(*hold))
+        self._post(up, 0, x, y)
+        return True
+
     def click(
         self,
         x: int,

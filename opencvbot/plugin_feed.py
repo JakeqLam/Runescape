@@ -193,6 +193,22 @@ class FeedReach:
 
 
 @dataclass(frozen=True)
+class FeedInventory:
+    """Player inventory usage exported by the plugin."""
+
+    used: int
+    slots: int
+
+    @property
+    def free(self) -> int:
+        return max(0, self.slots - self.used)
+
+    @property
+    def full(self) -> bool:
+        return self.slots > 0 and self.used >= self.slots
+
+
+@dataclass(frozen=True)
 class FeedSnapshot:
     """One consistent snapshot written by the plugin."""
 
@@ -208,8 +224,11 @@ class FeedSnapshot:
     read_at: float = 0.0  # time.monotonic() when Python read it
     camera_pitch: int | None = None  # raw client camera pitch (angle units)
     camera_yaw: int | None = None
+    is_resized: bool | None = None  # client.isResized() (False = Fixed mode)
     menu: FeedMenu | None = None
+    menu_supported: bool = False  # plugin JSON carries the "menu" field
     reach: FeedReach | None = None
+    inventory: FeedInventory | None = None
 
     @property
     def age(self) -> float:
@@ -240,6 +259,7 @@ def parse_snapshot(data: object) -> FeedSnapshot | None:
     raw_camera_yaw = canvas.get("camera_yaw")
     camera_pitch = _int(raw_camera_pitch) if raw_camera_pitch is not None else None
     camera_yaw = _int(raw_camera_yaw) if raw_camera_yaw is not None else None
+    is_resized = bool(canvas.get("resized")) if "resized" in canvas else None
     player: FeedPlayer | None = None
     raw_player = data.get("player")
     if isinstance(raw_player, dict):
@@ -399,6 +419,19 @@ def parse_snapshot(data: object) -> FeedSnapshot | None:
                 bits = b""
             if len(bits) >= (reach_w * reach_h + 7) // 8:
                 reach = FeedReach(reach_x, reach_y, reach_w, reach_h, bits)
+    inventory: FeedInventory | None = None
+    raw_inventory = data.get("inventory")
+    if isinstance(raw_inventory, dict):
+        inv_used = _int(raw_inventory.get("used"), -1)
+        inv_slots = _int(raw_inventory.get("slots"), 0)
+        if inv_used >= 0 and inv_slots > 0:
+            # The OSRS player backpack always has 28 slots.  Older plugin
+            # builds derived "slots" from ItemContainer.getItems().length,
+            # which can be trimmed to the last occupied slot (e.g. 1/1 after a
+            # single cowhide) and falsely triggers full-inventory banking.
+            inv_slots = max(inv_slots, 28)
+            inv_used = min(inv_used, inv_slots)
+            inventory = FeedInventory(inv_used, inv_slots)
     return FeedSnapshot(
         timestamp=float(ts_ms) / 1000.0,
         game_state=str(data.get("game_state", "UNKNOWN")),
@@ -412,8 +445,11 @@ def parse_snapshot(data: object) -> FeedSnapshot | None:
         read_at=time.monotonic(),
         camera_pitch=camera_pitch,
         camera_yaw=camera_yaw,
+        is_resized=is_resized,
         menu=menu,
+        menu_supported="menu" in data,
         reach=reach,
+        inventory=inventory,
     )
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import itertools
 import random
 import time
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -15,14 +16,18 @@ from opencvbot.banking import (
     AUTO_BANKS,
     DRAYNOR_BANK,
     GRAND_EXCHANGE_BANK,
+    bank_close_point,
+    bank_deposit_point,
     bank_interface_open,
     find_bank_booth,
+    find_bank_interior_box,
     nearest_bank,
 )
 from opencvbot.bot import BotStats, GoblinBot
 from opencvbot.layout import minimap_geometry
 from opencvbot.loot import DEFAULT_LOOT_DB
 from opencvbot.plugin_feed import (
+    FeedInventory,
     FeedItem,
     FeedMenu,
     FeedMenuEntry,
@@ -49,8 +54,11 @@ def _snapshot(
     items: tuple[FeedItem, ...] = (),
     objects: tuple[FeedObject, ...] = (),
     menu: FeedMenu | None = None,
+    menu_supported: bool = False,
+    inventory: FeedInventory | None = None,
     player: FeedPlayer | None = None,
     yaw: int = 15090,
+    reach: object | None = None,
 ) -> FeedSnapshot:
     return FeedSnapshot(
         timestamp=time.time(),
@@ -64,7 +72,32 @@ def _snapshot(
         items=items,
         camera_yaw=yaw,
         menu=menu,
+        menu_supported=menu_supported,
+        reach=reach,  # type: ignore[arg-type]
+        inventory=inventory,
     )
+
+
+def test_parse_snapshot_resized_flag() -> None:
+    now_ms = int(time.time() * 1000)
+    base = {
+        "plugin": "target-lens",
+        "ts": now_ms,
+        "game_state": "LOGGED_IN",
+        "canvas": {"w": 765, "h": 503, "resized": False, "screen_x": 1, "screen_y": 2},
+        "player": {"name": "Qwilogo", "world": [3031, 3305], "plane": 0},
+        "npcs": [],
+        "objects": [],
+        "items": [],
+    }
+    snap = parse_snapshot(base)
+    assert snap is not None and snap.is_resized is False
+    resized = dict(base, canvas=dict(base["canvas"], resized=True))
+    snap2 = parse_snapshot(resized)
+    assert snap2 is not None and snap2.is_resized is True
+    no_flag = dict(base, canvas={"w": 765, "h": 503})
+    snap3 = parse_snapshot(no_flag)
+    assert snap3 is not None and snap3.is_resized is None
 
 
 def test_parse_snapshot_menu_export() -> None:
@@ -103,6 +136,7 @@ def test_parse_snapshot_menu_export() -> None:
         }
     )
     assert snapshot is not None and snapshot.menu is not None
+    assert snapshot.menu_supported is True
     assert (snapshot.menu.x, snapshot.menu.y) == (470, 400)
     assert snapshot.menu.entries[1].option == "Take"
     assert snapshot.menu.entries[1].target == "Cowhide"
@@ -204,16 +238,104 @@ def test_best_route_skips_unreachable_start_node() -> None:
     assert route[1] != first_xy
 
 
+def test_clear_selected_item_presses_escape_in_cursor_mode(monkeypatch) -> None:
+    import random
+
+    from opencvbot import bot as bot_module
+
+    presses: list[tuple[int, float]] = []
+    monkeypatch.setattr(
+        bot_module.wininput,
+        "press_key",
+        lambda vk, hold=0.08: presses.append((vk, hold)),
+    )
+    bot = object.__new__(GoblinBot)
+    bot.rng = random.Random(1)
+    bot.require_foreground = True
+    bot._focus_ok = lambda: True
+    bot._stopping = lambda: False
+    bot.hwnd = 123
+    assert bot._clear_selected_item() is True
+    assert presses and presses[0][0] == bot_module.wininput.VK_ESCAPE
+
+
+def test_auto_deposit_clicks_button_twice_after_settle() -> None:
+    import random
+    from types import SimpleNamespace
+
+    clicks: list[tuple[int, int]] = []
+    sleeps: list[float] = []
+    frame = np.full((785, 1282, 3), 110, dtype=np.uint8)
+    frame[200:492, 400:876] = (52, 62, 72)  # 476x292 bank interior
+    bot = object.__new__(GoblinBot)
+    bot.rng = random.Random(1)
+    bot.feed = type("F", (), {"read": staticmethod(lambda: _snapshot())})()
+    bot._refresh_offset = lambda: (0, 0, 1282, 785)
+    bot.capture = SimpleNamespace(grab=lambda: frame)
+    bot._sleep = lambda seconds: sleeps.append(seconds) or True  # type: ignore[method-assign]
+    bot.mouse = SimpleNamespace(click=lambda x, y, **_kw: clicks.append((x, y)) or True)
+    logs: list[str] = []
+    bot.log = logs.append
+    assert bot._auto_deposit_inventory() is True
+    expected = (400 + 415, 200 + 292 - 14)
+    assert clicks == [expected, expected]
+    assert sum(sleeps) >= 1.0
+    assert any("Deposit inventory" in line for line in logs)
+
+
+def test_auto_deposit_uses_detected_bank_box_at_any_resolution() -> None:
+    import random
+    from types import SimpleNamespace
+
+    clicks: list[tuple[int, int]] = []
+    sleeps: list[float] = []
+    # Resized client frame 839x607 with the bank window at a shifted position.
+    frame = np.full((607, 839, 3), 110, dtype=np.uint8)
+    frame[66:358, 100:576] = (52, 62, 72)
+    bot = object.__new__(GoblinBot)
+    bot.rng = random.Random(2)
+    snap = FeedSnapshot(
+        timestamp=time.time(),
+        game_state="LOGGED_IN",
+        canvas_w=765,
+        canvas_h=593,
+        canvas_screen=(1129, 37),
+        is_resized=True,
+        inventory=FeedInventory(0, 28),
+    )
+    bot.feed = SimpleNamespace(read=lambda: snap)
+    bot._refresh_offset = lambda: (100, 20, 839, 607)
+    bot.capture = SimpleNamespace(grab=lambda: frame)
+    bot._sleep = lambda seconds: sleeps.append(seconds) or True
+    bot.mouse = SimpleNamespace(click=lambda x, y, **_kw: clicks.append((x, y)) or True)
+    bot.log = lambda _message: None
+    assert bot._auto_deposit_inventory() is True
+    # interior point (100+415, 66+292-14) in frame + client origin (100, 20)
+    assert clicks == [(100 + 515, 20 + 344)]
+    assert sum(sleeps) >= 0.3
+
+
 def test_bank_interface_detection_and_booth_selection() -> None:
     closed = np.full((785, 1282, 3), 110, dtype=np.uint8)
     assert not bank_interface_open(closed, (4, 27))
     opened = closed.copy()
-    # Canvas interior region (346..726, 223..493) offset by canvas origin (4, 27)
-    opened[27 + 223 : 27 + 493, 4 + 346 : 4 + 726] = (52, 62, 72)
+    opened[200:492, 400:876] = (52, 62, 72)
     assert bank_interface_open(opened, (4, 27))
-    assert not bank_interface_open(opened, (200, 200))
+    assert find_bank_interior_box(opened) == (400, 200, 476, 292)
+    box = find_bank_interior_box(opened)
+    assert box is not None
+    assert bank_deposit_point(box) == (815, 478)
+    assert bank_close_point(box) == (864, 180)
     assert not bank_interface_open(None, (4, 27))
     assert not bank_interface_open(closed, None)
+
+    # Same bank at a different resized resolution/position.
+    resized = np.full((607, 839, 3), 110, dtype=np.uint8)
+    resized[66:476, 329:805] = (52, 62, 72)  # taller bank panel, 476x410
+    resized_box = find_bank_interior_box(resized)
+    assert resized_box == (329, 66, 476, 410)
+    assert bank_deposit_point(resized_box) == (744, 462)
+    assert bank_close_point(resized_box) == (793, 46)
 
     def obj(
         name: str,
@@ -248,6 +370,750 @@ def test_bank_interface_detection_and_booth_selection() -> None:
     )
     booth = find_bank_booth(snapshot)
     assert booth is not None and booth.world_y == 3245
+
+
+def test_parse_snapshot_inventory_export() -> None:
+    snapshot = parse_snapshot(
+        {
+            "plugin": "target-lens",
+            "ts": int(time.time() * 1000),
+            "game_state": "LOGGED_IN",
+            "canvas": {"w": 1243, "h": 754},
+            "inventory": {"used": 28, "slots": 28},
+            "player": {"name": "Qwilogo", "world": [3040, 3307], "plane": 0},
+            "npcs": [],
+            "objects": [],
+            "items": [],
+        }
+    )
+    assert snapshot is not None and snapshot.inventory is not None
+    assert snapshot.inventory.used == 28 and snapshot.inventory.slots == 28
+    assert snapshot.inventory.free == 0 and snapshot.inventory.full is True
+
+    # Truncated containers from older plugin builds (getItems().length) are
+    # normalized to the standard 28-slot backpack instead of looking full.
+    truncated = parse_snapshot(
+        {
+            "plugin": "target-lens",
+            "ts": int(time.time() * 1000),
+            "game_state": "LOGGED_IN",
+            "canvas": {"w": 1243, "h": 754},
+            "inventory": {"used": 1, "slots": 1},
+            "player": {"name": "Qwilogo", "world": [3040, 3307], "plane": 0},
+            "npcs": [],
+            "objects": [],
+            "items": [],
+        }
+    )
+    assert truncated is not None and truncated.inventory is not None
+    assert truncated.inventory.used == 1
+    assert truncated.inventory.slots == 28
+    assert truncated.inventory.full is False
+
+
+def test_bank_due_when_inventory_is_full_below_kill_threshold() -> None:
+    calls: list[object] = []
+    logs: list[str] = []
+    snapshot = _snapshot(
+        inventory=FeedInventory(28, 28),
+        player=_player(3040, 3307),
+    )
+    bot = object.__new__(GoblinBot)
+    bot.bank_after_kills = 25
+    bot._kills_since_bank = 3
+    bot._bank_disabled = False
+    bot._bank_retry_at = 0.0
+    bot.stats = BotStats()
+    bot._focus_ok = lambda: True
+    bot.log = logs.append
+    bot.feed = type("F", (), {"read": staticmethod(lambda: snapshot)})()
+    bot._choose_bank = lambda _snapshot: (DRAYNOR_BANK, 82.0)  # type: ignore[method-assign]
+    bot._try_auto_bank = lambda bank: calls.append(bank) or True  # type: ignore[method-assign]
+    assert bot._bank_due(snapshot) is True
+    assert bot._try_bank() is True
+    assert calls == [DRAYNOR_BANK]
+    assert any(
+        "inventory full (28/28 slots)" in line and "nearest bank Draynor" in line
+        for line in logs
+    )
+
+
+def test_world_route_respects_reachability_and_routes_to_gate() -> None:
+    # Inside the Draynor-Manor-side cow field: the east shortcut is cut off
+    # by a fence; route filtering blocks it and the gate detour walks to the
+    # west Gate object instead.
+    gate = FeedObject(
+        obj_id=12964,
+        name="Gate",
+        kind="wall",
+        world_x=3031,
+        world_y=3313,
+        plane=0,
+        distance=10,
+        category="gate",
+        actions=("Open",),
+        reachable=True,
+    )
+    snapshot = _snapshot(objects=(gate,), player=_player(3040, 3307))
+
+    def reachable(x: float, y: float) -> bool | None:
+        return (3035.5 <= x <= 3045.0 and 3300.0 <= y <= 3312.0) or (
+            3030.0 <= x <= 3035.5 and 3305.0 <= y <= 3313.5
+        )
+
+    assert (
+        webwalk._best_route(
+            (3040.0, 3307.0),
+            (3093.4, 3242.9),
+            set(),
+            tile_reachable=reachable,
+        )[0]
+        == []
+    )
+    detour = webwalk._gate_detour_route(
+        (3040.0, 3307.0),
+        (3093.4, 3242.9),
+        snapshot=snapshot,
+        blocked=set(),
+        tile_reachable=reachable,
+    )
+    assert detour is not None
+    assert detour[0] == (3031.0, 3313.0)
+    assert len(detour[1]) >= 3
+
+
+def test_blocked_route_point_checks_fresh_reach_within_local_radius() -> None:
+    def reach(x: float, y: float) -> bool:
+        return x >= 3045.0
+
+    points = [(3046.0, 3316.0), (3040.0, 3310.0), (3000.0, 3310.0)]
+    assert webwalk._blocked_route_point(reach, (3050.0, 3317.0), points) == (
+        3040.0,
+        3310.0,
+    )
+
+    # Beyond the local gate-export radius the grid is treated as unknown.
+    def far_block(x: float, y: float) -> bool:
+        return x >= 2990.0
+
+    assert (
+        webwalk._blocked_route_point(far_block, (3050.0, 3317.0), [(2950.0, 3310.0)])
+        is None
+    )
+    assert webwalk._blocked_route_point(None, (3050.0, 3317.0), points) is None
+
+
+def test_graph_route_rejects_edge_crossing_fence_outside_local_radius() -> None:
+    start = (3032.0, 3307.0)
+    goal = (3093.4, 3242.9)
+
+    def field_only(x: float, y: float) -> bool:
+        return 3020.0 <= x <= 3043.0 and 3297.0 <= y <= 3313.0
+
+    local = webwalk._local_reachability(field_only, start)
+    # The far graph node across the east fence is outside the 18-tile local
+    # trust radius (unknown), but the edge midpoint crosses the closed fence.
+    assert local is not None
+    route, _node = webwalk._best_route(start, goal, set(), tile_reachable=local)
+    assert route == []
+
+
+def test_gate_detour_prefers_gate_over_nearby_house_door_when_field_fence_blocks() -> (
+    None
+):
+    doors = [
+        FeedObject(
+            obj_id=1000 + idx,
+            name=name,
+            kind="game",
+            world_x=x,
+            world_y=y,
+            plane=0,
+            distance=10,
+            category="door" if name == "Door" else "gate",
+            actions=("Open",),
+            reachable=True,
+        )
+        for idx, (name, x, y) in enumerate(
+            [
+                ("Door", 3039, 3297),
+                ("Door", 3022, 3296),
+                ("Gate", 3031, 3313),
+                ("Gate", 3032, 3313),
+            ]
+        )
+    ]
+    snapshot = _snapshot(objects=tuple(doors), player=_player(3033, 3305, yaw=0), yaw=0)
+
+    def field_only(x: float, y: float) -> bool:
+        return 3020.0 <= x <= 3043.0 and 3297.0 <= y <= 3313.0
+
+    local = webwalk._local_reachability(field_only, (3033.0, 3305.0))
+    detour = webwalk._gate_detour_route(
+        (3033.0, 3305.0),
+        (3093.4, 3242.9),
+        snapshot=snapshot,
+        blocked=set(),
+        tile_reachable=local,
+    )
+    assert detour is not None
+    # The north field gates are the proper exits; the farm/house doors on the
+    # south edge sit closer to the blocked east-fence route point but are not
+    # the route the bot should take out of the cow pen.
+    assert detour[0] in {(3031.0, 3313.0), (3032.0, 3313.0)}
+
+
+def test_gate_detour_ignores_gate_behind_start() -> None:
+    behind = FeedObject(
+        obj_id=99,
+        name="Door",
+        kind="game",
+        world_x=3068,
+        world_y=3325,
+        plane=0,
+        distance=15,
+        category="door",
+        actions=("Open",),
+        reachable=True,
+    )
+    snapshot = _snapshot(objects=(behind,), player=_player(3050, 3317, yaw=0), yaw=0)
+    detour = webwalk._gate_detour_route(
+        (3050.0, 3317.0),
+        (3035.0, 3310.0),
+        snapshot=snapshot,
+        blocked=set(),
+        tile_reachable=lambda _x, _y: True,
+    )
+    assert detour is None
+
+
+def test_webwalk_prefers_gate_detour_when_fresh_reach_blocks_route(
+    monkeypatch,
+) -> None:
+    clock = _FakeClock()
+    monkeypatch.setattr(webwalk, "time", clock)
+    detour_starts: list[tuple[float, float]] = []
+
+    def fake_best(start, goal, blocked, **_kwargs):
+        return [tuple(start), tuple(goal)], None
+
+    def fake_detour(start, goal, **_kwargs):
+        detour_starts.append((float(start[0]), float(start[1])))
+
+    monkeypatch.setattr(webwalk, "_best_route", fake_best)
+    monkeypatch.setattr(webwalk, "_gate_detour_route", fake_detour)
+
+    class Reach:
+        def tile_reachable(self, x: float, y: float) -> bool:
+            return not (x <= 3043.0 and 3298.0 <= y <= 3313.0)
+
+    class FakeFeed:
+        def read(self) -> FeedSnapshot:
+            return _snapshot(
+                player=_player(3050, 3317, yaw=0),
+                yaw=0,
+                reach=Reach(),
+            )
+
+    class FakeMouse:
+        def click(self, *_args: object, **_kwargs: object) -> bool:
+            return True
+
+    logs: list[str] = []
+    ok = webwalk.walk_to(
+        (3035.0, 3310.0),
+        mouse=FakeMouse(),
+        get_rect=lambda: (0, 0, 1282, 785),
+        read_feed=FakeFeed().read,
+        stop=lambda: False,
+        sleep=lambda seconds: clock.sleep(seconds) or True,
+        log=logs.append,
+        focus_ok=lambda: True,
+        timeout=15.0,
+        tolerance=2.0,
+    )
+    assert ok is False
+    assert detour_starts
+    assert any("path blocked" in line for line in logs)
+
+
+def test_webwalk_ignores_partial_reach_when_goal_outside_grid(monkeypatch) -> None:
+    clock = _FakeClock()
+    monkeypatch.setattr(webwalk, "time", clock)
+    seen: list[object] = []
+
+    class Reach:
+        def tile_reachable(self, x: float, y: float) -> bool | None:
+            if x <= 3033.0:
+                return None
+            return True
+
+    def fake_best(start, goal, blocked, **kw):
+        seen.append(kw.get("tile_reachable"))
+        return [tuple(start), tuple(goal)], None
+
+    monkeypatch.setattr(webwalk, "_best_route", fake_best)
+
+    class FakeFeed:
+        def read(self) -> FeedSnapshot:
+            return _snapshot(
+                player=_player(3050, 3317, yaw=0),
+                yaw=0,
+                reach=Reach(),
+            )
+
+    ok = webwalk.walk_to(
+        (3033.0, 3305.0),
+        mouse=type("M", (), {"click": lambda *a, **k: True})(),
+        get_rect=lambda: (0, 0, 1282, 785),
+        read_feed=FakeFeed().read,
+        stop=lambda: bool(seen),
+        sleep=lambda seconds: clock.sleep(seconds) or True,
+        log=lambda _message: None,
+        focus_ok=lambda: True,
+        timeout=15.0,
+    )
+    assert ok is False
+    assert seen and seen[0] is None
+
+
+def test_gate_detour_prefers_known_gate_when_goal_outside_partial_grid() -> None:
+    gate = FeedObject(
+        obj_id=12964,
+        name="Gate",
+        kind="wall",
+        world_x=3032,
+        world_y=3313,
+        plane=0,
+        distance=17,
+        category="gate",
+        actions=("Open",),
+        screen_hit=(500, 500),
+        reachable=True,
+    )
+
+    class Reach:
+        # Partial scene: goal/bank lies outside the grid (None), the cow pen
+        # interior/outside is mapped, and the closed gate disconnects the pen.
+        def tile_reachable(self, x: float, y: float) -> bool | None:
+            if x > 3071.0:
+                return None
+            return x <= 3043.0 and 3297.0 <= y <= 3313.0
+
+    snapshot = SimpleNamespace(
+        objects=(gate,),
+        reach=Reach(),
+        logged_in=True,
+        player=_player(3030, 3312, yaw=0),
+        canvas_screen=(0, 0),
+    )
+
+    def local(x: float, y: float) -> bool | None:
+        return Reach().tile_reachable(x, y)
+
+    detour = webwalk._gate_detour_route(
+        (3030.0, 3312.0),
+        (3093.4, 3242.9),
+        snapshot=snapshot,
+        blocked=set(),
+        tile_reachable=local,
+        require_blocked_point=True,
+    )
+    assert detour is not None
+    assert detour[0] == (3032.0, 3313.0)
+
+
+def test_lookahead_target_reports_target_waypoint_index() -> None:
+    route = [(0.0, 0.0), (3.0, 0.0), (6.0, 0.0), (10.0, 0.0), (20.0, 0.0)]
+    target, target_idx = webwalk._lookahead_target(route, 1, 0.0, 0.0, limit=12.0)
+    assert target == (10.0, 0.0)
+    assert target_idx == 3
+
+
+def test_minimap_click_decodes_back_to_world_tile() -> None:
+    # yaw 0, 2 px/tile: 20 px east == 10 tiles east; 20 px up == 10 tiles north.
+    assert webwalk._minimap_clicked_tile(120, 80, 100, 100, 10, 20, 0) == (20, 30)
+    # A click 1 px (0.5 tile) from the centre rounds to the clicked tile.
+    assert webwalk._minimap_clicked_tile(101, 100, 100, 100, 10, 20, 0) == (10, 20)
+
+
+def test_webwalk_minimap_lookahead_never_clicks_across_bank_wall(
+    monkeypatch,
+) -> None:
+    clock = _FakeClock()
+    monkeypatch.setattr(webwalk, "time", clock)
+    route = [
+        (3009.0, 3350.0),
+        (3008.0, 3356.0),
+        (3009.0, 3359.0),
+        (3011.0, 3359.0),
+        (3013.0, 3358.0),
+        (3013.0, 3355.0),
+        (3011.1, 3355.1),
+    ]
+    monkeypatch.setattr(
+        webwalk, "_best_route", lambda start, goal, blocked, **kw: (list(route), None)
+    )
+
+    def in_wall(x: float, y: float) -> bool:
+        tx, ty = round(x), round(y)
+        return ty == 3354 and 3009 <= tx <= 3022
+
+    class Reach:
+        def tile_reachable(self, x: float, y: float) -> bool:
+            return not in_wall(x, y)
+
+    state = {"x": 3009.0, "y": 3350.0, "crossed_wall": False}
+    clicked_tiles: list[tuple[int, int]] = []
+
+    class FakeFeed:
+        def read(self) -> FeedSnapshot:
+            return _snapshot(
+                player=_player(round(state["x"]), round(state["y"]), yaw=0),
+                yaw=0,
+                reach=Reach(),
+            )
+
+    class FakeMouse:
+        def click(self, x: int, y: int, **_kw: object) -> bool:
+            center_x, center_y, _ = minimap_geometry(1282, 785, "auto")
+            tx = round(state["x"] + (x - center_x) / 2.0)
+            ty = round(state["y"] - (y - center_y) / 2.0)
+            clicked_tiles.append((tx, ty))
+            if not webwalk._line_reachable(
+                Reach().tile_reachable, state["x"], state["y"], float(tx), float(ty)
+            ):
+                state["crossed_wall"] = True
+            # Clicking a blocked wall tile makes OSRS walk to nearest reachable
+            # tile on the wrong side; reachable tiles are walked to directly.
+            if in_wall(tx, ty):
+                state["x"], state["y"] = 3011.0, 3351.0
+                state["crossed_wall"] = True
+            else:
+                state["x"], state["y"] = float(tx), float(ty)
+            return True
+
+    logs: list[str] = []
+    ok = webwalk.walk_to(
+        (3011.1, 3355.1),
+        mouse=FakeMouse(),
+        get_rect=lambda: (0, 0, 1282, 785),
+        read_feed=FakeFeed().read,
+        stop=lambda: False,
+        sleep=lambda seconds: clock.sleep(seconds) or True,
+        log=logs.append,
+        focus_ok=lambda: True,
+        timeout=30.0,
+        tolerance=2.5,
+        rng=random.Random(3),
+    )
+    assert ok, "\n".join(logs)
+    assert clicked_tiles and not state["crossed_wall"]
+    # First click stays on the player's side of the wall (route waypoint
+    # around the corner), not the goal tile across the wall.
+    assert clicked_tiles[0] != (3011, 3355)
+    assert all(not in_wall(tx, ty) for tx, ty in clicked_tiles)
+    assert not any("gate/door" in line for line in logs)
+
+
+def test_webwalk_reachable_goal_never_takes_gate_detour_on_failed_plan(
+    monkeypatch,
+) -> None:
+    clock = _FakeClock()
+    monkeypatch.setattr(webwalk, "time", clock)
+    detours: list[object] = []
+    monkeypatch.setattr(
+        webwalk,
+        "_best_route",
+        lambda start, goal, blocked, **kw: ([], None),
+    )
+    monkeypatch.setattr(
+        webwalk,
+        "_gate_detour_route",
+        lambda *args, **kwargs: detours.append((args, kwargs)),
+    )
+
+    class Reach:
+        def tile_reachable(self, x: float, y: float) -> bool:
+            return True
+
+    class FakeFeed:
+        def read(self) -> FeedSnapshot:
+            return _snapshot(player=_player(3030, 3320, yaw=0), yaw=0, reach=Reach())
+
+    logs: list[str] = []
+    ok = webwalk.walk_to(
+        (3035.0, 3325.0),
+        mouse=type("M", (), {"click": lambda *a, **k: True})(),
+        get_rect=lambda: (0, 0, 1282, 785),
+        read_feed=FakeFeed().read,
+        stop=lambda: False,
+        sleep=lambda seconds: clock.sleep(seconds) or True,
+        log=logs.append,
+        focus_ok=lambda: True,
+        timeout=10.0,
+    )
+    assert ok is False
+    assert detours == []
+    assert not any("gate/door" in line for line in logs)
+
+
+def test_webwalk_reachable_goal_stall_does_not_open_nearby_doors(
+    monkeypatch,
+) -> None:
+    clock = _FakeClock()
+    monkeypatch.setattr(webwalk, "time", clock)
+    route = [(3030.0, 3320.0), (3036.0, 3320.0), (3040.0, 3320.0)]
+    monkeypatch.setattr(
+        webwalk, "_best_route", lambda start, goal, blocked, **kw: (list(route), None)
+    )
+    detours: list[object] = []
+    monkeypatch.setattr(
+        webwalk,
+        "_gate_detour_route",
+        lambda *args, **kwargs: detours.append((args, kwargs)),
+    )
+    door = FeedObject(
+        obj_id=1558,
+        name="Door",
+        kind="game",
+        world_x=3036,
+        world_y=3321,
+        plane=0,
+        distance=1,
+        category="door",
+        actions=("Open",),
+        screen_hit=(700, 500),
+        reachable=True,
+    )
+
+    class Reach:
+        def tile_reachable(self, x: float, y: float) -> bool:
+            return True
+
+    class FakeFeed:
+        def read(self) -> FeedSnapshot:
+            return _snapshot(
+                player=_player(3030, 3320, yaw=0),
+                objects=(door,),
+                yaw=0,
+                reach=Reach(),
+            )
+
+    logs: list[str] = []
+    # Mouse never moves the character, so the walker stalls repeatedly.
+    ok = webwalk.walk_to(
+        (3040.0, 3320.0),
+        mouse=type("M", (), {"click": lambda *a, **k: True})(),
+        get_rect=lambda: (0, 0, 1282, 785),
+        read_feed=FakeFeed().read,
+        stop=lambda: False,
+        sleep=lambda seconds: clock.sleep(seconds) or True,
+        log=logs.append,
+        focus_ok=lambda: True,
+        timeout=40.0,
+        tolerance=2.0,
+    )
+    assert ok is False
+    assert detours == []
+    assert not any("opening" in line or "gate/door" in line for line in logs)
+
+
+def test_gate_detour_uses_off_screen_gate_metadata() -> None:
+    # Off-screen gates arrive without a click box; the walker still needs
+    # their world coordinates to route to the right entrance.
+    gate = FeedObject(
+        obj_id=12964,
+        name="Gate",
+        kind="wall",
+        world_x=3031,
+        world_y=3313,
+        plane=0,
+        distance=19,
+        category="gate",
+        actions=("Open",),
+        screen_hit=None,
+        reachable=True,
+    )
+    snapshot = _snapshot(objects=(gate,), player=_player(3050, 3317, yaw=0), yaw=0)
+
+    def reachable(x: float, y: float) -> bool:
+        return not (x <= 3043.0 and 3298.0 <= y <= 3313.0)
+
+    assert (
+        webwalk._best_route(
+            (3050.0, 3317.0),
+            (3035.0, 3310.0),
+            set(),
+            tile_reachable=reachable,
+        )[0]
+        == []
+    )
+    detour = webwalk._gate_detour_route(
+        (3050.0, 3317.0),
+        (3035.0, 3310.0),
+        snapshot=snapshot,
+        blocked=set(),
+        tile_reachable=reachable,
+    )
+    assert detour is not None
+    assert detour[0] == (3031.0, 3313.0)
+    assert len(detour[1]) >= 3
+
+
+def test_webwalk_detours_to_off_screen_gate_and_opens_it(monkeypatch) -> None:
+    clock = _FakeClock()
+    monkeypatch.setattr(webwalk, "time", clock)
+    state = {"x": 3050.0, "y": 3317.0, "open": False}
+    clicks: list[tuple[int, int]] = []
+
+    class Reach:
+        def tile_reachable(self, x: float, y: float) -> bool:
+            if state["open"]:
+                return True
+            return not (x <= 3043.0 and 3298.0 <= y <= 3313.0)
+
+    def gate() -> FeedObject:
+        near = ((state["x"] - 3031.0) ** 2 + (state["y"] - 3313.0) ** 2) ** 0.5
+        return FeedObject(
+            obj_id=12964,
+            name="Gate",
+            kind="wall",
+            world_x=3031,
+            world_y=3313,
+            plane=0,
+            distance=max(1, round(near)),
+            category="gate",
+            actions=("Open",),
+            screen_hit=(500, 500) if near <= 7.0 else None,
+            reachable=True,
+        )
+
+    class FakeFeed:
+        def read(self) -> FeedSnapshot:
+            return _snapshot(
+                objects=() if state["open"] else (gate(),),
+                player=_player(round(state["x"]), round(state["y"]), yaw=0),
+                yaw=0,
+                reach=Reach(),
+            )
+
+    class FakeMouse:
+        def click(self, x: int, y: int, **_kw: object) -> bool:
+            clicks.append((x, y))
+            if (x, y) == (500, 500):
+                state["open"] = True
+                return True
+            center_x, center_y, _ = minimap_geometry(1282, 785, "auto")
+            state["x"] += round((x - center_x) / 2)
+            state["y"] += round(-(y - center_y) / 2)
+            return True
+
+    logs: list[str] = []
+    ok = webwalk.walk_to(
+        (3035.0, 3310.0),
+        mouse=FakeMouse(),
+        get_rect=lambda: (0, 0, 1282, 785),
+        read_feed=FakeFeed().read,
+        stop=lambda: False,
+        sleep=lambda seconds: clock.sleep(seconds) or True,
+        log=logs.append,
+        focus_ok=lambda: True,
+        timeout=30.0,
+        tolerance=2.0,
+    )
+    assert ok is True
+    assert state["open"] is True
+    assert any("walking to" in line and "to open it" in line for line in logs)
+    assert any("opening" in line for line in logs)
+    assert any("arrived" in line for line in logs)
+
+
+def test_webwalk_follows_guide_until_partial_scene_exports_gate(monkeypatch) -> None:
+    clock = _FakeClock()
+    monkeypatch.setattr(webwalk, "time", clock)
+    state = {"x": 3055.0, "y": 3281.0, "open": False}
+    clicks: list[tuple[int, int]] = []
+
+    def in_pen(x: float, y: float) -> bool:
+        return 3021.0 <= x <= 3043.0 and 3297.0 <= y <= 3313.0
+
+    class Reach:
+        # Goal is inside the cow pen and marked unreachable while the gate is
+        # closed, even though the entrance gate is still beyond export range.
+        def tile_reachable(self, x: float, y: float) -> bool:
+            if state["open"]:
+                return True
+            return not in_pen(round(x), round(y))
+
+    def gate_visible() -> bool:
+        return max(abs(state["x"] - 3032.0), abs(state["y"] - 3313.0)) <= 26.0
+
+    def gate() -> FeedObject:
+        near = ((state["x"] - 3032.0) ** 2 + (state["y"] - 3313.0) ** 2) ** 0.5
+        return FeedObject(
+            obj_id=12964,
+            name="Gate",
+            kind="wall",
+            world_x=3032,
+            world_y=3313,
+            plane=0,
+            distance=max(1, round(near)),
+            category="gate",
+            actions=("Open",),
+            screen_hit=(500, 500) if near <= 7.0 else None,
+            reachable=True,
+        )
+
+    class FakeFeed:
+        def read(self) -> FeedSnapshot:
+            objs = (gate(),) if gate_visible() and not state["open"] else ()
+            return _snapshot(
+                objects=objs,
+                player=_player(round(state["x"]), round(state["y"]), yaw=0),
+                yaw=0,
+                reach=Reach(),
+            )
+
+    class FakeMouse:
+        def click(self, x: int, y: int, **_kw: object) -> bool:
+            clicks.append((x, y))
+            if (x, y) == (500, 500):
+                state["open"] = True
+                return True
+            center_x, center_y, _ = minimap_geometry(1282, 785, "auto")
+            dx, dy = (x - center_x) / 2.0, -(y - center_y) / 2.0
+            # Walk along the click direction (2 px/tile minimap), stopping at
+            # the closed cow-pen fence instead of teleporting through it.
+            steps = max(1, int(max(abs(dx), abs(dy)) / 0.25))
+            for _ in range(steps):
+                next_x = state["x"] + dx / steps
+                next_y = state["y"] + dy / steps
+                if not state["open"] and in_pen(round(next_x), round(next_y)):
+                    break
+                state["x"], state["y"] = next_x, next_y
+            return True
+
+    logs: list[str] = []
+    ok = webwalk.walk_to(
+        (3033.0, 3305.0),
+        mouse=FakeMouse(),
+        get_rect=lambda: (0, 0, 1282, 785),
+        read_feed=FakeFeed().read,
+        stop=lambda: False,
+        sleep=lambda seconds: clock.sleep(seconds) or True,
+        log=logs.append,
+        focus_ok=lambda: True,
+        timeout=90.0,
+        tolerance=2.5,
+        rng=random.Random(7),
+    )
+    assert ok, "\n".join(logs)
+    assert state["open"] is True
+    assert clicks
+    assert any("following guide route" in line for line in logs)
+    assert any("walking to" in line and "to open it" in line for line in logs)
+    assert not any("no alternative route" in line for line in logs)
 
 
 def test_nearest_bank_selection_and_try_bank_dispatch() -> None:
@@ -342,8 +1208,31 @@ def test_webwalk_route_and_minimap_rotation() -> None:
     east_x, east_y = webwalk.minimap_click_point((0, 0), (10, 0), 0, 1282, 785)
     assert 18 <= east_x - center_x <= 22
     assert abs(east_y - center_y) <= 1
-    with pytest.raises(ValueError):
-        webwalk.minimap_click_point((0, 0), (1, 1), 0, 765, 503)
+    # RuneLite's minimap is anchored to the game canvas, not the outer window
+    # (the right sidebar shifts the outer-window center by 8 px).
+    canvas_x, canvas_y = webwalk.minimap_click_point(
+        (0, 0),
+        (0, 10),
+        0,
+        1282,
+        785,
+        canvas_offset=(4, 27),
+        canvas_size=(1243, 754),
+    )
+    assert (canvas_x, canvas_y) == (1164, 90)
+    # Fixed - Classic 765x503 canvas inside an 804x534 RuneLite client:
+    # minimap centre is canvas (643, 82), 2 px/tile, click 10 tiles north.
+    fixed_x, fixed_y = webwalk.minimap_click_point(
+        (0, 0),
+        (0, 10),
+        0,
+        804,
+        534,
+        layout="fixed",
+        canvas_offset=(4, 27),
+        canvas_size=(765, 503),
+    )
+    assert (fixed_x, fixed_y) == (647, 89)
 
 
 def test_webwalk_walk_to_clicks_minimap_and_arrives(monkeypatch) -> None:
@@ -409,15 +1298,20 @@ def test_webwalk_opens_nearby_door_before_continuing(monkeypatch) -> None:
         reachable=True,
     )
     clicks: list[tuple[int, int]] = []
+    state = {"open": False}
 
     class FakeMouse:
         def click(self, x: int, y: int, **_kw: object) -> bool:
             clicks.append((x, y))
+            state["open"] = True
             return True
 
     class FakeFeed:
         def read(self) -> FeedSnapshot:
-            return _snapshot(objects=(door,))
+            return _snapshot(
+                objects=() if state["open"] else (door,),
+                player=_player(3217, 3219),
+            )
 
     opened = webwalk._open_nearby_door(
         (3217.0, 3219.0),
@@ -430,6 +1324,100 @@ def test_webwalk_opens_nearby_door_before_continuing(monkeypatch) -> None:
     )
     assert opened is True
     assert clicks == [(711, 558)]
+
+
+def test_open_nearby_door_waits_while_walking_before_confirming(monkeypatch) -> None:
+    clock = _FakeClock()
+    monkeypatch.setattr(webwalk, "time", clock)
+    door = FeedObject(
+        obj_id=1558,
+        name="Gate",
+        kind="wall",
+        world_x=3031,
+        world_y=3313,
+        plane=0,
+        distance=4,
+        category="gate",
+        actions=("Open",),
+        screen_hit=(1288, 446),
+        reachable=True,
+    )
+    state = {"opened": False, "reads": 0}
+    clicks: list[tuple[int, int]] = []
+
+    class FakeMouse:
+        def click(self, x: int, y: int, **_kw: object) -> bool:
+            clicks.append((x, y))
+            state["opened"] = True
+            return True
+
+    class FakeFeed:
+        def read(self) -> FeedSnapshot:
+            state["reads"] += 1
+            # The plugin keeps exporting the closed gate for several samples
+            # after the click while the character walks over and opens it.
+            visible = not state["opened"] or state["reads"] < 8
+            return _snapshot(
+                objects=(door,) if visible else (),
+                player=_player(3032, 3310),
+            )
+
+    opened = webwalk._open_nearby_door(
+        (3032.0, 3310.0),
+        (3093.0, 3243.0),
+        mouse=FakeMouse(),
+        read_feed=FakeFeed().read,
+        sleep=lambda seconds: clock.sleep(seconds) or True,
+        stop=lambda: False,
+        log=lambda _m: None,
+        route=[(3032.0, 3310.0), (3031.0, 3313.0)],
+        idx=1,
+    )
+    assert opened is True
+    assert clicks == [(1288, 446)]
+
+
+def test_open_nearby_door_does_not_treat_missing_feed_as_opened() -> None:
+    door = FeedObject(
+        obj_id=1558,
+        name="Gate",
+        kind="wall",
+        world_x=3031,
+        world_y=3313,
+        plane=0,
+        distance=4,
+        category="gate",
+        actions=("Open",),
+        screen_hit=(1288, 446),
+        reachable=True,
+    )
+    state = {"clicked": False}
+    clicks: list[tuple[int, int]] = []
+
+    class FakeMouse:
+        def click(self, x: int, y: int, **_kw: object) -> bool:
+            clicks.append((x, y))
+            state["clicked"] = True
+            return True
+
+    def read_feed() -> FeedSnapshot | None:
+        if state["clicked"]:
+            return None
+        return _snapshot(objects=(door,), player=_player(3032, 3310))
+
+    opened = webwalk._open_nearby_door(
+        (3032.0, 3310.0),
+        (3093.0, 3243.0),
+        mouse=FakeMouse(),
+        read_feed=read_feed,
+        sleep=lambda _seconds: True,
+        stop=lambda: False,
+        log=lambda _m: None,
+        route=[(3032.0, 3310.0), (3031.0, 3313.0)],
+        idx=1,
+    )
+    assert opened is False
+    assert clicks == [(1288, 446)]
 
 
 class _LootMouse:
@@ -447,6 +1435,12 @@ class _LootMouse:
         return True
 
     def click(self, x: int, y: int, *, button: str = "left", **_kw: object) -> bool:
+        self.clicks.append((x, y, button))
+        return True
+
+    def click_fast(
+        self, x: int, y: int, *, button: str = "left", **_kw: object
+    ) -> bool:
         self.clicks.append((x, y, button))
         return True
 
@@ -524,7 +1518,9 @@ def test_loot_skips_other_players_drops_and_selects_plugin_menu_row() -> None:
     bot = _make_loot_bot(snapshot, mouse)
     bot._verify_loot_picked = lambda item, timeout=1.4: True  # type: ignore[method-assign]
     bot._try_loot_with_items(snapshot, 628, 505, 290, 156, 1282, 785)
-    assert mouse.hovered == [(918, 661)]
+    assert len(mouse.hovered) == 1
+    hx, hy = mouse.hovered[0]
+    assert 916 <= hx <= 920 and 659 <= hy <= 663  # jittered hover near item
     assert mouse.buttons == ["right"]
     assert len(mouse.clicks) == 1
     click_x, click_y, button = mouse.clicks[0]
@@ -533,6 +1529,273 @@ def test_loot_skips_other_players_drops_and_selects_plugin_menu_row() -> None:
     assert 690 <= click_y <= 730
     assert 294 + 470 + 8 <= click_x <= 294 + 470 + 125
     assert bot.stats.loots == 1
+
+
+def test_loot_picks_matching_drop_far_from_initial_kill_point() -> None:
+    # Cows wander during a fight; the hide can land >140 px from the initial
+    # click point while still inside the anchored kill radius.
+    item = _cowhide(1, world=(3253, 3261), screen=(900, 650))
+    menu = FeedMenu(
+        x=700,
+        y=600,
+        width=130,
+        height=80,
+        entries=(
+            FeedMenuEntry("Cancel", "", 0),
+            FeedMenuEntry("Take", "Cowhide", 1739),
+        ),
+    )
+    snapshot = _snapshot(items=(item,), menu=menu)
+    mouse = _LootMouse()
+    bot = _make_loot_bot(snapshot, mouse)
+    bot._verify_loot_picked = lambda item, timeout=1.4: True  # type: ignore[method-assign]
+    bot._try_loot_with_items(snapshot, 628, 505, 290, 156, 1282, 785)
+    assert len(mouse.hovered) == 1
+    assert mouse.buttons == ["right"] and len(mouse.clicks) == 1
+    assert bot.stats.loots == 1
+
+
+def test_loot_refreshes_item_screen_position_after_previous_pickup() -> None:
+    first = _cowhide(1, world=(3253, 3261), screen=(918, 661))
+    second = _cowhide(1, world=(3254, 3262), screen=(930, 670))
+    second_shifted = _cowhide(1, world=(3254, 3262), screen=(990, 710))
+    initial = _snapshot(items=(first, second))
+    state = {"picked": False}
+
+    class MovingFeed:
+        def read(self) -> FeedSnapshot:
+            if state["picked"]:
+                return _snapshot(items=(second_shifted,))
+            return initial
+
+    mouse = _LootMouse()
+    bot = _make_loot_bot(initial, mouse)
+    bot.feed = MovingFeed()
+    bot._start_world = (3253, 3261, 0)
+    clicks: list[tuple[int, int]] = []
+
+    def fake_click(hx: int, hy: int, *_args: object, **_kw: object) -> bool:
+        clicks.append((hx, hy))
+        state["picked"] = True
+        return True
+
+    bot._click_loot_at = fake_click  # type: ignore[method-assign]
+    bot._try_loot_with_items(initial, 628, 505, 290, 156, 1282, 785)
+    assert len(mouse.hovered) == 2
+    first_x, first_y = mouse.hovered[0]
+    assert 916 <= first_x <= 920 and 659 <= first_y <= 663
+    # Second item's live screen point shifted to (990, 710); the hover must use
+    # the refreshed position instead of the stale initial (930, 670).
+    second_x, second_y = mouse.hovered[1]
+    assert 988 <= second_x <= 992 and 708 <= second_y <= 712
+    assert len(clicks) == 2
+
+
+def test_loot_rechecks_menu_row_before_click_when_rows_shift() -> None:
+    item = _cowhide(1, world=(3253, 3261), screen=(918, 661))
+    menu_before = FeedMenu(
+        x=470,
+        y=470,
+        width=130,
+        height=80,
+        entries=(
+            FeedMenuEntry("Cancel", "", 0),
+            FeedMenuEntry("Take", "Cowhide", 1739),
+        ),
+    )
+    menu_after = FeedMenu(
+        x=470,
+        y=470,
+        width=130,
+        height=95,
+        entries=(
+            FeedMenuEntry("Cancel", "", 0),
+            FeedMenuEntry("Take", "Cowhide", 1739),
+            FeedMenuEntry("Attack", "Cow", 0),
+        ),
+    )
+    snapshot_before = _snapshot(items=(item,), menu=menu_before, menu_supported=True)
+    snapshot_after = _snapshot(items=(item,), menu=menu_after, menu_supported=True)
+    reads = {"count": 0}
+
+    class ShiftingFeed:
+        def read(self) -> FeedSnapshot:
+            reads["count"] += 1
+            # Initial menu lookup sees the old top row; by the time the human
+            # select delay passes, a cow added an Attack row above Take Cowhide.
+            return snapshot_before if reads["count"] == 1 else snapshot_after
+
+    mouse = _LootMouse()
+    bot = _make_loot_bot(snapshot_before, mouse)
+    bot.feed = ShiftingFeed()
+    bot._verify_loot_picked = lambda item, timeout=2.0: True  # type: ignore[method-assign]
+    assert bot._click_loot_at(918, 661, 290, 156, 1282, 785, item=item) is True
+    assert len(mouse.clicks) == 1
+    _cx, cy, button = mouse.clicks[0]
+    assert button == "left"
+    # Menu canvas y 183 + menu.y 470 + header 26 + shifted row 1 * 15 = 694.
+    assert 692 <= cy <= 696
+
+
+def test_loot_menu_export_missing_menu_does_not_blind_click() -> None:
+    # Current plugin jar (menu_supported) but right-click produced no menu:
+    # return False instead of blindly clicking the old fallback offset.
+    item = _cowhide(1, world=(3253, 3261), screen=(918, 661))
+    snapshot = _snapshot(items=(item,), menu=None, menu_supported=True)
+    mouse = _LootMouse()
+    bot = _make_loot_bot(snapshot, mouse)
+    bot._verify_loot_picked = lambda item, timeout=2.0: True  # type: ignore[method-assign]
+    assert bot._click_loot_at(918, 661, 290, 156, 1282, 785, item=item) is False
+    assert mouse.buttons == ["right", "right", "right"]
+    assert mouse.clicks == []
+
+
+def test_loot_retries_right_click_when_menu_vanishes_before_click() -> None:
+    item = _cowhide(1, world=(3253, 3261), screen=(918, 661))
+    menu = FeedMenu(
+        x=470,
+        y=470,
+        width=130,
+        height=80,
+        entries=(
+            FeedMenuEntry("Cancel", "", 0),
+            FeedMenuEntry("Take", "Cowhide", 1739),
+        ),
+    )
+    open_snap = _snapshot(items=(item,), menu=menu, menu_supported=True)
+    closed_snap = _snapshot(items=(item,), menu=None, menu_supported=True)
+    mouse = _LootMouse()
+    bot = _make_loot_bot(open_snap, mouse)
+    reads = {"n": 0}
+
+    class VanishingMenuFeed:
+        def read(self) -> FeedSnapshot:
+            reads["n"] += 1
+            # Right-click menu is seen, then the game auto-closes it before the
+            # fresh pre-click read; the second right-click stays open.
+            if reads["n"] <= 2 or len(mouse.buttons) < 2:
+                return open_snap if reads["n"] == 1 else closed_snap
+            return open_snap
+
+    bot.feed = VanishingMenuFeed()
+    bot._verify_loot_picked = lambda item, timeout=2.0: True  # type: ignore[method-assign]
+    assert bot._click_loot_at(918, 661, 290, 156, 1282, 785, item=item) is True
+    assert mouse.buttons == ["right", "right"]
+    assert len(mouse.clicks) == 1
+    _cx, cy, button = mouse.clicks[0]
+    assert button == "left"
+    # Menu canvas origin (294, 183) + menu.y 470 + row 0 center (26).
+    assert 677 <= cy <= 681
+
+
+def test_loot_retries_when_menu_not_observed_on_first_right_click() -> None:
+    item = _cowhide(1, world=(3253, 3261), screen=(918, 661))
+    menu = FeedMenu(
+        x=470,
+        y=470,
+        width=130,
+        height=80,
+        entries=(
+            FeedMenuEntry("Cancel", "", 0),
+            FeedMenuEntry("Take", "Cowhide", 1739),
+        ),
+    )
+    open_snap = _snapshot(items=(item,), menu=menu, menu_supported=True)
+    closed_snap = _snapshot(items=(item,), menu=None, menu_supported=True)
+    mouse = _LootMouse()
+    bot = _make_loot_bot(open_snap, mouse)
+
+    class LateMenuFeed:
+        def read(self) -> FeedSnapshot:
+            if len(mouse.buttons) < 2:
+                return closed_snap
+            return open_snap
+
+    bot.feed = LateMenuFeed()
+    bot._verify_loot_picked = lambda item, timeout=2.0: True  # type: ignore[method-assign]
+    assert bot._click_loot_at(918, 661, 290, 156, 1282, 785, item=item) is True
+    assert mouse.buttons == ["right", "right"]
+    assert len(mouse.clicks) == 1
+
+
+def test_loot_verification_ignores_other_players_drop_on_same_tile() -> None:
+    ours = _cowhide(1, world=(3253, 3261), screen=(918, 661))
+    other = _cowhide(2, world=(3253, 3261), screen=(918, 661))
+    snapshot = _snapshot(items=(other,))
+    bot = object.__new__(GoblinBot)
+    bot.feed = type("F", (), {"read": lambda self: snapshot})()
+    bot._stopping = lambda: False
+    bot._sleep = lambda _seconds: True
+    assert bot._verify_loot_picked(ours, timeout=0.05) is True
+
+
+def test_loot_verification_accepts_shrunk_stack_quantity() -> None:
+    item = _cowhide(1, world=(3253, 3261), screen=(918, 661))
+    stacked = FeedItem(
+        item_id=item.item_id,
+        name=item.name,
+        quantity=2,
+        owner=1,
+        world_x=item.world_x,
+        world_y=item.world_y,
+        plane=0,
+        distance=1,
+        screen_hit=item.screen_hit,
+    )
+    left = FeedItem(
+        item_id=item.item_id,
+        name=item.name,
+        quantity=1,
+        owner=1,
+        world_x=item.world_x,
+        world_y=item.world_y,
+        plane=0,
+        distance=1,
+        screen_hit=item.screen_hit,
+    )
+    snaps = iter([_snapshot(items=(stacked,)), _snapshot(items=(left,))])
+    last = {"snap": _snapshot(items=(stacked,))}
+
+    class StackFeed:
+        def read(self) -> FeedSnapshot:
+            try:
+                last["snap"] = next(snaps)
+            except StopIteration:
+                pass
+            return last["snap"]
+
+    bot = object.__new__(GoblinBot)
+    bot.feed = StackFeed()
+    bot._stopping = lambda: False
+    bot._sleep = lambda _seconds: True
+    assert bot._verify_loot_picked(stacked, timeout=0.05) is True
+
+
+def test_loot_menu_without_target_cancels_and_does_not_click_take() -> None:
+    # A monster covers the drop: only Attack/Examine rows exist, no Take.
+    item = _cowhide(1, world=(3253, 3261), screen=(918, 661))
+    menu = FeedMenu(
+        x=470,
+        y=470,
+        width=130,
+        height=80,
+        entries=(
+            FeedMenuEntry("Cancel", "", 0),
+            FeedMenuEntry("Attack", "Cow  (level-2)", 1362),
+        ),
+    )
+    snapshot = _snapshot(items=(item,), menu=menu, menu_supported=True)
+    mouse = _LootMouse()
+    bot = _make_loot_bot(snapshot, mouse)
+    bot._verify_loot_picked = lambda item, timeout=2.0: True  # type: ignore[method-assign]
+    assert bot._click_loot_at(918, 661, 290, 156, 1282, 785, item=item) is False
+    assert mouse.buttons == ["right"]
+    assert len(mouse.clicks) == 1
+    cx, cy, button = mouse.clicks[0]
+    assert button == "left"
+    # Cancel is display row 1 (below Attack Cow): y = 183 + 470 + 26 + 15.
+    assert 692 <= cy <= 696
+    assert 294 + 470 + 8 <= cx <= 294 + 470 + 125
 
 
 def test_loot_pickup_must_disappear_from_fresh_feed() -> None:
