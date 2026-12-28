@@ -69,15 +69,24 @@ def nearest_bank(
     *,
     banks: tuple[AutoBank, ...] = AUTO_BANKS,
     tile_reachable: Any | None = None,
+    snapshot: Any | None = None,
 ) -> tuple[AutoBank, float] | None:
-    """Return the supported bank with the shortest web-graph route from here.
+    """Return the supported bank with the shortest walkable route from here.
 
-    Returns ``(bank, route_distance_tiles)``.  Falls back to straight-line
-    distance only if the web graph has no usable route for any bank.
+    Returns ``(bank, route_distance_tiles)``.  When the current reachability
+    grid blocks every direct route (for example when standing inside a fenced
+    cow pen with a closed gate), reachable gate/door detours are tried using
+    the snapshot's exported objects so a bank behind a closed fence is not
+    mistaken for the nearest one by straight-line distance.
     """
     from opencvbot import webwalk
 
     start = (float(start_xy[0]), float(start_xy[1]))
+    local = (
+        webwalk._local_reachability(tile_reachable, start)
+        if tile_reachable is not None
+        else None
+    )
     best: tuple[AutoBank, float] | None = None
     for bank in banks:
         try:
@@ -89,9 +98,37 @@ def nearest_bank(
             )
         except Exception:  # noqa: BLE001 - graph errors must not break banking
             route = []
-        if len(route) < 3:
+        distance: float | None = None
+        if len(route) >= 3:
+            distance = webwalk._polyline_length(route)
+        elif snapshot is not None:
+            try:
+                detour = webwalk._gate_detour_route(
+                    start,
+                    bank.goal,
+                    snapshot=snapshot,
+                    blocked=set(),
+                    tile_reachable=local or tile_reachable,
+                    rng=None,
+                    require_blocked_point=True,
+                )
+                tail: list[tuple[float, float]] = []
+                if detour is not None:
+                    gate_xy, detour_route = detour
+                    tail, _tail_node = webwalk._best_route(
+                        gate_xy,
+                        bank.goal,
+                        set(),
+                        tile_reachable=None,
+                    )
+                if detour is not None and len(tail) >= 3:
+                    distance = webwalk._polyline_length(
+                        detour_route
+                    ) + webwalk._polyline_length(tail[1:])
+            except Exception:  # noqa: BLE001 - graph errors must not break banking
+                distance = None
+        if distance is None:
             continue
-        distance = webwalk._polyline_length(route)
         if best is None or distance < best[1]:
             best = (bank, distance)
     if best is not None:

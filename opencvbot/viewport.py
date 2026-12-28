@@ -46,6 +46,7 @@ class CanvasTransform:
         self._canvas_screen: tuple[int, int] | None = None
         self._actual: tuple[int, int, int, int] | None = None
         self._client: tuple[int, int, int, int] | None = None
+        self._dpi_scale = 1.0
         self._refreshed = 0.0
 
     def observe(self, snapshot: Any | None) -> None:
@@ -88,7 +89,49 @@ class CanvasTransform:
             client = None
         if client is not None:
             self._client = tuple(int(value) for value in client)  # type: ignore[assignment]
+        self._dpi_scale = self._effective_dpi_scale()
         self._refreshed = time.monotonic()
+
+    def _effective_dpi_scale(self) -> float:
+        """DPI scale actually separating feed logical and Win32 coordinates.
+
+        The process may be DPI-aware (physical Win32 rectangles) while the
+        RuneLite JVM is DPI-unaware (feed canvas/screen coordinates are
+        virtualized).  Only apply the system DPI factor when the live canvas
+        origin actually reflects that virtualization, so mock/test geometry
+        and non-scaled setups stay identity.
+        """
+        if self._actual is None:
+            return 1.0
+        scale = win32.dpi_scale()
+        if scale <= 1.0:
+            return 1.0
+        origin_x, origin_y = self._logical_origin()
+        actual_left, actual_top = self._actual[0], self._actual[1]
+        if origin_x == 0 and origin_y == 0:
+            return scale if actual_left == 0 and actual_top == 0 else 1.0
+        if (
+            abs(actual_left - origin_x * scale) <= 3.0
+            and abs(actual_top - origin_y * scale) <= 3.0
+        ):
+            return scale
+        return 1.0
+
+    def logical_client_rect(
+        self, rect: tuple[int, int, int, int]
+    ) -> tuple[int, int, int, int]:
+        """Convert a physical Win32 client rect to feed/logical screen pixels."""
+        self._refresh()
+        scale = self._dpi_scale if self._dpi_scale > 0 else 1.0
+        left, top, width, height = (int(value) for value in rect[:4])
+        if scale == 1.0:
+            return left, top, width, height
+        return (
+            round(left / scale),
+            round(top / scale),
+            max(1, round(width / scale)),
+            max(1, round(height / scale)),
+        )
 
     def _logical_origin(self) -> tuple[int, int]:
         if self._canvas_screen is not None:
@@ -166,39 +209,72 @@ class CanvasTransform:
             return frame
         actual_left, actual_top, actual_w, actual_h = self._actual
         logical_w, logical_h = self._logical_size
-        client_left, client_top, _client_w, _client_h = self._client
+        client_left, client_top, client_w, client_h = self._client
         origin_x, origin_y = self._logical_origin()
-        src_x = actual_left - client_left
-        src_y = actual_top - client_top
-        dst_x = origin_x - client_left
-        dst_y = origin_y - client_top
-        if (src_x, src_y, actual_w, actual_h) == (dst_x, dst_y, logical_w, logical_h):
-            return frame
+        scale = self._dpi_scale if self._dpi_scale > 0 else 1.0
+        if scale != 1.0:
+            # This process is DPI-aware while RuneLite is DPI-unaware.  Win32
+            # reports physical rectangles, but the window renders (and
+            # PrintWindow captures) at its virtualized logical resolution.
+            # Convert both rectangles into that frame-raster space.
+            actual_left_r = round(actual_left / scale)
+            actual_top_r = round(actual_top / scale)
+            actual_w_r = max(1, round(actual_w / scale))
+            actual_h_r = max(1, round(actual_h / scale))
+            if abs(actual_w_r - logical_w) <= 2 and abs(actual_h_r - logical_h) <= 2:
+                # Not Stretched Mode: the canvas is already logical-sized in
+                # the capture raster, so snap away physical rounding noise.
+                actual_left_r = round(origin_x)
+                actual_top_r = round(origin_y)
+                actual_w_r = logical_w
+                actual_h_r = logical_h
+            client_left_r = round(client_left / scale)
+            client_top_r = round(client_top / scale)
+            client_w_r = max(1, round(client_w / scale))
+            client_h_r = max(1, round(client_h / scale))
+        else:
+            actual_left_r, actual_top_r = actual_left, actual_top
+            actual_w_r, actual_h_r = actual_w, actual_h
+            client_left_r, client_top_r = client_left, client_top
+            client_w_r, client_h_r = client_w, client_h
+        src_x = actual_left_r - client_left_r
+        src_y = actual_top_r - client_top_r
+        dst_x = round(origin_x - client_left_r)
+        dst_y = round(origin_y - client_top_r)
         frame_h, frame_w = frame.shape[:2]
+        out_w = max(1, client_w_r)
+        out_h = max(1, client_h_r)
+        if (src_x, src_y, actual_w_r, actual_h_r) == (
+            dst_x,
+            dst_y,
+            logical_w,
+            logical_h,
+        ) and (frame_w, frame_h) == (out_w, out_h):
+            return frame
         if (
             src_x < 0
             or src_y < 0
-            or src_x + actual_w > frame_w
-            or src_y + actual_h > frame_h
+            or src_x + actual_w_r > frame_w
+            or src_y + actual_h_r > frame_h
             or dst_x < 0
             or dst_y < 0
-            or dst_x + logical_w > frame_w
-            or dst_y + logical_h > frame_h
+            or dst_x + logical_w > out_w
+            or dst_y + logical_h > out_h
         ):
             # Geometry does not fit the captured client frame (e.g. capture
             # fallback from a partially off-screen window): keep the raw frame
             # rather than producing a misaligned crop.
             return frame
-        region = frame[src_y : src_y + actual_h, src_x : src_x + actual_w]
+        region = frame[src_y : src_y + actual_h_r, src_x : src_x + actual_w_r]
         interpolation = (
             cv2.INTER_AREA
-            if actual_w >= logical_w and actual_h >= logical_h
+            if actual_w_r >= logical_w and actual_h_r >= logical_h
             else cv2.INTER_LINEAR
         )
         scaled = cv2.resize(
             region, (int(logical_w), int(logical_h)), interpolation=interpolation
         )
-        out = np.zeros_like(frame)
+        out = np.zeros((out_h, out_w, 3), dtype=frame.dtype)
         out[dst_y : dst_y + logical_h, dst_x : dst_x + logical_w] = scaled
         return out
 

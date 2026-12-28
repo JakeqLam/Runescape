@@ -198,12 +198,15 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   the standard 28-slot backpack; older truncated exports are normalized to 28)**
   the main loop banks
   only when not in combat/targeting, automatically picks the nearest supported
-  ground-floor bank by web-graph route distance (`banking.nearest_bank` over
-  `banking.AUTO_BANKS`: Draynor, Falador West/East, Varrock West/East,
+  ground-floor bank by walkable web-graph route distance (`banking.nearest_bank`
+  over `banking.AUTO_BANKS`: Draynor, Falador West/East, Varrock West/East,
   Edgeville, Grand Exchange, Seers' Village, Catherby; Lumbridge Castle is
-  upstairs and Al Kharid needs the toll gate, so both are excluded), resets the
-  counter on success and retries failed trips after a 30 s cooldown. It must
-  never interrupt an active fight. Woodcutting keeps its recorded `bank_macro`
+  upstairs and Al Kharid needs the toll gate, so both are excluded), including
+  reachable gate/door detours when direct routes are cut off by a closed
+  fence/pen gate, resets the counter on success and retries failed trips after
+  a 30 s cooldown. While the inventory is full, loot pickup/waits are skipped
+  instead of repeatedly clicking Take. It must never interrupt an active
+  fight. Woodcutting keeps its recorded `bank_macro`
   dropdown and the **Record bank macro** button; the combat page has no
   recorder button.
 - **Any layout/resolution including RuneLite Stretched Mode:** do not force a
@@ -216,9 +219,16 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   screen, captured client frames are normalized back to the logical canvas at
   the canvas frame offset (HUD exclusions, minimap geometry, tooltip matching,
   lens boxes and chat regions all stay in logical canvas coordinates), and
-  `ScaledMouse._pos` exposes a logical cursor position. Never assume feed
-  `canvas.w/h` equals the actual AWT canvas size; query
-  `win32.find_game_canvas(hwnd)`. If the RuneLite window is minimized, the bot
+  `ScaledMouse._pos` exposes a logical cursor position. The bot process is DPI
+  aware while RuneLite may be DPI-unaware, so `CanvasTransform` also applies
+  the DPI scale between physical Win32 rectangles and virtualized feed
+  coordinates: `win32.WindowCapture` crops captured frames at the target
+  window's virtualized raster scale (PrintWindow renders a DPI-unaware window
+  at its logical size), capture frames are normalized to the logical client
+  frame and `_refresh_offset` returns the logical client rect used by all
+  vision, HUD, and `webwalk` math (never mix raw physical client rects with
+  logical feed coordinates). Never assume feed `canvas.w/h` equals the actual
+  AWT canvas size; query `win32.find_game_canvas(hwnd)`. If the RuneLite window is minimized, the bot
   logs a clear minimized message and pauses (`_focus_ok` checks
   `win32.is_minimized`): background mode still needs the game window restored
   to capture frames/tooltips.

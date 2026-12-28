@@ -512,14 +512,20 @@ def test_occasional_camera_rotation_uses_arrow_keys_no_pitch(monkeypatch) -> Non
     )
 
     state = {"yaw": 15000, "fg": 999}
-    pressed: list[tuple[int, float]] = []
+    key_events: list[tuple[str, int]] = []
+    key_down_at: dict[int, float] = {}
     units_per_deg = 16384.0 / 360.0
 
-    def fake_press_key(key: int, hold: float = 0.08) -> None:
-        pressed.append((key, hold))
+    def fake_key_down(key: int) -> None:
+        key_events.append(("down", key))
+        key_down_at[key] = _time.monotonic()
+
+    def fake_key_up(key: int) -> None:
+        key_events.append(("up", key))
+        held = max(0.0, _time.monotonic() - key_down_at.get(key, _time.monotonic()))
         # Live-calibrated arrow-key turn speed is ~100 deg/s; right arrow
         # increases the 14-bit camera yaw, left decreases it.
-        delta = hold * 100.0 * units_per_deg
+        delta = held * 100.0 * units_per_deg
         if key == wininput.VK_RIGHT:
             state["yaw"] = round((state["yaw"] + delta) % 16384.0)
         elif key == wininput.VK_LEFT:
@@ -531,7 +537,8 @@ def test_occasional_camera_rotation_uses_arrow_keys_no_pitch(monkeypatch) -> Non
         state["fg"] = int(hwnd)
         return True
 
-    monkeypatch.setattr(bot_module.wininput, "press_key", fake_press_key)
+    monkeypatch.setattr(bot_module.wininput, "key_down", fake_key_down)
+    monkeypatch.setattr(bot_module.wininput, "key_up", fake_key_up)
     monkeypatch.setattr(bot_module.win32, "foreground_window", lambda: state["fg"])
     monkeypatch.setattr(
         bot_module.win32, "is_foreground", lambda hwnd: state["fg"] == int(hwnd)
@@ -558,14 +565,13 @@ def test_occasional_camera_rotation_uses_arrow_keys_no_pitch(monkeypatch) -> Non
     bot._send_camera_tilt = fail_tilt
     before = _time.monotonic()
     assert bot._maybe_occasional_camera_rotation() is True
-    assert pressed
-    keys = {key for key, _hold in pressed}
+    # One continuous key-down/key-up pair (no chunks/gaps = smooth turn).
+    assert [phase for phase, _key in key_events] == ["down", "up"]
+    keys = {key for _phase, key in key_events}
     assert keys in ({wininput.VK_LEFT}, {wininput.VK_RIGHT})
-    # Background mode temporarily focused the game for key presses and
+    # Background mode temporarily focused the game for the key hold and
     # restored the previous foreground window afterwards.
     assert state["fg"] == 999
-    total_hold = sum(hold for _key, hold in pressed)
-    assert 0.0 < total_hold * 100.0 <= OCCASIONAL_CAMERA_MAX_ROTATION_DEG + 1.0
     direction = 1 if next(iter(keys)) == wininput.VK_RIGHT else -1
     moved = ((state["yaw"] - 15000 + 8192) % 16384) - 8192
     assert moved * direction > 0
@@ -575,9 +581,9 @@ def test_occasional_camera_rotation_uses_arrow_keys_no_pitch(monkeypatch) -> Non
     # Re-scheduled far enough in the future for human-like pacing.
     delay = bot._camera_rotation_next_at - _time.monotonic()
     assert OCCASIONAL_CAMERA_INTERVAL[0] - 1.0 <= delay <= OCCASIONAL_CAMERA_INTERVAL[1]
-    count = len(pressed)
+    count = len(key_events)
     assert bot._maybe_occasional_camera_rotation() is False
-    assert len(pressed) == count
+    assert len(key_events) == count
     assert bot._camera_rotation_next_at - before > 0.0
 
     # Unchecked option and pre-startup states never press keys.
@@ -587,7 +593,7 @@ def test_occasional_camera_rotation_uses_arrow_keys_no_pitch(monkeypatch) -> Non
     bot.occasional_camera_rotation = True
     bot._startup_camera_done = False
     assert bot._maybe_occasional_camera_rotation() is False
-    assert len(pressed) == count
+    assert len(key_events) == count
 
 
 def test_robot_camera_turn_and_patrol_helpers() -> None:

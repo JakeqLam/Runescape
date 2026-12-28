@@ -96,6 +96,17 @@ def test_client_crop_bounds_accounts_for_custom_window_border() -> None:
     assert win32._client_crop_bounds((0, 0, 100, 100), (10, 10, 95, 95)) is None
 
 
+def test_capture_raster_scale_accounts_for_dpi_unaware_target(monkeypatch) -> None:
+    monkeypatch.setattr(win32, "dpi_scale", lambda: 1.25)
+    monkeypatch.setattr(win32, "window_is_dpi_unaware", lambda _hwnd: True)
+    assert win32.capture_raster_scale(123) == pytest.approx(0.8)
+    monkeypatch.setattr(win32, "window_is_dpi_unaware", lambda _hwnd: False)
+    assert win32.capture_raster_scale(123) == 1.0
+    monkeypatch.setattr(win32, "dpi_scale", lambda: 1.0)
+    monkeypatch.setattr(win32, "window_is_dpi_unaware", lambda _hwnd: True)
+    assert win32.capture_raster_scale(123) == 1.0
+
+
 def test_get_client_rect_of_invalid_handle_is_none() -> None:
     assert win32.get_client_rect(0) is None
 
@@ -114,6 +125,10 @@ def test_live_client_smoke() -> None:
     width, height = rect[2], rect[3]
     assert width >= 700 and height >= 480
     frame = win32.capture_window(hwnd)
-    assert frame.shape == (height, width, 3)
+    scale = win32.capture_raster_scale(hwnd)
+    assert (frame.shape[1], frame.shape[0]) == (
+        round(width * scale),
+        round(height * scale),
+    )
     assert frame.dtype == np.uint8
     assert frame.mean() > 5  # not a black frame

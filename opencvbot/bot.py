@@ -123,6 +123,7 @@ from opencvbot.probe import HoverScanner, VerifiedTarget
 from opencvbot.viewport import wrap_for_canvas
 from opencvbot.vision import Detection, GoblinVision, find_gold_blobs
 from opencvbot.webwalk import walk_to as webwalk_to
+from opencvbot.webwalk import world_to_minimap_delta
 
 Logger = Callable[[str], None]
 
@@ -542,6 +543,10 @@ class GoblinBot:
         rect = win32.get_client_rect(self.hwnd)
         if rect is None:
             return None
+        transform = getattr(self, "_transform", None)
+        logical_rect = getattr(transform, "logical_client_rect", None)
+        if callable(logical_rect):
+            rect = logical_rect(rect)
         self.scanner.set_offset((rect[0], rect[1]))
         return rect
 
@@ -846,13 +851,13 @@ class GoblinBot:
     def _rotate_camera_with_arrow_keys(
         self, angle_deg: float, direction: int
     ) -> tuple[bool, int | None, int | None]:
-        """Rotate the camera yaw left/right using keyboard arrow keys.
+        """Rotate the camera yaw left/right smoothly using keyboard arrows.
 
-        Uses closed-loop Target Lens yaw feedback when available, pressing
-        LEFT or RIGHT for a random angle up to 180 degrees in short chunks.
-        In background mode the game window is focused only for the key
-        presses and the previous foreground window is restored afterwards.
-        Returns ``(sent, yaw_before, yaw_after)``.
+        Holds LEFT or RIGHT down continuously for the calculated duration
+        (~100 deg/s) instead of tapping it in chunks, so the camera rotates
+        smoothly without jitter.  In background mode the game window is
+        focused only for the key hold and the previous foreground window is
+        restored afterwards.  Returns ``(sent, yaw_before, yaw_after)``.
         """
         if angle_deg <= 0.0 or direction == 0:
             return False, None, None
@@ -867,7 +872,8 @@ class GoblinBot:
             else 0
         )
         sent_any = False
-        start_yaw = self._current_camera_yaw()
+        key_is_down = False
+        start_yaw: int | None = None
         try:
             if hwnd and not win32.is_foreground(int(hwnd)):
                 if not win32.focus_window(int(hwnd)):
@@ -876,58 +882,67 @@ class GoblinBot:
                     return False, start_yaw, start_yaw
                 if not win32.is_foreground(int(hwnd)):
                     return False, start_yaw, start_yaw
-            if start_yaw is not None:
-                # Right arrow increases the 14-bit camera yaw; left decreases
-                # it.  Stop once the chosen rotation is reached.
-                for _attempt in range(16):
-                    if self._stopping():
-                        break
-                    if hwnd and not win32.is_foreground(int(hwnd)):
-                        break
-                    current = self._current_camera_yaw()
-                    if current is None:
-                        break
-                    if direction > 0:
-                        progress_units = (current - start_yaw) % 16384
-                    else:
-                        progress_units = (start_yaw - current) % 16384
-                    progress_deg = progress_units / CAMERA_PITCH_UNITS_PER_DEGREE
-                    if progress_deg >= angle_deg - 1.5:
-                        break
-                    if progress_deg > angle_deg + 5.0:
-                        break
-                    remaining = angle_deg - progress_deg
-                    chunk_deg = min(remaining, self.rng.uniform(14.0, 24.0))
-                    hold = max(0.04, chunk_deg / CAMERA_DEG_PER_SECOND)
-                    wininput.press_key(key, hold=hold)
-                    sent_any = True
-                    if not self._sleep(self.rng.uniform(0.08, 0.14)):
-                        break
-            else:
-                remaining_hold = angle_deg / CAMERA_DEG_PER_SECOND
-                while remaining_hold > 0.0:
-                    if self._stopping():
-                        break
-                    if hwnd and not win32.is_foreground(int(hwnd)):
-                        break
-                    chunk = min(remaining_hold, self.rng.uniform(0.14, 0.24))
-                    wininput.press_key(key, hold=max(0.03, chunk))
-                    sent_any = True
-                    remaining_hold -= chunk
-                    if remaining_hold > 0.0 and not self._sleep(
-                        self.rng.uniform(0.015, 0.035)
-                    ):
-                        break
+            start_yaw = self._current_camera_yaw()
+            hold = max(0.05, min(6.0, float(angle_deg) / CAMERA_DEG_PER_SECOND))
+            wininput.key_down(key)
+            key_is_down = True
+            sent_any = True
+            deadline = time.monotonic() + hold
+            while time.monotonic() < deadline:
+                if self._stopping():
+                    break
+                if hwnd and not win32.is_foreground(int(hwnd)):
+                    break
+                time.sleep(min(0.02, max(0.0, deadline - time.monotonic())))
             end_yaw = self._current_camera_yaw()
             return sent_any, start_yaw, end_yaw
         except Exception:  # noqa: BLE001 - input failure must not crash worker
             return sent_any, start_yaw, self._current_camera_yaw()
         finally:
+            if key_is_down:
+                try:
+                    wininput.key_up(key)
+                except Exception as exc:  # noqa: BLE001 - release key best effort
+                    self.log(f"camera: arrow key release failed ({exc})")
             if restore_fg and hwnd and win32.foreground_window() == int(hwnd):
                 try:
                     win32.focus_window(restore_fg)
                 except Exception:  # noqa: BLE001 - focus restore is best effort
                     self.log("camera: could not restore previous foreground window")
+
+    def _rotate_camera_towards(self, world_x: float, world_y: float) -> bool:
+        """Turn the camera (keyboard arrows) to face a world tile.
+
+        Used by web walking when a target gate/door is nearby but off-screen
+        under the current camera yaw, so its click point is not exported yet.
+        """
+        feed = getattr(self, "feed", None)
+        if feed is None:
+            return False
+        try:
+            snapshot = feed.read()
+        except Exception:  # noqa: BLE001 - optional telemetry
+            return False
+        if snapshot is None or not snapshot.logged_in or snapshot.player is None:
+            return False
+        if snapshot.camera_yaw is None:
+            return False
+        dx = float(world_x) - float(snapshot.player.world_x)
+        dy = float(world_y) - float(snapshot.player.world_y)
+        vx, vy = world_to_minimap_delta(dx, dy, snapshot.camera_yaw)
+        bearing = math.degrees(math.atan2(vx, -vy))
+        if abs(bearing) < 4.0:
+            return True
+        direction = 1 if bearing > 0 else -1
+        angle = min(OCCASIONAL_CAMERA_MAX_ROTATION_DEG, abs(bearing))
+        sent, _before, _after = self._rotate_camera_with_arrow_keys(angle, direction)
+        if sent:
+            side = "right" if direction > 0 else "left"
+            self.log(
+                f"webwalk: rotated camera {side} {angle:.0f} deg via {side} arrow "
+                f"key to face gate/door at ({world_x:.0f},{world_y:.0f})"
+            )
+        return sent
 
     def _maybe_occasional_camera_rotation(self) -> bool:
         """Occasionally rotate the camera left/right with LEFT/RIGHT keys.
@@ -1215,7 +1230,7 @@ class GoblinBot:
         start = (float(player.world_x), float(player.world_y))
         reach = getattr(snapshot, "reach", None)
         tile_reachable = getattr(reach, "tile_reachable", None)
-        return nearest_bank(start, tile_reachable=tile_reachable)
+        return nearest_bank(start, tile_reachable=tile_reachable, snapshot=snapshot)
 
     def _note_window_geometry(self, rect: tuple[int, int, int, int]) -> bool:
         """Detect a mid-run window move/resize and reset frame-keyed state.
@@ -1308,6 +1323,7 @@ class GoblinBot:
                 tolerance=2.5,
                 open_doors=True,
                 rng=self.rng,
+                rotate_towards=self._rotate_camera_towards,
             )
         )
 
@@ -1620,6 +1636,7 @@ class GoblinBot:
             tolerance=bank.tolerance,
             open_doors=True,
             rng=self.rng,
+            rotate_towards=self._rotate_camera_towards,
         ):
             self.log("banking: failed to reach the bank - aborting trip")
             return False
@@ -2460,6 +2477,9 @@ class GoblinBot:
         kills and does not waste clicks on private drops it cannot take.
         Each pickup is verified against a fresh feed snapshot after the click.
         """
+        inventory = getattr(snapshot, "inventory", None)
+        if inventory is not None and getattr(inventory, "full", False):
+            return
         custom_loot = tuple(getattr(self, "loot_items", ()) or ())
         if custom_loot:
             wanted_names = set(getattr(self, "_loot_keys", ()) or ()) or {
@@ -2534,6 +2554,14 @@ class GoblinBot:
             # reusing the stale positions from the initial snapshot (which
             # made the second/third cowhide click miss the tile and fail).
             fresh_snapshot = self.feed.read() if getattr(self, "feed", None) else None
+            fresh_inventory = (
+                getattr(fresh_snapshot, "inventory", None)
+                if fresh_snapshot is not None
+                else None
+            )
+            if fresh_inventory is not None and getattr(fresh_inventory, "full", False):
+                # Inventory filled up (last pickup); stop clicking more drops.
+                return
             if fresh_snapshot is not None and fresh_snapshot.logged_in:
                 initial_name = normalize_item_name(str(getattr(item, "name", "")))
                 fresh_item = next(
@@ -3007,10 +3035,28 @@ class GoblinBot:
             return clicked
         return False
 
-    def _wait_and_loot(self, kx: int, ky: int, width: int, height: int) -> None:
+    def _wait_and_loot(
+        self,
+        kx: int,
+        ky: int,
+        width: int,
+        height: int,
+        snapshot: FeedSnapshot | None = None,
+    ) -> None:
         """Loot after a kill; optionally wait for drops and right-click Take."""
         if not getattr(self, "pickup_loot", True):
             return
+        inventory = (
+            getattr(snapshot, "inventory", None) if snapshot is not None else None
+        )
+        if inventory is not None and getattr(inventory, "full", False):
+            if not getattr(self, "_loot_full_logged", False):
+                self._loot_full_logged = True
+                self.log(
+                    "loot: inventory full - skipping drop pickup until after banking"
+                )
+            return
+        self._loot_full_logged = False
         wait_enabled = bool(getattr(self, "wait_for_loot", False))
         try:
             timeout = max(0.0, float(getattr(self, "loot_wait_seconds", 5.0)))
@@ -3045,7 +3091,7 @@ class GoblinBot:
 
     def _try_loot(self, kx: int, ky: int, width: int, height: int) -> None:
         """Pick up drops near the kill point using loot-DB hover words."""
-        if not self.pickup_loot:
+        if not self.pickup_loot or self._inventory_full():
             return
         rect = self._refresh_offset()
         if rect is None or not self._focus_ok():
@@ -3378,7 +3424,7 @@ class GoblinBot:
                         f"{tracked_name} gone after {elapsed:.1f}s "
                         f"- assuming kill #{self.stats.kills} (runelite feed)"
                     )
-                    self._wait_and_loot(kx, ky, width, height)
+                    self._wait_and_loot(kx, ky, width, height, snapshot=snapshot)
                     return
                 if npc.dead:
                     elapsed = time.monotonic() - start
@@ -3389,7 +3435,7 @@ class GoblinBot:
                         f"{tracked_name} gone after {elapsed:.1f}s "
                         f"- assuming kill #{self.stats.kills} (runelite feed)"
                     )
-                    self._wait_and_loot(kx, ky, width, height)
+                    self._wait_and_loot(kx, ky, width, height, snapshot=snapshot)
                     return
                 if targeting is None:
                     # Older plugin without player.targeting: wait until the
