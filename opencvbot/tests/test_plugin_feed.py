@@ -200,6 +200,31 @@ def test_parse_snapshot_reads_plugin_json(tmp_path: Path) -> None:
     assert item.owner == 1 and item.screen_hit == (1312, 654)
 
 
+def test_parse_snapshot_accepts_negative_secondary_monitor_canvas_screen() -> None:
+    payload = {
+        "plugin": "target-lens",
+        "version": 1,
+        "ts": time.time() * 1000.0,
+        "game_state": "LOGGED_IN",
+        "canvas": {
+            "w": 765,
+            "h": 503,
+            "resized": False,
+            "screen_x": -1839,
+            "screen_y": -5,
+        },
+    }
+    snapshot = parse_snapshot(payload)
+    assert snapshot is not None
+    assert snapshot.canvas_screen == (-1839, -5)
+    # (-1, -1) stays the plugin's "canvas screen position unavailable" sentinel.
+    payload["canvas"]["screen_x"] = -1
+    payload["canvas"]["screen_y"] = -1
+    unavailable = parse_snapshot(payload)
+    assert unavailable is not None
+    assert unavailable.canvas_screen is None
+
+
 def test_parse_snapshot_reachability_flags() -> None:
     now = time.time()
     payload = {
@@ -533,6 +558,28 @@ def test_find_target_with_feed_tracks_moved_npc_and_verifies() -> None:
     assert bot.scanner.probes == 2
     assert bot.scanner.verified == 1
     assert bot._rejected == []  # feed misses must not poison the rejection cache
+
+
+def test_wait_and_loot_skips_clicks_when_inventory_is_full() -> None:
+    from types import SimpleNamespace
+
+    from opencvbot.plugin_feed import FeedInventory
+
+    snapshot = SimpleNamespace(inventory=FeedInventory(28, 28))
+    bot = object.__new__(GoblinBot)
+    bot.pickup_loot = True
+    bot.wait_for_loot = True
+    bot.loot_wait_seconds = 5.0
+    bot._loot_full_logged = False
+    logs: list[str] = []
+    bot.log = logs.append
+
+    def fail_try_loot(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("must not click loot with a full inventory")
+
+    bot._try_loot = fail_try_loot
+    bot._wait_and_loot(640, 400, 1282, 812, snapshot=snapshot)
+    assert any("inventory full" in line for line in logs)
 
 
 def test_fight_and_loot_uses_feed_npc_index() -> None:

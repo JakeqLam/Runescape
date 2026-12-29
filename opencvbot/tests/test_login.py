@@ -55,10 +55,11 @@ def _frame(state: str) -> np.ndarray:
         colour = None
         key = None
         if state == "logout_panel":
-            x0, x1 = round(0.76 * CANVAS), round(0.94 * CANVAS)
-            y0, y1 = round(0.82 * HEIGHT), round(0.91 * HEIGHT)
+            fx0, fy0, fx1, fy1 = REGIONS["logout_button"]
+            x0, x1 = round(fx0 * CANVAS), round(fx1 * CANVAS)
+            y0, y1 = round(fy0 * HEIGHT), round(fy1 * HEIGHT)
             image[y0:y1, x0:x1] = RED
-            image[y0 + 4 : y0 + 10, x0 + 6 : x0 + 50] = WHITE
+            image[y0 + 12 : y0 + 24, x0 + 8 : x0 + 120] = WHITE
     else:
         image[:] = (0, 0, 0)
         colour = None
@@ -345,6 +346,54 @@ def test_observe_crops_canvas_inside_classic_fixed_client_frame(
     assert frame.shape == (534, 1046, 3)
     assert geometry == (145, 232, 765, 503)
     assert state == "disconnected"
+
+
+def test_logout_panel_fixed_classic_layout_is_classified() -> None:
+    # Real fixed-classic logout panel: large red button at x .73-.95,
+    # y .53-.90 with white "Click here to logout" text near y .70-.73.
+    canvas = np.full((HEIGHT, CANVAS, 3), YELLOW, np.uint8)
+    canvas[267:455, 556:729] = RED
+    canvas[354:367, 579:704] = WHITE
+    assert detect_auth_state(canvas, CANVAS) == "logout_panel"
+    normal = np.full((HEIGHT, CANVAS, 3), YELLOW, np.uint8)
+    assert detect_auth_state(normal, CANVAS) != "logout_panel"
+
+
+def test_dpi_aware_geometry_maps_physical_canvas_to_logical_frame(monkeypatch) -> None:
+    monkeypatch.setattr(login_module.win32, "IS_WINDOWS", True)
+    monkeypatch.setattr(login_module.win32, "dpi_scale", lambda _hwnd=None: 1.25)
+    monkeypatch.setattr(login_module.win32, "window_is_dpi_unaware", lambda _hwnd: True)
+    monkeypatch.setattr(
+        login_module.win32, "monitor_rect", lambda _hwnd: (-1920, -78, 1920, 1080)
+    )
+    monkeypatch.setattr(
+        login_module.win32, "find_game_canvas", lambda _hwnd: (1, -1819, 13, 956, 628)
+    )
+    monkeypatch.setattr(
+        login_module.win32, "get_client_rect", lambda _hwnd: (-1824, -20, 1005, 855)
+    )
+    frame = np.full((684, 804, 3), 75, np.uint8)
+    frame[27:530, 4:769] = YELLOW
+    handler = LoginHandler(
+        123,
+        mouse=FakeMouse(),
+        feed=FakeFeed(),
+        capture=FakeCapture(["in_game"]),
+        guard=lambda: True,
+    )
+    snap = FeedSnapshot(
+        timestamp=time.time(),
+        game_state="LOGGED_IN",
+        canvas_w=765,
+        canvas_h=503,
+        canvas_screen=(-1839, -5),
+        player=FeedPlayer(name="Test"),
+    )
+    geometry = handler._canvas_geometry(frame, snap)
+    assert geometry == (-1839, -5, 765, 503)
+    view = login_module.shared_canvas_view(frame, geometry, 123)
+    assert view.shape[:2] == (503, 765)
+    assert detect_auth_state(view, geometry[2]) == "in_game"
 
 
 def test_login_flow_clicks_play_now_then_lobby_and_reaches_game() -> None:

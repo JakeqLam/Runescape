@@ -28,7 +28,10 @@ CLICK_RATIOS = {
 REGIONS = {
     "play_button": (0.36, 0.46, 0.64, 0.59),
     "lobby_button": (0.35, 0.60, 0.65, 0.77),
+    # Resizable layout anchors the red logout button near the bottom-right;
+    # fixed-classic places the same panel higher above the chatbox.
     "logout_button": (0.74, 0.80, 0.96, 0.93),
+    "logout_button_fixed": (0.74, 0.63, 0.94, 0.82),
     "welcome": (0.27, 0.31, 0.70, 0.42),
 }
 
@@ -165,8 +168,11 @@ def _auth_state_from_features(features: dict[str, Any]) -> str:
     play = features["play_button"]
     lobby = features["lobby_button"]
     logout = features["logout_button"]
+    logout_fixed = features.get("logout_button_fixed", logout)
     welcome = features["welcome"]
-    if logout["red"] >= 0.20 and logout["white"] >= 0.015:
+    if (logout["red"] >= 0.20 and logout["white"] >= 0.015) or (
+        logout_fixed["red"] >= 0.20 and logout_fixed["white"] >= 0.015
+    ):
         return "logout_panel"
     if lobby["red"] >= 0.45:
         return "lobby"
@@ -176,8 +182,14 @@ def _auth_state_from_features(features: dict[str, Any]) -> str:
             if welcome["yellow"] >= 0.0003 or play["yellow"] >= 0.005
             else "disconnected"
         )
-    if logout["red"] < 0.05 and (
-        play["yellow"] >= 0.08 or lobby["yellow"] >= 0.08 or welcome["yellow"] >= 0.08
+    if (
+        logout["red"] < 0.05
+        and logout_fixed["red"] < 0.05
+        and (
+            play["yellow"] >= 0.08
+            or lobby["yellow"] >= 0.08
+            or welcome["yellow"] >= 0.08
+        )
     ):
         return "in_game"
     if (
@@ -185,6 +197,7 @@ def _auth_state_from_features(features: dict[str, Any]) -> str:
         and play["red"] < 0.05
         and lobby["red"] < 0.05
         and logout["red"] < 0.05
+        and logout_fixed["red"] < 0.05
         and play["yellow"] >= 0.01
         and play["white"] < 0.01
         and lobby["white"] >= 0.05
@@ -447,8 +460,30 @@ def canvas_geometry(
             canvas = win32.find_game_canvas(int(hwnd))
         except Exception:  # noqa: BLE001 - best-effort geometry lookup
             canvas = None
-        if canvas is not None and 0 < canvas[3] <= frame_w and 0 < canvas[4] <= frame_h:
-            return int(canvas[1]), int(canvas[2]), int(canvas[3]), int(canvas[4])
+        if canvas is not None:
+            left, top, width, height = win32.capture_space_rect(
+                int(hwnd), (canvas[1], canvas[2], canvas[3], canvas[4])
+            )
+            if 0 < width <= frame_w and 0 < height <= frame_h:
+                if (
+                    snapshot is not None
+                    and getattr(snapshot, "canvas_screen", None) is not None
+                    and 0 < int(getattr(snapshot, "canvas_w", 0) or 0) <= frame_w
+                    and 0 < int(getattr(snapshot, "canvas_h", 0) or 0) <= frame_h
+                    and abs(left - int(snapshot.canvas_screen[0])) <= 3
+                    and abs(top - int(snapshot.canvas_screen[1])) <= 3
+                    and abs(width - int(snapshot.canvas_w)) <= 3
+                    and abs(height - int(snapshot.canvas_h)) <= 3
+                ):
+                    # Same canvas, but the feed carries the exact logical size
+                    # (avoids a 1 px DPI rounding difference in physical rects).
+                    return (
+                        int(snapshot.canvas_screen[0]),
+                        int(snapshot.canvas_screen[1]),
+                        int(snapshot.canvas_w),
+                        int(snapshot.canvas_h),
+                    )
+                return int(left), int(top), int(width), int(height)
     if (
         snapshot is not None
         and getattr(snapshot, "canvas_screen", None) is not None
@@ -467,9 +502,10 @@ def canvas_geometry(
         except Exception:  # noqa: BLE001 - best-effort geometry lookup
             rect = None
         if rect is not None:
+            frame_origin = win32.capture_space_rect(int(hwnd), rect)
             return (
-                int(rect[0]),
-                int(rect[1]),
+                int(frame_origin[0]),
+                int(frame_origin[1]),
                 detect_canvas_width(frame),
                 frame_h,
             )
@@ -492,8 +528,9 @@ def canvas_view(
         except Exception:  # noqa: BLE001 - offline tests / fake hwnd
             rect = None
         if rect is not None:
-            local_x -= int(rect[0])
-            local_y -= int(rect[1])
+            frame_origin = win32.capture_space_rect(int(hwnd), rect)
+            local_x -= int(frame_origin[0])
+            local_y -= int(frame_origin[1])
     frame_h, frame_w = int(frame.shape[0]), int(frame.shape[1])
     if (
         width > 0

@@ -337,7 +337,10 @@ def parse_snapshot(data: object) -> FeedSnapshot | None:
         return None
     screen_x = _int(canvas.get("screen_x"), -1)
     screen_y = _int(canvas.get("screen_y"), -1)
-    canvas_screen = (screen_x, screen_y) if screen_x >= 0 and screen_y >= 0 else None
+    # Negative coordinates are valid on monitors left of / above the primary;
+    # the plugin writes (-1, -1) only when the canvas screen position is unavailable.
+    has_canvas_screen = not (screen_x == -1 and screen_y == -1)
+    canvas_screen = (screen_x, screen_y) if has_canvas_screen else None
     raw_camera_pitch = canvas.get("camera_pitch")
     raw_camera_yaw = canvas.get("camera_yaw")
     camera_pitch = _int(raw_camera_pitch) if raw_camera_pitch is not None else None

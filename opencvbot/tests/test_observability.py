@@ -763,12 +763,19 @@ while True:
                 >= 3
             )
         )
-        _wait_until(
-            lambda: (
-                sum(p.stat().st_size for p in (tmp_path / "logs").glob("app.log*"))
-                >= 500
-            )
-        )
+
+        def log_bytes() -> int:
+            total = 0
+            for path in (tmp_path / "logs").glob("app.log*"):
+                try:
+                    total += path.stat().st_size
+                except FileNotFoundError:
+                    # Workers continuously rotate the logs; a shard can move
+                    # between glob() and stat().
+                    continue
+            return total
+
+        _wait_until(lambda: log_bytes() >= 500)
         snapshots = [
             s
             for s in list_run_statuses(tmp_path, check_process=False)
@@ -789,22 +796,43 @@ while True:
             assert run_file.exists()
             assert read_status(run_file) is not None
 
-        log_files = sorted((tmp_path / "logs").glob("app.log*"))
-        assert 1 <= len(log_files) <= 3
         line_re = re.compile(
             r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z "
             r"(?:INFO  |WARNING |ERROR )worker-[A-Z]: .+$"
         )
-        all_text = ""
-        marker_lines = 0
-        for path in log_files:
-            assert path.stat().st_size <= 350
-            text = path.read_text(encoding="utf-8")
-            all_text += text
-            for line in text.splitlines():
-                assert line_re.match(line), repr(line)
-                if "log-marker-" in line:
-                    marker_lines += 1
+        # Workers are still writing and rotating app.log while we inspect it;
+        # retry if a shard rotates away or briefly exceeds the rotation limit
+        # because our read blocked its rename on Windows.
+        deadline = time.monotonic() + 5.0
+        last_problem = "no log data"
+        while True:
+            log_files = sorted((tmp_path / "logs").glob("app.log*"))
+            all_text = ""
+            marker_lines = 0
+            retry = False
+            try:
+                for path in log_files:
+                    data = path.read_bytes()
+                    if len(data) > 350:
+                        raise ValueError(f"transient shard size {len(data)}")
+                    text = data.decode("utf-8")
+                    all_text += text
+                    for line in text.splitlines():
+                        if not line_re.match(line):
+                            raise ValueError(f"transient partial line {line!r}")
+                        if "log-marker-" in line:
+                            marker_lines += 1
+            except (FileNotFoundError, ValueError) as exc:
+                last_problem = repr(exc)
+                retry = True
+            if not retry:
+                assert 1 <= len(log_files) <= 3
+                break
+            if time.monotonic() >= deadline:
+                raise AssertionError(
+                    f"log shards kept rotating during read: {last_problem}"
+                )
+            time.sleep(0.02)
         assert marker_lines >= 3
         assert "LEAKVALUE" not in all_text
         assert "[REDACTED]" in all_text

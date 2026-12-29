@@ -106,10 +106,11 @@ _RESIZABLE_MINIMAP_PX = (110, 110, 82)
 #: canvas top/right edges.  Measuring against the canvas avoids being shifted
 #: by the right sidebar width.
 _RESIZABLE_MINIMAP_CANVAS_MARGIN = 83
-#: Fixed - Classic 765x503 minimap geometry, fitted from Target Lens NPC
-#: minimap coordinates (centre ~642,83; 2 px per world tile) and the on-screen
-#: map disc (~70 px radius).
-_FIXED_MINIMAP_FRACTIONS = (0.840, 0.164, 0.092)
+#: Fixed - Classic 765x503 minimap geometry, fitted live from Target Lens NPC
+#: minimap coordinates (centre ~639,82, residual <1 px; 4 px per world tile,
+#: because the fixed-classic minimap is 2x more zoomed than resizable) and
+#: the on-screen map disc (~70 px radius).
+_FIXED_MINIMAP_FRACTIONS = (0.835, 0.163, 0.092)
 
 
 @dataclass(frozen=True)
@@ -216,10 +217,14 @@ def frame_canvas_rect(
             canvas = None
             client = None
         if canvas is not None and client is not None:
-            x = int(canvas[1]) - int(client[0])
-            y = int(canvas[2]) - int(client[1])
-            width = int(canvas[3])
-            height = int(canvas[4])
+            canvas_rect = win32.capture_space_rect(
+                int(hwnd), (canvas[1], canvas[2], canvas[3], canvas[4])
+            )
+            client_rect = win32.capture_space_rect(int(hwnd), client)
+            x = int(canvas_rect[0]) - int(client_rect[0])
+            y = int(canvas_rect[1]) - int(client_rect[1])
+            width = int(canvas_rect[2])
+            height = int(canvas_rect[3])
             if (
                 x >= 0
                 and y >= 0

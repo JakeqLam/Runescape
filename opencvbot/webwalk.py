@@ -8,9 +8,10 @@ minimap clicks toward real world waypoints:
   decoded once and searched with A*;
 * a route starts at the player's current world tile and ends at the requested
   world tile, with intermediate web nodes every few tiles;
-* each click is placed on the minimap toward a point a few tiles ahead along
-  the route, rotated by the live camera yaw and scaled to the resizable
-  minimap zoom;
+* each click is placed near the minimap edge toward a far point along the
+  route, rotated by the live camera yaw and scaled to the resizable minimap
+  zoom, so one click covers a long human-like walking stretch instead of many
+  short clicks;
 * progress is measured against the route itself (not frame jitter).  When the
   player stops making progress next to a closed gate/door exported by the
   plugin, the walker waits for the object cache to refresh, clicks the door
@@ -51,15 +52,20 @@ _MAP_X_OFFSET = 4607.5
 _MAP_Y_OFFSET = 16447.5
 _MAP_PX_PER_TILE = 4.0
 
-#: Resizable RuneLite minimap zoom measured live by matching the fresh minimap
-#: frame against the world map: 2.025 px/tile (2 px/tile), minimap circle
-#: radius ~63 px, rotated by camera_yaw.  (The layout radius 82 includes the
-#: surrounding orbs/compass, not the clickable map disc.)
+#: Minimap zoom in pixels per world tile.  Fixed - Classic is 2x more zoomed
+#: than resizable; verified live against Target Lens NPC minimap positions
+#: (fixed: 4.01 px/tile, centre 639,82) and a direct click-displacement test.
 _PX_PER_TILE_RESIZABLE = 2.0
-_PX_PER_TILE_FIXED = 2.0
+_PX_PER_TILE_FIXED = 4.0
 _MINIMAP_RADIUS_RESIZABLE = 63.0
-_MINIMAP_RADIUS_FIXED = 68.0
+_MINIMAP_RADIUS_FIXED = 70.0
 _YAW_UNITS = 16384.0
+
+#: Human-like minimap click cadence: always aim well past the minimap edge so
+#: each click lands as close to the edge as the map disc allows (maximizing
+#: walking distance per click), with a small random route lookahead.
+_LOOKAHEAD_TILES = (36.0, 48.0)
+_TARGET_REACHED_TILES = 1.2
 
 
 @functools.lru_cache(maxsize=2)
@@ -338,6 +344,35 @@ def _blocked_route_point(
     return None
 
 
+def _route_clear_of_blocked(
+    tile_reachable: Callable[[float, float], bool | None] | None,
+    start_xy: tuple[float, float],
+    route: list[tuple[float, float]],
+) -> bool:
+    """True when nearby route segments do not cross a blocked tile.
+
+    Graph nodes can lie on reachable tiles while the straight edge between
+    them cuts through a closed fence; only reject segments inside the local
+    reachability trust radius so routes far outside the loaded scene still
+    follow the guide graph normally.
+    """
+    if tile_reachable is None or len(route) < 2:
+        return True
+    local = _local_reachability(tile_reachable, start_xy)
+    previous = route[0]
+    for point in route[1:]:
+        span = math.hypot(point[0] - previous[0], point[1] - previous[1])
+        steps = max(1, math.ceil(span / 0.35))
+        for step in range(1, steps + 1):
+            fraction = step / steps
+            sx = previous[0] + (point[0] - previous[0]) * fraction
+            sy = previous[1] + (point[1] - previous[1]) * fraction
+            if local(sx, sy) is False:
+                return False
+        previous = point
+    return True
+
+
 def _gate_detour_route(
     start: tuple[float, float],
     goal: tuple[float, float],
@@ -414,7 +449,7 @@ def _gate_detour_route(
             guide_distance = math.hypot(
                 gate[0] - blocked_point[0], gate[1] - blocked_point[1]
             )
-            if guide_distance > 28.0:
+            if guide_distance > 42.0:
                 continue
         elif guide_segments:
             guide_distance = min(
@@ -437,11 +472,13 @@ def _gate_detour_route(
                 node_xy,
                 blocked,
                 tile_reachable=gate_reachable,
-                rng=rng,
+                rng=None,
             )
             if len(route) < 3:
                 continue
             if math.hypot(route[-1][0] - node_xy[0], route[-1][1] - node_xy[1]) > 1.0:
+                continue
+            if not _route_clear_of_blocked(gate_reachable, start, route):
                 continue
             # Fence/wall gates are the intended exits from pens and fields;
             # house/farm doors often sit near the same blocked route point
@@ -550,6 +587,23 @@ def _line_reachable(
     return True
 
 
+def minimap_px_per_tile(
+    width: int,
+    height: int,
+    layout: str = "auto",
+    *,
+    canvas_offset: tuple[int, int] | None = None,
+    canvas_size: tuple[int, int] | None = None,
+) -> float:
+    """Minimap pixels per world tile for the resolved layout."""
+    resolved = resolve_layout(width, height, layout).name
+    if canvas_offset is not None and canvas_size is not None:
+        canvas_w, canvas_h = int(canvas_size[0]), int(canvas_size[1])
+        if canvas_w > 0 and canvas_h > 0 and str(layout).lower() == "auto":
+            resolved = resolve_layout(canvas_w, canvas_h, "auto").name
+    return _PX_PER_TILE_FIXED if resolved == "fixed" else _PX_PER_TILE_RESIZABLE
+
+
 def minimap_click_point(
     player_xy: tuple[float, float],
     target_xy: tuple[float, float],
@@ -558,7 +612,7 @@ def minimap_click_point(
     height: int,
     *,
     layout: str = "auto",
-    max_fraction: float = 0.86,
+    max_fraction: float = 0.96,
     canvas_offset: tuple[int, int] | None = None,
     canvas_size: tuple[int, int] | None = None,
 ) -> tuple[int, int]:
@@ -629,7 +683,7 @@ def _lookahead_target(
     wy: float,
     *,
     min_ahead: float = 3.0,
-    limit: float = 26.0,
+    limit: float = 48.0,
 ) -> tuple[tuple[float, float], int]:
     """Pick a walkable route waypoint ahead of the player and new idx."""
     idx = max(1, min(idx, len(route) - 1))
@@ -855,6 +909,7 @@ def walk_to(
     tolerance: float = 2.0,
     open_doors: bool = True,
     rng: random.Random | None = None,
+    rotate_towards: Callable[[float, float], bool] | None = None,
 ) -> bool:
     """Walk to ``goal_xy`` (world tiles) using minimap clicks and live feedback.
 
@@ -954,6 +1009,45 @@ def walk_to(
                     exclude=tried_gates,
                     require_blocked_point=True,
                 )
+            if detour is None:
+                # The unconstrained guide may cut through a closed pen/fence
+                # while an open gate/route exists.  Check the guide's first
+                # local segment; if it is blocked, prefer a reachable
+                # gate/door exit or a locally filtered route instead of
+                # blindly clicking through the fence.
+                guide, _guide_node = _best_route(
+                    start_xy,
+                    goal_xy,
+                    blocked,
+                    tile_reachable=None,
+                    rng=rng,
+                )
+                if (
+                    guide
+                    and _blocked_route_point(raw, start_xy, list(guide[1:5]))
+                    is not None
+                ):
+                    filtered, _used = _best_route(
+                        start_xy,
+                        goal_xy,
+                        blocked,
+                        tile_reachable=reachable_fn,
+                        rng=rng,
+                    )
+                    if filtered:
+                        gate_detour = None
+                        grid_unverified = False
+                        return filtered
+                    detour = _gate_detour_route(
+                        start_xy,
+                        goal_xy,
+                        snapshot=snap,
+                        blocked=blocked,
+                        tile_reachable=reachable_fn,
+                        rng=rng,
+                        exclude=tried_gates,
+                        require_blocked_point=False,
+                    )
             if detour is not None:
                 gate_xy, gr = detour
                 gate_detour = gate_xy
@@ -1118,6 +1212,7 @@ def walk_to(
     last_moved_at = last_progress_at
     last_seen_xy = current_xy
     active_target: tuple[float, float] | None = None
+    stall_retries = 0
     door_attempts = 0
     last_skip_at = 0.0
     last_log_at = 0.0
@@ -1160,6 +1255,7 @@ def walk_to(
         if math.hypot(wx - last_seen_xy[0], wy - last_seen_xy[1]) >= 0.4:
             last_seen_xy = (wx, wy)
             last_moved_at = now
+            stall_retries = 0
         reach = getattr(snapshot, "reach", None)
         raw_reachable = getattr(reach, "tile_reachable", None)
         grid_goal = (
@@ -1234,6 +1330,41 @@ def walk_to(
             log(
                 f"webwalk: opening gate/door near ({wx:.0f},{wy:.0f}) to continue route"
             )
+            if rotate_towards is not None:
+                gate_snapshot = read_feed()
+                gate_object = None
+                if gate_snapshot is not None and getattr(
+                    gate_snapshot, "logged_in", False
+                ):
+                    for obj in getattr(gate_snapshot, "objects", ()) or ():
+                        if not getattr(obj, "reachable", False) or not _is_openable(
+                            obj
+                        ):
+                            continue
+                        if (
+                            math.hypot(
+                                float(obj.world_x) - gate_detour[0],
+                                float(obj.world_y) - gate_detour[1],
+                            )
+                            <= 2.0
+                        ):
+                            gate_object = obj
+                            break
+                if (
+                    gate_object is not None
+                    and _object_point(gate_snapshot, gate_object) is None
+                ):
+                    # The gate is nearby but behind the camera; turn toward it
+                    # so Target Lens exports a fresh click point.
+                    try:
+                        rotated_gate = bool(
+                            rotate_towards(gate_object.world_x, gate_object.world_y)
+                        )
+                    except Exception as exc:  # noqa: BLE001 - optional camera turn
+                        rotated_gate = False
+                        log(f"webwalk: camera turn to face gate failed ({exc})")
+                    if rotated_gate and not sleep(0.45):
+                        return False
             clicked = _open_nearby_door(
                 (wx, wy),
                 goal_xy,
@@ -1318,7 +1449,8 @@ def walk_to(
         stopped_short = (
             now - last_moved_at > 1.15
             and active_target is not None
-            and math.hypot(active_target[0] - wx, active_target[1] - wy) > 3.0
+            and math.hypot(active_target[0] - wx, active_target[1] - wy)
+            > _TARGET_REACHED_TILES
         )
         # OSRS pathfinding may briefly walk away from the clicked tile to go
         # around a building/fence, so only treat missing route progress as
@@ -1329,9 +1461,82 @@ def walk_to(
             or (now - last_progress_at > 2.6 and now - last_moved_at > 1.15)
             or now - last_progress_at > 12.0
         )
+        if (
+            stopped_short
+            and active_target is not None
+            and not route_invalid
+            and stall_retries < 2
+        ):
+            # The minimap click may have been ignored/missed (focus, click
+            # timing, UI overlap, or an awkward target pixel).  Before treating
+            # the route as blocked, retry with a closer walkable tile along the
+            # same bearing so the next click is small and unambiguous.
+            tx, ty = active_target
+            dist_target = math.hypot(tx - wx, ty - wy)
+            retry_target: tuple[float, float] | None = None
+            if dist_target > 4.0:
+                for fraction in (0.5, 0.34, 0.25):
+                    px = round(wx + (tx - wx) * fraction)
+                    py = round(wy + (ty - wy) * fraction)
+                    if (px, py) == (round(wx), round(wy)):
+                        continue
+                    if raw_reachable is not None and raw_reachable(px, py) is False:
+                        continue
+                    if raw_reachable is not None and not _line_reachable(
+                        raw_reachable, wx, wy, float(px), float(py)
+                    ):
+                        continue
+                    retry_target = (float(px), float(py))
+                    break
+            if retry_target is not None:
+                retry_offset: tuple[int, int] | None = None
+                retry_size: tuple[int, int] | None = None
+                retry_canvas_screen = getattr(snapshot, "canvas_screen", None)
+                retry_cw = int(getattr(snapshot, "canvas_w", 0) or 0)
+                retry_ch = int(getattr(snapshot, "canvas_h", 0) or 0)
+                if retry_canvas_screen is not None and retry_cw > 0 and retry_ch > 0:
+                    rox = int(retry_canvas_screen[0]) - int(left)
+                    roy = int(retry_canvas_screen[1]) - int(top)
+                    if (
+                        rox >= 0
+                        and roy >= 0
+                        and rox + retry_cw <= width
+                        and roy + retry_ch <= height
+                    ):
+                        retry_offset = (rox, roy)
+                        retry_size = (retry_cw, retry_ch)
+                try:
+                    retry_x, retry_y = minimap_click_point(
+                        (wx, wy),
+                        retry_target,
+                        yaw,
+                        width,
+                        height,
+                        layout=layout,
+                        canvas_offset=retry_offset,
+                        canvas_size=retry_size,
+                    )
+                except ValueError as exc:
+                    log(f"webwalk: {exc}")
+                    return False
+                stall_retries += 1
+                log(
+                    "webwalk: minimap click did not move the player - retrying "
+                    f"closer to ({retry_target[0]:.0f},{retry_target[1]:.0f})"
+                )
+                if mouse.click(int(left + retry_x), int(top + retry_y)):
+                    active_target = retry_target
+                    last_click_at = time.monotonic()
+                    last_moved_at = last_click_at
+                    continue
         if route_invalid or stalled:
             failed_target = active_target
             active_target = None
+            stall_retries = 0
+            if gate_detour is not None:
+                # This gate detour could not be walked cleanly; do not pick
+                # the same gate again on the next replan.
+                tried_gates.add((round(gate_detour[0]), round(gate_detour[1])))
             near_door = any(
                 getattr(obj, "reachable", True)
                 and _is_openable(obj)
@@ -1481,14 +1686,15 @@ def walk_to(
             last_moved_at = last_progress_at
             last_click_at = 0.0
             active_target = None
+            stall_retries = 0
             continue
         # A click sends the client walking to the chosen far waypoint; do not
         # click again while the character is still making progress toward it.
-        # This keeps mouse activity natural (one minimap click per ~15-25
-        # tiles) instead of resetting the path every second.
+        # This keeps mouse activity natural (one long minimap click per
+        # ~25-30 tiles) instead of resetting the path every second.
         if active_target is not None:
             to_target = math.hypot(active_target[0] - wx, active_target[1] - wy)
-            if to_target <= 3.0:
+            if to_target <= _TARGET_REACHED_TILES:
                 active_target = None
             else:
                 time.sleep(rng.uniform(0.045, 0.095))
@@ -1498,7 +1704,7 @@ def walk_to(
             continue
         prev_idx = idx
         target, idx = _lookahead_target(
-            route, idx, wx, wy, limit=rng.uniform(20.0, 26.5)
+            route, idx, wx, wy, limit=rng.uniform(*_LOOKAHEAD_TILES)
         )
         # idx now tracks the clicked lookahead target itself so remaining/
         # progress and fresh-reach checks do not keep measuring against
@@ -1519,6 +1725,13 @@ def walk_to(
             ):
                 canvas_offset = (ox, oy)
                 canvas_size = (canvas_w, canvas_h)
+        px_per_tile = minimap_px_per_tile(
+            width,
+            height,
+            layout,
+            canvas_offset=canvas_offset,
+            canvas_size=canvas_size,
+        )
         # Pick a lookahead target that is safe to click on the minimap:
         # * snap to a walkable tile centre instead of the raw map coordinate
         #   (the final bank point sits near a wall boundary);
@@ -1532,22 +1745,21 @@ def walk_to(
         center_y: float | None = None
         click_x: int | None = None
         click_y: int | None = None
+        try:
+            center_x, center_y = minimap_click_point(
+                (wx, wy),
+                (wx, wy),
+                yaw,
+                width,
+                height,
+                layout=layout,
+                canvas_offset=canvas_offset,
+                canvas_size=canvas_size,
+            )
+        except ValueError as exc:
+            log(f"webwalk: {exc}")
+            return False
         if raw_reach is not None:
-            try:
-                ccx, ccy = minimap_click_point(
-                    (wx, wy),
-                    (wx, wy),
-                    yaw,
-                    width,
-                    height,
-                    layout=layout,
-                    canvas_offset=canvas_offset,
-                    canvas_size=canvas_size,
-                )
-            except ValueError as exc:
-                log(f"webwalk: {exc}")
-                return False
-            center_x, center_y = ccx, ccy
             chosen: tuple[int, tuple[float, float], int, int] | None = None
             fallback: tuple[int, tuple[float, float], int, int] | None = None
             lowest = max(1, min(prev_idx, idx))
@@ -1571,7 +1783,14 @@ def walk_to(
                 except ValueError:
                     continue
                 hit = _minimap_clicked_tile(
-                    base_x, base_y, center_x, center_y, wx, wy, yaw
+                    base_x,
+                    base_y,
+                    center_x,
+                    center_y,
+                    wx,
+                    wy,
+                    yaw,
+                    px_per_tile=px_per_tile,
                 )
                 if raw_reach(hit[0], hit[1]) is False:
                     continue
@@ -1615,9 +1834,22 @@ def walk_to(
         # the circular minimap, so do not nudge it toward the centre.
         if now - last_log_at > 8.0:
             last_log_at = now
+            clicked_distance = target_distance
+            if center_x is not None and center_y is not None:
+                clicked_tx, clicked_ty = _minimap_clicked_tile(
+                    click_x,
+                    click_y,
+                    center_x,
+                    center_y,
+                    wx,
+                    wy,
+                    yaw,
+                    px_per_tile=px_per_tile,
+                )
+                clicked_distance = math.hypot(clicked_tx - wx, clicked_ty - wy)
             log(
                 f"webwalk: ({wx:.0f},{wy:.0f}) -> goal {dist_goal:.0f} tiles "
-                f"(clicking {target_distance:.0f} tiles ahead along route, "
+                f"(clicking {clicked_distance:.0f} tiles ahead along route, "
                 f"remaining {remaining:.0f})"
             )
         # Small pixel jitter so repeated clicks do not land on the exact same
@@ -1634,14 +1866,32 @@ def walk_to(
                 wx,
                 wy,
                 yaw,
+                px_per_tile=px_per_tile,
             )
             if raw_reach(hit[0], hit[1]) is not True:
                 jitter_x = 0
                 jitter_y = 0
         click_x += jitter_x
         click_y += jitter_y
-        mouse.click(int(left + click_x), int(top + click_y))
+        if not mouse.click(int(left + click_x), int(top + click_y)):
+            log("webwalk: minimap click was not sent - retrying")
+            time.sleep(rng.uniform(0.10, 0.18))
+            continue
         active_target = target
+        if center_x is not None and center_y is not None:
+            clicked_tx, clicked_ty = _minimap_clicked_tile(
+                click_x,
+                click_y,
+                center_x,
+                center_y,
+                wx,
+                wy,
+                yaw,
+                px_per_tile=px_per_tile,
+            )
+            if math.hypot(clicked_tx - wx, clicked_ty - wy) >= 1.0:
+                active_target = (float(clicked_tx), float(clicked_ty))
+        stall_retries = 0
         last_click_at = time.monotonic()
         last_moved_at = last_click_at
         min_click_gap = rng.uniform(0.30, 0.55)

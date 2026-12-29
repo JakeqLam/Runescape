@@ -87,6 +87,82 @@ def test_normalize_frame_downscales_stretched_canvas_to_logical_layout(monkeypat
     assert int(normalized[100, 1100].sum()) == 0
 
 
+def test_dpi_aware_process_normalizes_virtualized_runelite_geometry(monkeypatch):
+    # RuneLite is DPI-unaware (feed coordinates are virtualized by 1.25) while
+    # this process is per-monitor DPI aware (Win32 rectangles are physical).
+    snapshot = FeedSnapshot(
+        timestamp=time.time(),
+        game_state="LOGGED_IN",
+        canvas_w=765,
+        canvas_h=503,
+        canvas_screen=(735, 44),
+        is_resized=False,
+    )
+
+    class FakeFeed:
+        def read(self) -> FeedSnapshot:
+            return snapshot
+
+    monkeypatch.setattr(win32, "capture_raster_scale", lambda _hwnd: 0.8)
+    monkeypatch.setattr(win32, "monitor_rect", lambda _hwnd: (0, 0, 1920, 1080))
+    monkeypatch.setattr(
+        win32, "find_game_canvas", lambda _hwnd: (1234, 919, 55, 956, 628)
+    )
+    monkeypatch.setattr(win32, "get_client_rect", lambda _hwnd: (914, 21, 1005, 855))
+    transform = CanvasTransform(1, FakeFeed())
+    assert transform.logical_client_rect((914, 21, 1005, 855)) == (
+        731,
+        17,
+        804,
+        684,
+    )
+    assert transform.logical_to_screen(735, 44) == (919, 55)
+    frame = np.zeros((684, 804, 3), dtype=np.uint8)
+    frame[27 : 27 + 503, 4 : 4 + 765] = (40, 80, 120)
+    normalized = transform.normalize_frame(frame)
+    assert normalized is not None and normalized.shape == (684, 804, 3)
+    assert tuple(normalized[27 + 10, 4 + 10]) == (40, 80, 120)
+    assert int(normalized[537, 14].sum()) == 0
+
+
+def test_dpi_aware_secondary_monitor_negative_coordinates(monkeypatch):
+    # Left-hand monitor at 125%: virtualized coordinates stay anchored to the
+    # monitor's negative origin, not the desktop (0, 0).
+    snapshot = FeedSnapshot(
+        timestamp=time.time(),
+        game_state="LOGGED_IN",
+        canvas_w=765,
+        canvas_h=503,
+        canvas_screen=(-1839, -5),
+        is_resized=False,
+    )
+
+    class FakeFeed:
+        def read(self) -> FeedSnapshot:
+            return snapshot
+
+    monkeypatch.setattr(win32, "capture_raster_scale", lambda _hwnd: 0.8)
+    monkeypatch.setattr(win32, "monitor_rect", lambda _hwnd: (-1920, -78, 1920, 1080))
+    monkeypatch.setattr(
+        win32, "find_game_canvas", lambda _hwnd: (1234, -1819, 13, 956, 628)
+    )
+    monkeypatch.setattr(win32, "get_client_rect", lambda _hwnd: (-1824, -20, 1005, 855))
+    transform = CanvasTransform(1, FakeFeed())
+    assert transform.logical_client_rect((-1824, -20, 1005, 855)) == (
+        -1843,
+        -32,
+        804,
+        684,
+    )
+    assert transform.logical_to_screen(-1195, 479) == (-1014, 617)
+    assert transform.screen_to_logical(-1014, 617) == (-1195, 479)
+    frame = np.zeros((684, 804, 3), dtype=np.uint8)
+    frame[27:530, 4:769] = (40, 80, 120)
+    normalized = transform.normalize_frame(frame)
+    assert normalized is not None and normalized.shape == (684, 804, 3)
+    assert tuple(normalized[37, 14]) == (40, 80, 120)
+
+
 class _RecordingMouse:
     def __init__(self) -> None:
         self.calls: list[tuple[str, int, int]] = []

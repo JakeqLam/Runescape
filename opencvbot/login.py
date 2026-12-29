@@ -107,16 +107,21 @@ class LoginHandler:
         self.mouse = mouse
         if self.mouse is None:
             if self.background:
-                self.mouse = BackgroundMouse(
+                inner_mouse: Any = BackgroundMouse(
                     self.hwnd, guard=self.guard, rng=self.rng, speed=1.0
                 )
             else:
-                self.mouse = HumanMouse(
+                inner_mouse = HumanMouse(
                     guard=self.guard,
                     rng=self.rng,
                     speed=1.0,
                     policy=self.policy,
                 )
+            # Clicks are computed in logical feed/canvas screen coordinates;
+            # map them to physical pixels for the real input backend.
+            from opencvbot.viewport import CanvasTransform, ScaledMouse
+
+            self.mouse = ScaledMouse(inner_mouse, CanvasTransform(self.hwnd, self.feed))
 
     def _not_stopped(self) -> bool:
         if self.stop_event is not None and self.stop_event.is_set():

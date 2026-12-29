@@ -177,8 +177,15 @@ class BackgroundMouse:
         width, height = self.canvas_size
         sx = max(left, min(left + width - 1, x))
         sy = max(top, min(top + height - 1, y))
+        # DPI-unaware windows on non-primary scaled monitors need their posted
+        # lParam coordinates compensated for the monitor origin; on primary
+        # monitors and non-DPI setups this offset is (0, 0).
+        offset_x, offset_y = win32.post_message_offset(self.canvas_hwnd)
+        posted_x, posted_y = sx + offset_x, sy + offset_y
         ok = bool(
-            _user32.PostMessageW(self.canvas_hwnd, message, wparam, _lparam(sx, sy))
+            _user32.PostMessageW(
+                self.canvas_hwnd, message, wparam, _lparam(posted_x, posted_y)
+            )
         )
         if ok:
             self._pos = (x, y)

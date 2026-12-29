@@ -51,7 +51,7 @@ def test_minimap_geometry_and_event_coordinates() -> None:
     assert (cx, cy, radius) == (1810, 110, 82)
     assert layout.minimap_geometry(1920, 1032, "auto") == (cx, cy, radius)
     assert layout.minimap_geometry(1307, 667, "auto") == (1197, 110, 82)
-    assert layout.minimap_geometry(765, 503, "fixed") == (643, 82, 70)
+    assert layout.minimap_geometry(765, 503, "fixed") == (639, 82, 70)
     with pytest.raises(ValueError):
         layout.minimap_geometry(0, 1032)
     assert macro.event_to_client_point(
