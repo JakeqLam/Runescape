@@ -361,13 +361,17 @@ def test_logout_panel_fixed_classic_layout_is_classified() -> None:
 
 def test_dpi_aware_geometry_maps_physical_canvas_to_logical_frame(monkeypatch) -> None:
     monkeypatch.setattr(login_module.win32, "IS_WINDOWS", True)
+    monkeypatch.setattr(login_module.win32, "dpi_scale", lambda _hwnd=None: 1.25)
+    monkeypatch.setattr(login_module.win32, "window_is_dpi_unaware", lambda _hwnd: True)
     monkeypatch.setattr(
-        login_module.win32, "find_game_canvas", lambda _hwnd: (1, 919, 55, 956, 628)
+        login_module.win32, "monitor_rect", lambda _hwnd: (-1920, -78, 1920, 1080)
     )
     monkeypatch.setattr(
-        login_module.win32, "get_client_rect", lambda _hwnd: (914, 21, 1005, 855)
+        login_module.win32, "find_game_canvas", lambda _hwnd: (1, -1819, 13, 956, 628)
     )
-    monkeypatch.setattr(login_module.win32, "capture_raster_scale", lambda _hwnd: 0.8)
+    monkeypatch.setattr(
+        login_module.win32, "get_client_rect", lambda _hwnd: (-1824, -20, 1005, 855)
+    )
     frame = np.full((684, 804, 3), 75, np.uint8)
     frame[27:530, 4:769] = YELLOW
     handler = LoginHandler(
@@ -382,11 +386,11 @@ def test_dpi_aware_geometry_maps_physical_canvas_to_logical_frame(monkeypatch) -
         game_state="LOGGED_IN",
         canvas_w=765,
         canvas_h=503,
-        canvas_screen=(735, 44),
+        canvas_screen=(-1839, -5),
         player=FeedPlayer(name="Test"),
     )
     geometry = handler._canvas_geometry(frame, snap)
-    assert geometry == (735, 44, 765, 503)
+    assert geometry == (-1839, -5, 765, 503)
     view = login_module.shared_canvas_view(frame, geometry, 123)
     assert view.shape[:2] == (503, 765)
     assert detect_auth_state(view, geometry[2]) == "in_game"

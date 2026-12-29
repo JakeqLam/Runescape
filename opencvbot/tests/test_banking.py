@@ -730,6 +730,88 @@ def test_lookahead_target_reports_target_waypoint_index() -> None:
     assert target_idx == 3
 
 
+def test_lookahead_supports_longer_humanlike_strides() -> None:
+    route = [(float(x), 0.0) for x in range(0, 81, 10)]
+    target, target_idx = webwalk._lookahead_target(route, 1, 0.0, 0.0, limit=38.0)
+    assert target == (30.0, 0.0)
+    assert target_idx == 3
+
+
+def test_minimap_click_reaches_near_edge_for_long_clicks() -> None:
+    center_x, center_y, _ = minimap_geometry(1282, 785, "auto")
+    far_x, far_y = webwalk.minimap_click_point((0, 0), (0, 60), 0, 1282, 785)
+    distance = ((far_x - center_x) ** 2 + (far_y - center_y) ** 2) ** 0.5
+    # Resizable: radius 63 px * max_fraction 0.96 = 60.5 px (~30 tiles).
+    assert 59.0 <= distance <= 61.5
+    # Fixed - Classic: 4 px/tile, radius 70 * 0.96 = 67.2 px (~17 tiles).
+    assert (
+        webwalk.minimap_px_per_tile(
+            804,
+            684,
+            "fixed",
+            canvas_offset=(4, 27),
+            canvas_size=(765, 503),
+        )
+        == 4.0
+    )
+    fixed_x, fixed_y = webwalk.minimap_click_point(
+        (0, 0),
+        (0, 60),
+        0,
+        804,
+        684,
+        layout="fixed",
+        canvas_offset=(4, 27),
+        canvas_size=(765, 503),
+    )
+    fixed_distance = ((fixed_x - 643) ** 2 + (fixed_y - 109) ** 2) ** 0.5
+    assert 66.0 <= fixed_distance <= 68.5
+
+
+def test_webwalk_sparse_long_route_clicks_far_without_stalling(monkeypatch) -> None:
+    clock = _FakeClock()
+    monkeypatch.setattr(webwalk, "time", clock)
+    monkeypatch.setattr(
+        webwalk,
+        "world_route",
+        lambda start, goal, **_kwargs: [tuple(start), tuple(goal)],
+    )
+    state = {"x": 3250.0, "y": 3268.0}
+    mouse_clicks: list[tuple[int, int]] = []
+
+    class FakeFeed:
+        def read(self) -> FeedSnapshot:
+            return _snapshot(
+                player=_player(round(state["x"]), round(state["y"]), yaw=0),
+                yaw=0,
+            )
+
+    class FakeMouse:
+        def click(self, x: int, y: int, **_kw: object) -> bool:
+            mouse_clicks.append((x, y))
+            center_x, center_y, _ = minimap_geometry(1282, 785, "auto")
+            state["x"] += round((x - center_x) / 2)
+            state["y"] += round(-(y - center_y) / 2)
+            return True
+
+    logs: list[str] = []
+    ok = webwalk.walk_to(
+        (3350.0, 3268.0),
+        mouse=FakeMouse(),
+        get_rect=lambda: (0, 0, 1282, 785),
+        read_feed=FakeFeed().read,
+        stop=lambda: False,
+        sleep=lambda seconds: clock.sleep(seconds) or True,
+        log=logs.append,
+        focus_ok=lambda: True,
+        timeout=120.0,
+        tolerance=2.0,
+    )
+    assert ok is True
+    # ~28 tiles per far minimap click instead of many short/dense waypoints.
+    assert 3 <= len(mouse_clicks) <= 5
+
+
 def test_minimap_click_decodes_back_to_world_tile() -> None:
     # yaw 0, 2 px/tile: 20 px east == 10 tiles east; 20 px up == 10 tiles north.
     assert webwalk._minimap_clicked_tile(120, 80, 100, 100, 10, 20, 0) == (20, 30)
@@ -1294,7 +1376,7 @@ def test_webwalk_route_and_minimap_rotation() -> None:
     )
     assert (canvas_x, canvas_y) == (1164, 90)
     # Fixed - Classic 765x503 canvas inside an 804x534 RuneLite client:
-    # minimap centre is canvas (643, 82), 2 px/tile, click 10 tiles north.
+    # minimap centre is canvas (639, 82), 4 px/tile, click 10 tiles north.
     fixed_x, fixed_y = webwalk.minimap_click_point(
         (0, 0),
         (0, 10),
@@ -1305,7 +1387,7 @@ def test_webwalk_route_and_minimap_rotation() -> None:
         canvas_offset=(4, 27),
         canvas_size=(765, 503),
     )
-    assert (fixed_x, fixed_y) == (647, 89)
+    assert (fixed_x, fixed_y) == (643, 69)
 
 
 def test_webwalk_walk_to_clicks_minimap_and_arrives(monkeypatch) -> None:

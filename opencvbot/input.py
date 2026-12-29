@@ -34,6 +34,7 @@ _MOUSEEVENTF_RIGHTUP = 0x0010
 _MOUSEEVENTF_MIDDLEDOWN = 0x0020
 _MOUSEEVENTF_MIDDLEUP = 0x0040
 _MOUSEEVENTF_ABSOLUTE = 0x8000
+_MOUSEEVENTF_VIRTUALDESK = 0x4000
 _KEYEVENTF_KEYUP = 0x0002
 
 _INPUT_MOUSE = 0
@@ -149,13 +150,33 @@ def _send_key(vk: int, up: bool) -> None:
         raise OSError(ctypes.get_last_error(), "SendInput (keyboard) failed")
 
 
-def move_absolute(x: int, y: int) -> None:
-    """Move the cursor to primary-monitor pixel ``(x, y)``."""
+def virtual_screen_rect() -> tuple[int, int, int, int]:
+    """Virtual desktop ``(left, top, width, height)`` in physical pixels."""
     _require_windows()
-    width, height = screen_size()
-    nx = round(max(0, min(width - 1, x)) * 65535 / max(1, width - 1))
-    ny = round(max(0, min(height - 1, y)) * 65535 / max(1, height - 1))
-    _send_mouse(_MOUSEEVENTF_MOVE | _MOUSEEVENTF_ABSOLUTE, nx, ny)
+    return (
+        int(_user32.GetSystemMetrics(76)),  # SM_XVIRTUALSCREEN
+        int(_user32.GetSystemMetrics(77)),  # SM_YVIRTUALSCREEN
+        int(_user32.GetSystemMetrics(78)),  # SM_CXVIRTUALSCREEN
+        int(_user32.GetSystemMetrics(79)),  # SM_CYVIRTUALSCREEN
+    )
+
+
+def move_absolute(x: int, y: int) -> None:
+    """Move the cursor to a physical desktop pixel on any monitor."""
+    _require_windows()
+    left, top, width, height = virtual_screen_rect()
+    if width <= 0 or height <= 0:
+        width, height = screen_size()
+        left, top = 0, 0
+    clamped_x = max(left, min(left + width - 1, int(x)))
+    clamped_y = max(top, min(top + height - 1, int(y)))
+    nx = round((clamped_x - left) * 65535 / max(1, width - 1))
+    ny = round((clamped_y - top) * 65535 / max(1, height - 1))
+    _send_mouse(
+        _MOUSEEVENTF_MOVE | _MOUSEEVENTF_ABSOLUTE | _MOUSEEVENTF_VIRTUALDESK,
+        nx,
+        ny,
+    )
 
 
 def mouse_down(button: str = "left") -> None:
