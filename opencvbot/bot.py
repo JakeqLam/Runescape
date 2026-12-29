@@ -480,6 +480,7 @@ class GoblinBot:
                 seconds,
                 sleep=self._sleep,
                 background=not self.require_foreground,
+                mouse=getattr(self, "mouse", None),
                 feed=self.feed,
                 rng=self.rng,
                 policy=self.policy,
