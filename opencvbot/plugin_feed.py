@@ -229,6 +229,9 @@ class FeedSnapshot:
     menu_supported: bool = False  # plugin JSON carries the "menu" field
     reach: FeedReach | None = None
     inventory: FeedInventory | None = None
+    quest_npcs: tuple[FeedNpc, ...] | None = None
+    quest_objects: tuple[FeedObject, ...] | None = None
+    tick: int | None = None
 
     @property
     def age(self) -> float:
@@ -238,6 +241,86 @@ class FeedSnapshot:
     @property
     def logged_in(self) -> bool:
         return self.game_state == "LOGGED_IN" and self.player is not None
+
+
+def _parse_npcs(raw_npcs: object) -> tuple[FeedNpc, ...]:
+    npcs: list[FeedNpc] = []
+    if isinstance(raw_npcs, list):
+        for raw in raw_npcs:
+            if not isinstance(raw, dict):
+                continue
+            world = raw.get("world")
+            if not isinstance(world, (list, tuple)) or len(world) < 2:
+                continue
+            actions_raw = raw.get("actions")
+            actions = (
+                tuple(str(action) for action in actions_raw)
+                if isinstance(actions_raw, list)
+                else ()
+            )
+            npcs.append(
+                FeedNpc(
+                    index=_int(raw.get("index"), -1),
+                    npc_id=_int(raw.get("id"), -1),
+                    name=str(raw.get("name", "?")),
+                    combat_level=_int(raw.get("level"), 0),
+                    world_x=_int(world[0]),
+                    world_y=_int(world[1]),
+                    plane=_int(raw.get("plane"), 0),
+                    distance=_int(raw.get("dist"), 0),
+                    health_ratio=_int(raw.get("hp"), -1),
+                    health_scale=_int(raw.get("hps"), -1),
+                    dead=_bool(raw.get("dead")),
+                    targeting_me=_bool(raw.get("targeting_me")),
+                    attackable=_bool(raw.get("attackable")),
+                    actions=actions,
+                    hull=_box(raw.get("hull")),
+                    tile=_point(raw.get("tile")),
+                    hit=_point(raw.get("hit")),
+                    screen_hit=_point(raw.get("screen_hit")),
+                    minimap=_point(raw.get("minimap")),
+                    animation=_int(raw.get("anim"), 0),
+                    category=str(raw.get("category", "")),
+                    reachable=_bool(raw.get("reachable", True)),
+                )
+            )
+    return tuple(npcs)
+
+
+def _parse_objects(raw_objects: object) -> tuple[FeedObject, ...]:
+    objects: list[FeedObject] = []
+    if isinstance(raw_objects, list):
+        for raw in raw_objects:
+            if not isinstance(raw, dict):
+                continue
+            world = raw.get("world")
+            if not isinstance(world, (list, tuple)) or len(world) < 2:
+                continue
+            actions_raw = raw.get("actions")
+            actions = (
+                tuple(str(action) for action in actions_raw)
+                if isinstance(actions_raw, list)
+                else ()
+            )
+            objects.append(
+                FeedObject(
+                    obj_id=_int(raw.get("id"), -1),
+                    name=str(raw.get("name", "?")),
+                    kind=str(raw.get("kind", "game")),
+                    world_x=_int(world[0]),
+                    world_y=_int(world[1]),
+                    plane=_int(raw.get("plane"), 0),
+                    distance=_int(raw.get("dist"), 0),
+                    category=str(raw.get("category", "")),
+                    actions=actions,
+                    hull=_box(raw.get("hull")),
+                    tile=_point(raw.get("tile")),
+                    hit=_point(raw.get("hit")),
+                    screen_hit=_point(raw.get("screen_hit")),
+                    reachable=_bool(raw.get("reachable", True)),
+                )
+            )
+    return tuple(objects)
 
 
 def parse_snapshot(data: object) -> FeedSnapshot | None:
@@ -281,80 +364,14 @@ def parse_snapshot(data: object) -> FeedSnapshot | None:
             targeting_index=targeting_index,
             animation=_int(raw_player.get("anim"), 0),
         )
-    npcs: list[FeedNpc] = []
-    raw_npcs = data.get("npcs")
-    if isinstance(raw_npcs, list):
-        for raw in raw_npcs:
-            if not isinstance(raw, dict):
-                continue
-            world = raw.get("world")
-            if not isinstance(world, (list, tuple)) or len(world) < 2:
-                continue
-            actions_raw = raw.get("actions")
-            actions = (
-                tuple(str(action) for action in actions_raw)
-                if isinstance(actions_raw, list)
-                else ()
-            )
-            npcs.append(
-                FeedNpc(
-                    index=_int(raw.get("index"), -1),
-                    npc_id=_int(raw.get("id"), -1),
-                    name=str(raw.get("name", "?")),
-                    combat_level=_int(raw.get("level"), 0),
-                    world_x=_int(world[0]),
-                    world_y=_int(world[1]),
-                    plane=_int(raw.get("plane"), 0),
-                    distance=_int(raw.get("dist"), 0),
-                    health_ratio=_int(raw.get("hp"), -1),
-                    health_scale=_int(raw.get("hps"), -1),
-                    dead=_bool(raw.get("dead")),
-                    targeting_me=_bool(raw.get("targeting_me")),
-                    attackable=_bool(raw.get("attackable")),
-                    actions=actions,
-                    hull=_box(raw.get("hull")),
-                    tile=_point(raw.get("tile")),
-                    hit=_point(raw.get("hit")),
-                    screen_hit=_point(raw.get("screen_hit")),
-                    minimap=_point(raw.get("minimap")),
-                    animation=_int(raw.get("anim"), 0),
-                    category=str(raw.get("category", "")),
-                    reachable=_bool(raw.get("reachable", True)),
-                )
-            )
-    objects: list[FeedObject] = []
-    raw_objects = data.get("objects")
-    if isinstance(raw_objects, list):
-        for raw in raw_objects:
-            if not isinstance(raw, dict):
-                continue
-            world = raw.get("world")
-            if not isinstance(world, (list, tuple)) or len(world) < 2:
-                continue
-            actions_raw = raw.get("actions")
-            actions = (
-                tuple(str(action) for action in actions_raw)
-                if isinstance(actions_raw, list)
-                else ()
-            )
-            objects.append(
-                FeedObject(
-                    obj_id=_int(raw.get("id"), -1),
-                    name=str(raw.get("name", "?")),
-                    kind=str(raw.get("kind", "game")),
-                    world_x=_int(world[0]),
-                    world_y=_int(world[1]),
-                    plane=_int(raw.get("plane"), 0),
-                    distance=_int(raw.get("dist"), 0),
-                    category=str(raw.get("category", "")),
-                    actions=actions,
-                    hull=_box(raw.get("hull")),
-                    tile=_point(raw.get("tile")),
-                    hit=_point(raw.get("hit")),
-                    screen_hit=_point(raw.get("screen_hit")),
-                    reachable=_bool(raw.get("reachable", True)),
-                )
-            )
+    quest_rows = data.get("quest_npcs")
+    objects = _parse_objects(data.get("objects"))
+    raw_quest_objects = data.get("quest_objects")
+    quest_objects = (
+        _parse_objects(raw_quest_objects)
+        if isinstance(raw_quest_objects, list)
+        else None
+    )
     items: list[FeedItem] = []
     raw_items = data.get("items")
     if isinstance(raw_items, list):
@@ -439,8 +456,11 @@ def parse_snapshot(data: object) -> FeedSnapshot | None:
         canvas_h=canvas_h,
         canvas_screen=canvas_screen,
         player=player,
-        npcs=tuple(npcs),
-        objects=tuple(objects),
+        npcs=_parse_npcs(data.get("npcs")),
+        quest_npcs=_parse_npcs(quest_rows) if isinstance(quest_rows, list) else None,
+        quest_objects=quest_objects,
+        tick=_int(canvas["tick"]) if type(canvas.get("tick")) is int else None,
+        objects=objects,
         items=tuple(items),
         read_at=time.monotonic(),
         camera_pitch=camera_pitch,

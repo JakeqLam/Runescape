@@ -9,9 +9,11 @@ action is recorded with before/after environmental facts for feedback.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import random
 import time
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +22,7 @@ import cv2
 from opencvbot import win32
 from opencvbot.background import BackgroundMouse
 from opencvbot.layout import is_fixed_classic_snapshot
-from opencvbot.plugin_feed import FeedSnapshot, TargetFeed
+from opencvbot.plugin_feed import FeedNpc, FeedSnapshot, TargetFeed
 from opencvbot.webwalk import minimap_click_point
 from tutorialisland.capture import capture_window_frame
 
@@ -95,49 +97,53 @@ def _feed_summary(
 ) -> dict[str, Any]:
     if snapshot is None:
         return {"available": False}
-    objects = []
-    for obj in snapshot.objects:
+
+    def object_summary(obj: Any) -> dict[str, Any]:
         canvas_hit = None
         if obj.screen_hit is not None:
             canvas_hit = [
                 int(obj.screen_hit[0]) - canvas_left,
                 int(obj.screen_hit[1]) - canvas_top,
             ]
-        objects.append(
-            {
-                "name": obj.name,
-                "category": obj.category,
-                "world": [obj.world_x, obj.world_y],
-                "distance": obj.distance,
-                "reachable": bool(obj.reachable),
-                "actions": list(obj.actions),
-                "screen_hit": list(obj.screen_hit) if obj.screen_hit else None,
-                "canvas_hit": canvas_hit,
-                "hull": list(obj.hull) if obj.hull else None,
-            }
-        )
-    npcs = []
-    for npc in snapshot.npcs:
-        canvas_hit = None
-        if npc.screen_hit is not None:
-            canvas_hit = [
-                int(npc.screen_hit[0]) - canvas_left,
-                int(npc.screen_hit[1]) - canvas_top,
-            ]
-        npcs.append(
-            {
-                "name": npc.name,
-                "category": npc.category,
-                "world": [npc.world_x, npc.world_y],
-                "distance": npc.distance,
-                "reachable": bool(npc.reachable),
-                "attackable": bool(npc.attackable),
-                "actions": list(npc.actions),
-                "screen_hit": list(npc.screen_hit) if npc.screen_hit else None,
-                "canvas_hit": canvas_hit,
-                "hull": list(npc.hull) if npc.hull else None,
-            }
-        )
+        return {
+            "name": obj.name,
+            "category": obj.category,
+            "world": [obj.world_x, obj.world_y],
+            "distance": obj.distance,
+            "reachable": bool(obj.reachable),
+            "actions": list(obj.actions),
+            "screen_hit": list(obj.screen_hit) if obj.screen_hit else None,
+            "canvas_hit": canvas_hit,
+            "hull": list(obj.hull) if obj.hull else None,
+        }
+
+    objects = [object_summary(obj) for obj in snapshot.objects]
+
+    def npc_summary(npc: FeedNpc) -> dict[str, Any]:
+        return {
+            "name": npc.name,
+            "index": npc.index,
+            "id": npc.npc_id,
+            "plane": npc.plane,
+            "category": npc.category,
+            "world": [npc.world_x, npc.world_y],
+            "distance": npc.distance,
+            "reachable": bool(npc.reachable),
+            "attackable": bool(npc.attackable),
+            "actions": list(npc.actions),
+            "animation": npc.animation,
+            "minimap": list(npc.minimap) if npc.minimap else None,
+            "screen_hit": list(npc.screen_hit) if npc.screen_hit else None,
+            "canvas_hit": list(npc.hit)
+            if npc.hit
+            else (
+                [npc.screen_hit[0] - canvas_left, npc.screen_hit[1] - canvas_top]
+                if npc.screen_hit
+                else None
+            ),
+            "hull": list(npc.hull) if npc.hull else None,
+        }
+
     player = None
     if snapshot.player is not None:
         player = {
@@ -153,7 +159,24 @@ def _feed_summary(
         "game_state": snapshot.game_state,
         "player": player,
         "objects": objects,
-        "npcs": npcs,
+        "quest_objects": (
+            [object_summary(obj) for obj in snapshot.quest_objects]
+            if snapshot.quest_objects is not None
+            else None
+        ),
+        "npcs": [npc_summary(npc) for npc in snapshot.npcs],
+        "quest_npcs": (
+            [npc_summary(npc) for npc in snapshot.quest_npcs]
+            if snapshot.quest_npcs is not None
+            else None
+        ),
+        "feed_ts": snapshot.timestamp,
+        "tick": snapshot.tick,
+        "logical_canvas": [snapshot.canvas_w, snapshot.canvas_h],
+        "camera_yaw": snapshot.camera_yaw,
+        "camera_pitch": snapshot.camera_pitch,
+        "menu_supported": snapshot.menu_supported,
+        "menu": asdict(snapshot.menu) if snapshot.menu else None,
         "inventory": (
             {"used": snapshot.inventory.used, "slots": snapshot.inventory.slots}
             if snapshot.inventory is not None
@@ -172,7 +195,13 @@ def observe(
     client = _select_client(pid, title_hint)
     if client is None:
         raise RuntimeError(f"no client for pid={pid!r} title={title_hint!r}")
+    capture_started = time.time()
     captured = capture_window_frame(pid=client.pid, full_client=False)
+    capture_finished = time.time()
+    canvas_left, canvas_top, canvas_w, canvas_h = _canvas_origin(client.hwnd)
+    feed = _feed_summary(
+        _read_feed(character or client.character), canvas_left, canvas_top
+    )
     frame = captured["frame"]
     out_dir.mkdir(parents=True, exist_ok=True)
     frame_path = out_dir / "latest.png"
@@ -180,16 +209,20 @@ def observe(
     if not cv2.imwrite(str(frame_path), frame):
         raise RuntimeError(f"could not write screenshot {frame_path}")
     cv2.imwrite(str(grid_path), _draw_grid(frame))
-    canvas_left, canvas_top, canvas_w, canvas_h = _canvas_origin(client.hwnd)
-    feed = _feed_summary(
-        _read_feed(character or client.character), canvas_left, canvas_top
-    )
     return {
         "client": client.to_dict(),
         "session": captured["session_state"].to_dict(),
         "frame": {
             "path": str(frame_path),
             "grid_path": str(grid_path),
+            "capture_started": capture_started,
+            "capture_finished": capture_finished,
+            "pixel_sha256": hashlib.sha256(frame.tobytes()).hexdigest(),
+            "feed_minus_capture_end_ms": (
+                round((feed["feed_ts"] - capture_finished) * 1000, 1)
+                if feed["available"]
+                else None
+            ),
             "width": int(frame.shape[1]),
             "height": int(frame.shape[0]),
         },
@@ -202,6 +235,87 @@ def _append_log(out_dir: Path, entry: dict[str, Any]) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     with (out_dir / "actions.jsonl").open("a", encoding="utf-8", newline="\n") as fh:
         fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
+def record_outcome(
+    out_dir: Path,
+    *,
+    objective: str,
+    before_image: str | Path,
+    after_image: str | Path,
+    crop: tuple[int, int, int, int],
+    expected: str,
+    actual: str,
+    retry: int = 0,
+    human_input: bool = False,
+    evidence: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Record an observed before/after outcome with saved crops and hashes.
+
+    The crop is ``(x, y, width, height)`` in canvas pixels.  Full-frame hashes
+    identify pixels, not intent, so the caller supplies the explicit expected
+    and actual effect, retry count and whether human input was involved.
+    """
+    width, height = int(crop[2]), int(crop[3])
+    if width <= 0 or height <= 0:
+        raise ValueError("crop width/height must be positive")
+    before_full = cv2.imread(str(before_image))
+    after_full = cv2.imread(str(after_image))
+    if before_full is None or after_full is None:
+        raise ValueError("could not read before/after image")
+    x, y = int(crop[0]), int(crop[1])
+    for name, image in (("before", before_full), ("after", after_full)):
+        ih, iw = image.shape[:2]
+        if x < 0 or y < 0 or x + width > iw or y + height > ih:
+            raise ValueError(f"{name} crop outside image bounds")
+
+    stamp = f"{time.time():.6f}"
+    outcome_dir = out_dir / "outcomes"
+    outcome_dir.mkdir(parents=True, exist_ok=True)
+    refs: dict[str, Any] = {}
+    for name, image, source in (
+        ("before", before_full, before_image),
+        ("after", after_full, after_image),
+    ):
+        cut = image[y : y + height, x : x + width]
+        path = outcome_dir / f"{stamp}_{name}.png"
+        if not cv2.imwrite(str(path), cut):
+            raise RuntimeError(f"could not write outcome crop {path}")
+        refs[name] = {
+            "source": str(source),
+            "crop": [x, y, width, height],
+            "path": str(path),
+            "pixel_sha256": hashlib.sha256(cut.tobytes()).hexdigest(),
+            "width": int(cut.shape[1]),
+            "height": int(cut.shape[0]),
+        }
+    entry = {
+        "timestamp": float(stamp),
+        "objective": str(objective),
+        "expected": str(expected),
+        "actual": str(actual),
+        "retry": int(retry),
+        "human_input": bool(human_input),
+        "before": refs["before"],
+        "after": refs["after"],
+        "evidence": evidence or {},
+    }
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with (out_dir / "outcomes.jsonl").open("a", encoding="utf-8", newline="\n") as fh:
+        fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    return entry
+
+
+def observation_ref(obs: dict[str, Any]) -> dict[str, Any]:
+    """Preserve timing and pixel identity even when latest.png is overwritten."""
+    frame, feed = obs["frame"], obs["feed"]
+    return {
+        "pixel_sha256": frame["pixel_sha256"],
+        "capture_finished": frame["capture_finished"],
+        "feed_ts": feed.get("feed_ts"),
+        "tick": feed.get("tick"),
+        "feed_minus_capture_end_ms": frame["feed_minus_capture_end_ms"],
+    }
 
 
 def _click_screen(
@@ -230,6 +344,8 @@ def _click_screen(
         "sent": bool(sent),
         "screen": [int(screen_x), int(screen_y)],
         "canvas_origin_before": before["canvas_origin"],
+        "evidence_before": observation_ref(before),
+        "evidence_after": observation_ref(after),
         "player_before": (before["feed"].get("player") or {}).get("world"),
         "player_after": (after["feed"].get("player") or {}).get("world"),
     }
@@ -382,6 +498,51 @@ def click_minimap_to(
     return result
 
 
+def inspect_npc(snapshot: FeedSnapshot | None, name: str, verb: str) -> dict[str, Any]:
+    """Report text evidence. Menu text alone cannot identify a particular NPC index."""
+    if snapshot is None or snapshot.player is None or not snapshot.logged_in:
+        return {"status": "unavailable"}
+    age = time.time() - snapshot.timestamp
+    if not 0 <= age <= 0.5:
+        return {"status": "stale", "age_s": age}
+    query = name.strip().casefold()
+    candidates = [
+        npc
+        for npc in (*snapshot.npcs, *(snapshot.quest_npcs or ()))
+        if npc.name.strip().casefold() == query
+        and npc.plane == snapshot.player.plane
+        and not npc.dead
+    ]
+    if len(candidates) > 1:
+        status = "ambiguous"
+    elif candidates:
+        status = "candidate"
+    else:
+        status = (
+            "not_observed" if snapshot.quest_npcs is not None else "limited_coverage"
+        )
+    match = None
+    if snapshot.menu:
+        match = any(
+            row.option.strip().casefold() == verb.strip().casefold()
+            and row.target.strip().casefold() == query
+            for row in snapshot.menu.entries
+        )
+    return {
+        "status": status,
+        "quest_export": snapshot.quest_npcs is not None,
+        "age_s": round(age, 3),
+        "feed_ts": snapshot.timestamp,
+        "tick": snapshot.tick,
+        "camera_yaw": snapshot.camera_yaw,
+        "camera_pitch": snapshot.camera_pitch,
+        "logical_canvas": [snapshot.canvas_w, snapshot.canvas_h],
+        "menu_supported": snapshot.menu_supported,
+        "menu_text_match": match,
+        "candidates": [asdict(npc) for npc in candidates],
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pid", type=int, default=40096)
@@ -393,6 +554,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("observe")
+    p_inspect = sub.add_parser("inspect-npc")
+    p_inspect.add_argument("name")
+    p_inspect.add_argument("--verb", default="Talk-to")
     p_canvas = sub.add_parser("click-canvas")
     p_canvas.add_argument("x", type=int)
     p_canvas.add_argument("y", type=int)
@@ -407,9 +571,36 @@ def main(argv: list[str] | None = None) -> int:
     p_mini.add_argument("world_x", type=int)
     p_mini.add_argument("world_y", type=int)
     p_mini.add_argument("--wait", type=float, default=4.0)
+    p_outcome = sub.add_parser("record-outcome")
+    p_outcome.add_argument("--objective", required=True)
+    p_outcome.add_argument("--before", required=True)
+    p_outcome.add_argument("--after", required=True)
+    p_outcome.add_argument(
+        "--crop", nargs=4, type=int, metavar=("X", "Y", "W", "H"), required=True
+    )
+    p_outcome.add_argument("--expected", required=True)
+    p_outcome.add_argument("--actual", required=True)
+    p_outcome.add_argument("--retry", type=int, default=0)
+    p_outcome.add_argument("--human-input", action="store_true")
     args = parser.parse_args(argv)
     out_dir = Path(args.out_dir)
-    if args.command == "observe":
+    if args.command == "record-outcome":
+        result = record_outcome(
+            out_dir,
+            objective=args.objective,
+            before_image=args.before,
+            after_image=args.after,
+            crop=tuple(args.crop),
+            expected=args.expected,
+            actual=args.actual,
+            retry=args.retry,
+            human_input=args.human_input,
+        )
+    elif args.command == "inspect-npc":
+        if not args.character.strip() or args.character.strip() == "?":
+            parser.error("inspect-npc requires a named character")
+        result = inspect_npc(_read_feed(args.character.strip()), args.name, args.verb)
+    elif args.command == "observe":
         result = observe(args.pid, args.title, out_dir, character=args.character)
     elif args.command == "click-canvas":
         result = click_canvas(
