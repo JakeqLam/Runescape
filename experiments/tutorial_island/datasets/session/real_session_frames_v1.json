@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "dataset_id": "ti005_real_session_frames_v1",
+  "version": "1.0.0",
+  "description": "Byte-identical copies of existing real OSRS OpenCVBot client frames used for cross-layout session/world perception evaluation in the self-contained frozen TI-005 benchmark. Real frames, not synthetic.",
+  "provenance": {
+    "kind": "real_repository_client_frames",
+    "source": "Existing opencvbot/tests/fixtures real client captures; no new gameplay input",
+    "annotations_manual": true,
+    "notes": "In-game woodcutting/zoom/minimap frames and real Play Now/legacy login-choice negatives; expected labels record manual verification used by TI-003/TI-005 session checks."
+  },
+  "frames": [
+    {
+      "id": "woodcutting_scene",
+      "path": "woodcutting_scene.jpg",
+      "source_path": "opencvbot/tests/fixtures/woodcutting_scene.jpg",
+      "sha256": "ac67531cc74d49489ea411f57f5f757bf8dba0f11192242736957acf401fd923",
+      "width": 1920,
+      "height": 1032,
+      "expected_logged_in": true,
+      "expected_states": [
+        "in_game"
+      ],
+      "evaluation_role": "existing_real_in_game_fixture"
+    },
+    {
+      "id": "zoom_out_frame",
+      "path": "zoom_out_frame.jpg",
+      "source_path": "opencvbot/tests/fixtures/zoom_out_frame.jpg",
+      "sha256": "3c810ba18c1f78fb4865b94f0869aeab33cb18f30848c44b73c65fb66356b255",
+      "width": 1920,
+      "height": 1032,
+      "expected_logged_in": true,
+      "expected_states": [
+        "in_game"
+      ],
+      "evaluation_role": "existing_real_in_game_fixture"
+    },
+    {
+      "id": "minimap_live",
+      "path": "minimap_live.jpg",
+      "source_path": "opencvbot/tests/fixtures/minimap_live.jpg",
+      "sha256": "80566e05ecaad271e7b1c3c9d5ee27482c218f78b329375628345f95d7c6ce0c",
+      "width": 1307,
+      "height": 667,
+      "expected_logged_in": true,
+      "expected_states": [
+        "in_game"
+      ],
+      "evaluation_role": "existing_real_in_game_fixture"
+    },
+    {
+      "id": "login_play_now_live",
+      "path": "login_play_now_live.png",
+      "source_path": "opencvbot/tests/fixtures/login_play_now_live.png",
+      "sha256": "1f59aae5b52fd0bb8f58b3a08721abc983f126345acec4f169468633c1766ffa",
+      "width": 940,
+      "height": 609,
+      "expected_logged_in": false,
+      "expected_states": [
+        "play_now"
+      ],
+      "evaluation_role": "real_login_negative"
+    },
+    {
+      "id": "login_choice_live",
+      "path": "login_choice_live.png",
+      "source_path": "opencvbot/tests/fixtures/login_choice_live.png",
+      "sha256": "b41f26ee3343aa01bdbd57850c1dc5f25231b16567114f59b0f65950e44218b9",
+      "width": 804,
+      "height": 534,
+      "expected_logged_in": false,
+      "expected_states": [
+        "login_choice"
+      ],
+      "evaluation_role": "real_login_negative"
+    }
+  ]
+}

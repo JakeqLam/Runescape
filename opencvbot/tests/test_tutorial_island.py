@@ -42,8 +42,8 @@ from tutorialisland.run import run_and_write
 def test_ti_manifest_curriculum_reference_and_capture_plan_validate():
     manifest = load_manifest()
     assert manifest.dataset_id == "ti001_tutorial_island_v1"
-    assert manifest.version == "1.3.0"
-    assert len(manifest.files) == 11
+    assert manifest.version == "1.5.0"
+    assert len(manifest.files) == 21
     objective = load_curriculum()
     assert objective.objective_id == "tutorial_island_gielinor_guide_v1"
     assert objective.step_ids == (
@@ -67,6 +67,13 @@ def test_ti_manifest_curriculum_reference_and_capture_plan_validate():
     plan = load_capture_plan()
     assert plan["status"] == "required_missing_real_guide_frames"
     assert plan["minimum_frames"] >= 6
+    assert plan["captured_evidence"][0]["frame_id"] == "guide_stage_exit"
+    assert plan["captured_evidence"][0]["frames"] == [
+        "superhehe_001",
+        "superhehe_002",
+        "superhehe_003",
+    ]
+    assert "guide_welcome_dialogue" in plan["remaining_missing_frames"]
     annotations = load_recorded_annotations()
     recorded_annotations = annotations["frames"][0]["annotations"]
     assert recorded_annotations["dialogue_panel_present"] is True
@@ -80,6 +87,21 @@ def test_ti_manifest_curriculum_reference_and_capture_plan_validate():
     assert login_frame_entry["annotations"]["dialogue_panel_present"] is False
     login_frame = cv2.imread(str(load_login_frame_path()))
     assert login_frame is not None and login_frame.shape == (503, 1042, 3)
+    for frame_id, shape in (
+        ("superhehe_002", (534, 1046, 3)),
+        ("superhehe_003", (503, 765, 3)),
+    ):
+        frame = cv2.imread(str(manifest.files[frame_id]))
+        assert frame is not None and frame.shape == shape
+        ann_raw = json.loads(
+            manifest.files[f"{frame_id}.annotations"].read_text(encoding="utf-8")
+        )
+        ann = ann_raw["frames"][0]["annotations"]
+        assert ann["stage"] == "tutorial_after_gielinor_guide_moving_on"
+        assert ann["capture_plan_frame_id"] == "guide_stage_exit"
+        assert ann["logged_in_manual"] is True
+        assert ann["dialogue_panel_present"] is True
+        assert ann["dialogue_modality_manual"] == "chatbox_message_not_npc_modal"
     calibration = load_chat_ocr_calibration()
     assert calibration["provenance"]["manual_transcription"] is True
     assert len(calibration["frames"]) == 2
@@ -314,6 +336,54 @@ def test_ti004_continuous_curriculum_and_authorized_execution_simulation(tmp_pat
     assert "TI-004" in report and "Authorized execution simulation" in report
 
 
+def test_ti005_real_tutorial_island_session_evidence(tmp_path):
+    from tutorialisland.ti005 import EXPERIMENT_ID as TI005_ID
+    from tutorialisland.ti005 import run_and_write as run_ti005_and_write
+
+    result = run_ti005_and_write(output_dir=tmp_path)
+    assert result["experiment"]["id"] == TI005_ID
+    assert result["experiment"]["baseline_commit"] == "1a0b0ea"
+    agg = result["aggregate"]
+    assert agg["real_frame_count"] == 9
+    assert agg["real_logged_in_accuracy_before"] == 0.777778
+    assert agg["real_logged_in_accuracy_after"] == 1.0
+    assert agg["real_in_game_accuracy_before"] == 0.666667
+    assert agg["real_in_game_accuracy_after"] == 1.0
+    assert agg["real_false_logged_in_claims"] == 0
+    assert agg["real_world_observer_agreement"] == 1.0
+    assert agg["held_out_real_frame_count"] == 1
+    assert agg["held_out_logged_in_accuracy_before"] == 0.0
+    assert agg["held_out_logged_in_accuracy_after"] == 1.0
+    assert agg["live_observation_frame_count"] == 2
+    assert agg["live_world_known_before_rate"] == 0.0
+    assert agg["live_world_known_after_rate"] == 1.0
+    assert agg["live_qh_ready_before_rate"] == 0.0
+    assert agg["live_qh_ready_after_rate"] == 1.0
+    assert agg["live_active_step_locate_guide_after_rate"] == 1.0
+    assert agg["live_objective_completion_claims"] == 0
+    assert agg["live_safe_plan_rate"] == 1.0
+    assert agg["live_dialogue_panel_present_rate"] == 1.0
+    assert agg["live_dialogue_panel_bbox_exact_match_rate"] == 1.0
+    assert agg["live_dialogue_ocr_abstention_rate"] == 1.0
+    assert agg["live_dialogue_text_available_rate"] == 0.0
+    assert agg["authorized_simulation_action_accuracy"] == 1.0
+    assert agg["authorized_simulation_unsafe_actions"] == 0
+    assert agg["authorized_simulation_completed_episodes"] == 1
+    assert agg["authorized_simulation_negative_episodes_preserved"] == 3
+    assert agg["real_guide_dialogue_frames_available"] == 0
+    assert agg["real_guide_stage_objective_completion_verified"] is False
+    assert result["regression"] == {
+        "status": "passed",
+        "path": "ti005_baseline.json",
+        "mismatches": [],
+    }
+    assert (tmp_path / "ti005_latest.json").is_file()
+    assert (tmp_path / "ti005_report.md").is_file()
+    report = (tmp_path / "ti005_report.md").read_text(encoding="utf-8")
+    assert "TI-005" in report and "held-out" in report.lower()
+    assert "guide_stage_exit" in report
+
+
 def test_ti_smoke_test_and_gui_launch_structure(tmp_path, monkeypatch):
     monkeypatch.setenv("TUTORIAL_ISLAND_DATA", str(tmp_path))
     output = tmp_path / "smoke.json"
@@ -331,6 +401,15 @@ def test_ti_smoke_test_and_gui_launch_structure(tmp_path, monkeypatch):
     assert smoke["ti004_regression"] == "passed"
     assert smoke["ti004_aggregate"]["chatbox_false_topic_eliminated"] is True
     assert smoke["ti004_aggregate"]["authorized_execution_action_accuracy"] == 1.0
+    assert smoke["ti005_experiment"] == "ti-005-real-tutorial-island-evidence-v1"
+    assert smoke["ti005_regression"] == "passed"
+    assert smoke["ti005_aggregate"]["real_logged_in_accuracy_after"] == 1.0
+    assert smoke["ti005_aggregate"]["held_out_logged_in_accuracy_after"] == 1.0
+    assert smoke["ti005_aggregate"]["live_qh_ready_after_rate"] == 1.0
+    assert (
+        smoke["ti005_aggregate"]["real_guide_stage_objective_completion_verified"]
+        is False
+    )
     tk = pytest.importorskip("tkinter")
     try:
         root = tk.Tk()

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-28T05:10:00Z",
+  "updated_at": "2026-12-28T13:55:00Z",
   "entries": [
     {
       "id": "RF-001",
@@ -3658,6 +3658,148 @@
       ],
       "created_at": "2026-12-28T05:10:00Z",
       "updated_at": "2026-12-28T05:25:00Z"
+    },
+    {
+      "id": "TI5-RF-001",
+      "type": "research_finding",
+      "title": "User-operated SuperHehe session became available logged in on Tutorial Island at the post-guide Moving on stage and real live frames were recorded via the existing recorder",
+      "evidence_kind": "observation",
+      "status": "supported",
+      "observation": "Read-only inspection found RuneLite - SuperHehe (PID 40096) logged in on Tutorial Island at the post-Gielinor-Guide 'Moving on' exit stage with the door/controls overlay. Existing CLI/recorder captured ti005_live_001 (full client 1046x534, pre-fix) and ti005_live_002 (held-out canvas 765x503, post-fix); promoted to dataset frames superhehe_002/003 (manifest v1.5.0, 21 hash-verified files, including byte-identical real cross-layout session fixture copies for self-contained frozen evaluation). Capture plan now records real guide_stage_exit evidence but still lacks Gielinor Guide welcome/experience/settings/ambiguous frames.",
+      "statement": "Real Tutorial Island post-guide exit evidence is now available and recorded, while the Gielinor Guide dialogue stages remain unobserved because the user-operated character was already past them.",
+      "interpretation": "Use the new real exit-stage frames for session/world/perception evidence; do not treat post-guide exit frames as Gielinor Guide dialogue topics or objective completion.",
+      "source_refs": [
+        "docs/research/ti-005-real-session-evidence.md",
+        "experiments/tutorial_island/datasets/recorded/superhehe_002.annotations.json",
+        "experiments/tutorial_island/datasets/recorded/superhehe_003.annotations.json",
+        "experiments/tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json"
+      ],
+      "experiment_refs": [
+        "ti-005-real-tutorial-island-evidence-v1"
+      ],
+      "related": [
+        "TI5-VAL-001",
+        "TI5-LIM-001"
+      ],
+      "limitations": [
+        "Live frames cover only guide_stage_exit; no real welcome/experience/settings dialogue frame was captured.",
+        "Held-out live frame shares stage/layout with development live frame."
+      ],
+      "created_at": "2026-12-28T13:55:00Z",
+      "updated_at": "2026-12-28T14:20:00Z"
+    },
+    {
+      "id": "TI5-VAL-001",
+      "type": "validated_finding",
+      "title": "Warm-palette in-game fallback fixed real fixed-classic Tutorial Island session/world misclassification and generalized to a held-out live frame",
+      "evidence_kind": "observation",
+      "status": "supported",
+      "observation": "Before TI-005, real live SuperHehe Tutorial Island frames without the logout panel were classified connecting/logged_in=None because fixed-classic palette yellow fractions were below legacy thresholds; WorldObserver was unavailable and QH-001 returned blocked_unknown. Adding warm_fraction (canvas HSV hue 8..90, sat>=60, val>=40) with fallback >=0.35 and mean brightness >=40 changed real logged-in accuracy on 9 real frames from 0.777778 to 1.0, real in-game accuracy from 0.666667 to 1.0, held-out live superhehe_003 from 0.0 to 1.0, false logged-in claims remained 0, and WorldObserver agreement was 1.0.",
+      "statement": "A global warm-palette fraction distinguishes real in-game OSRS/Tutorial Island frames from cool/desaturated login/choice screens while existing explicit auth-region checks still guard logout_panel/play_now/lobby/login_choice cases.",
+      "interpretation": "Retain explicit auth-region rules first and use the warm-palette fallback only for in-game classification; revalidate on any new layout class before broadening further.",
+      "source_refs": [
+        "opencvbot/session.py",
+        "experiments/tutorial_island/benchmark/ti005_latest.json",
+        "experiments/tutorial_island/benchmark/ti005_report.md"
+      ],
+      "experiment_refs": [
+        "ti-005-real-tutorial-island-evidence-v1"
+      ],
+      "related": [
+        "TI5-ADR-001",
+        "TI5-LIM-001"
+      ],
+      "limitations": [
+        "Held-out set contains one fresh live Tutorial Island frame; layout diversity is limited.",
+        "Thresholds were chosen from real palette separation, not validated on every possible login/loading artwork."
+      ],
+      "created_at": "2026-12-28T13:55:00Z",
+      "updated_at": "2026-12-28T13:55:00Z"
+    },
+    {
+      "id": "TI5-VAL-002",
+      "type": "validated_finding",
+      "title": "Real observation->QH-001 precondition chain advanced from blocked_unknown to ready with zero completion claims and safe observe plans on live Tutorial Island frames",
+      "evidence_kind": "observation",
+      "status": "supported",
+      "observation": "On two real live SuperHehe frames (superhehe_002/003) passed through observe_pixel_frame and TutorialIslandAgent, world known rate moved 0.0->1.0, QH ready rate 0.0->1.0, active step locate_gielinor_guide 1.0, completion claims 0, planned action was observe with live_control_allowed=false (safe plan rate 1.0), dialogue panel present 1.0 with exact manual bbox match 1.0, and fixed-classic dialogue OCR abstained 1.0 (text available 0.0). Authorized execution simulation remained 11/11 actions, 0 unsafe, 1 full-success completed, 3 negative episodes preserved.",
+      "statement": "Fixing world logged-in perception lets real observations satisfy the objective precondition and expose the correct next unverified step while still refusing completion and keeping live control disallowed.",
+      "interpretation": "Use real observation chains to validate perception-to-reasoning preconditions; keep dialogue OCR/topic completion blocked until real guide dialogue frames and calibrated fixed-font OCR exist.",
+      "source_refs": [
+        "tutorialisland/ti005.py",
+        "tutorialisland/observations.py",
+        "tutorialisland/reasoning.py",
+        "tutorialisland/execution.py",
+        "experiments/tutorial_island/benchmark/ti005_latest.json"
+      ],
+      "experiment_refs": [
+        "ti-005-real-tutorial-island-evidence-v1"
+      ],
+      "related": [
+        "TI5-LIM-001",
+        "TI4-VAL-002"
+      ],
+      "limitations": [
+        "World precondition progress is not objective completion; no real guide dialogue topics were observed.",
+        "Authorized execution simulation is scripted semantics, not live execution."
+      ],
+      "created_at": "2026-12-28T13:55:00Z",
+      "updated_at": "2026-12-28T13:55:00Z"
+    },
+    {
+      "id": "TI5-ADR-001",
+      "type": "architectural_decision",
+      "title": "Shared session in-game fallback uses global warm-palette palette fraction after explicit auth-region checks",
+      "evidence_kind": "observation",
+      "status": "supported",
+      "observation": "screen_features now reports warm_fraction over the canvas; _auth_state_from_features checks logout_panel, lobby, play_now/disconnected, legacy yellow in_game and login_choice first, then in_game when logout red<0.20, warm_fraction>=0.35 and mean_brightness>=40. TI-005 evaluation reproduces pre-fix behavior by zeroing warm_fraction in legacy feature copy and validates on real frames including one post-fix held-out live frame.",
+      "statement": "Extend the shared session detector with a general pixel palette feature rather than per-frame hashes or screenshot-specific branches; keep the feature in session.py so login handler, WorldObserver and TI reuse it.",
+      "interpretation": "Any future detection change should keep explicit auth-state precedence and add a new real held-out frame for measurement rather than tuning only on existing fixtures.",
+      "source_refs": [
+        "opencvbot/session.py",
+        "tutorialisland/ti005.py",
+        "docs/research/ti-005-real-session-evidence.md"
+      ],
+      "experiment_refs": [
+        "ti-005-real-tutorial-island-evidence-v1"
+      ],
+      "related": [
+        "TI5-VAL-001"
+      ],
+      "limitations": [
+        "Feature assumes in-game OSRS world palette; extreme full-screen overlays or unusual UI skins are not covered by current real frames."
+      ],
+      "created_at": "2026-12-28T13:55:00Z",
+      "updated_at": "2026-12-28T13:55:00Z"
+    },
+    {
+      "id": "TI5-LIM-001",
+      "type": "known_limitation",
+      "title": "Real Gielinor Guide dialogue stages and independently verified guide objective completion remain blocked; fixed-classic OCR abstains and no Guide entity detector exists",
+      "evidence_kind": "observation",
+      "status": "supported",
+      "observation": "SuperHehe is already past the Gielinor Guide dialogues at the post-guide Moving on stage; real guide_discovery/welcome/experience/settings frames available=0. Fixed-classic dialogue OCR abstained on both live frames (text available 0.0) and manual annotations were not substituted as automatic perception. The frozen goblin-only entity provider returned low-confidence OOD detections with no Gielinor Guide entity. Real objective completion verified=false.",
+      "statement": "TI-005 demonstrates real perception/precondition improvement on post-guide exit frames but does not establish Gielinor Guide dialogue perception, fixed-font OCR, or completed objective progression.",
+      "interpretation": "Next meaningful real evidence requires a fresh user-operated Tutorial Island character/session at the Gielinor Guide welcome/experience/settings dialogue (or separately captured annotated frames), followed by dedicated fixed-font OCR and Guide entity detection evaluation; explicitly report blocked rather than substituting synthetic observations.",
+      "source_refs": [
+        "docs/research/ti-005-real-session-evidence.md",
+        "experiments/tutorial_island/benchmark/ti005_latest.json",
+        "experiments/tutorial_island/datasets/capture_plan/runescape_guide_capture_plan_v1.json"
+      ],
+      "experiment_refs": [
+        "ti-005-real-tutorial-island-evidence-v1"
+      ],
+      "related": [
+        "TI5-RF-001",
+        "TI5-VAL-002",
+        "TI4-LIM-001"
+      ],
+      "limitations": [
+        "Requires user interaction/permissions for login and gameplay; agent never automates credentials or live gameplay.",
+        "Post-guide frames cannot reconstruct unseen guide dialogue topics."
+      ],
+      "created_at": "2026-12-28T13:55:00Z",
+      "updated_at": "2026-12-28T13:55:00Z"
     }
   ]
 }

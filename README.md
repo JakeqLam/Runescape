@@ -145,3 +145,4 @@ client open when touching window capture, clicks or hover detection.
 
 - [`docs/research/ti-003-shared-session.md`](docs/research/ti-003-shared-session.md)
 - [`docs/research/ti-004-continuous-curriculum.md`](docs/research/ti-004-continuous-curriculum.md)
+- [`docs/research/ti-005-real-session-evidence.md`](docs/research/ti-005-real-session-evidence.md)

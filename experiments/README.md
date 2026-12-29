@@ -41,6 +41,9 @@ Experiment ledger records QH experiments live locally in `logs/experiments.jsonl
 - TI-004 adds continuous curriculum evaluation (`benchmark/ti004_*`) for
   chatbox-vs-modal false-topic safety and authorized action execution
   simulation; see `../docs/research/ti-004-continuous-curriculum.md`.
+- TI-005 adds real live SuperHehe Tutorial Island evidence and session-state
+  evaluation (`benchmark/ti005_*`; recorded frames `superhehe_002/003`); see
+  `../docs/research/ti-005-real-session-evidence.md`.
 - Tests: `../opencvbot/tests/test_tutorial_island.py`. See `../tutorialisland/README.md` and
   `../docs/research/ti-001-quest-helper-discovery.md`.
 

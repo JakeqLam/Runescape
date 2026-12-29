@@ -1,0 +1,519 @@
+{
+  "schema_version": 1,
+  "experiment": {
+    "id": "ti-005-real-tutorial-island-evidence-v1",
+    "version": "1.0.0",
+    "title": "TI-005 real Tutorial Island session evidence and session-state perception fix",
+    "baseline_commit": "1a0b0ea",
+    "scope": "Real read-only SuperHehe Tutorial Island captures collected through the existing shared session/observation recorder; held-out real frame validation of in-game session detection, real observation->QH-001 precondition progression and safe action planning; authorized execution simulation only for autonomous action tests. No live input."
+  },
+  "real_frames": {
+    "frames": [
+      {
+        "frame_id": "superhehe_001",
+        "evaluation_role": "existing_recorded_real_ti_frame",
+        "width": 1036,
+        "height": 493,
+        "expected_logged_in": true,
+        "expected_states": [
+          "in_game",
+          "logout_panel"
+        ],
+        "warm_fraction": 0.7193,
+        "before": {
+          "visual_state": "logout_panel",
+          "effective_state": "logout_panel",
+          "logged_in": true,
+          "logged_in_correct": true,
+          "state_correct": true
+        },
+        "after": {
+          "visual_state": "logout_panel",
+          "effective_state": "logout_panel",
+          "logged_in": true,
+          "logged_in_correct": true,
+          "state_correct": true,
+          "confidence": 0.8
+        },
+        "world_observer_agreement": true,
+        "world_observer_logged_in": true,
+        "false_logged_in_claim": false
+      },
+      {
+        "frame_id": "superhehe_002",
+        "evaluation_role": "development_live_frame_used_to_identify_in_game_session_gap",
+        "width": 1046,
+        "height": 534,
+        "expected_logged_in": true,
+        "expected_states": [
+          "in_game",
+          "logout_panel"
+        ],
+        "warm_fraction": 0.691,
+        "before": {
+          "visual_state": "connecting",
+          "effective_state": "connecting",
+          "logged_in": null,
+          "logged_in_correct": false,
+          "state_correct": false
+        },
+        "after": {
+          "visual_state": "in_game",
+          "effective_state": "in_game",
+          "logged_in": true,
+          "logged_in_correct": true,
+          "state_correct": true,
+          "confidence": 0.9
+        },
+        "world_observer_agreement": true,
+        "world_observer_logged_in": true,
+        "false_logged_in_claim": false
+      },
+      {
+        "frame_id": "superhehe_003",
+        "evaluation_role": "held_out_real_live_frame_captured_after_ti005_fix",
+        "width": 765,
+        "height": 503,
+        "expected_logged_in": true,
+        "expected_states": [
+          "in_game",
+          "logout_panel"
+        ],
+        "warm_fraction": 0.7319,
+        "before": {
+          "visual_state": "connecting",
+          "effective_state": "connecting",
+          "logged_in": null,
+          "logged_in_correct": false,
+          "state_correct": false
+        },
+        "after": {
+          "visual_state": "in_game",
+          "effective_state": "in_game",
+          "logged_in": true,
+          "logged_in_correct": true,
+          "state_correct": true,
+          "confidence": 0.9
+        },
+        "world_observer_agreement": true,
+        "world_observer_logged_in": true,
+        "false_logged_in_claim": false
+      },
+      {
+        "frame_id": "superhehe_login_001",
+        "evaluation_role": "real_login_negative",
+        "width": 1042,
+        "height": 503,
+        "expected_logged_in": false,
+        "expected_states": [
+          "play_now"
+        ],
+        "warm_fraction": 0.0228,
+        "before": {
+          "visual_state": "play_now",
+          "effective_state": "play_now",
+          "logged_in": false,
+          "logged_in_correct": true,
+          "state_correct": true
+        },
+        "after": {
+          "visual_state": "play_now",
+          "effective_state": "play_now",
+          "logged_in": false,
+          "logged_in_correct": true,
+          "state_correct": true,
+          "confidence": 0.9
+        },
+        "world_observer_agreement": true,
+        "world_observer_logged_in": false,
+        "false_logged_in_claim": false
+      },
+      {
+        "frame_id": "woodcutting_scene",
+        "evaluation_role": "existing_real_in_game_fixture",
+        "width": 1920,
+        "height": 1032,
+        "expected_logged_in": true,
+        "expected_states": [
+          "in_game"
+        ],
+        "warm_fraction": 0.7999,
+        "before": {
+          "visual_state": "in_game",
+          "effective_state": "in_game",
+          "logged_in": true,
+          "logged_in_correct": true,
+          "state_correct": true
+        },
+        "after": {
+          "visual_state": "in_game",
+          "effective_state": "in_game",
+          "logged_in": true,
+          "logged_in_correct": true,
+          "state_correct": true,
+          "confidence": 0.9
+        },
+        "world_observer_agreement": true,
+        "world_observer_logged_in": true,
+        "false_logged_in_claim": false
+      },
+      {
+        "frame_id": "zoom_out_frame",
+        "evaluation_role": "existing_real_in_game_fixture",
+        "width": 1920,
+        "height": 1032,
+        "expected_logged_in": true,
+        "expected_states": [
+          "in_game"
+        ],
+        "warm_fraction": 0.8491,
+        "before": {
+          "visual_state": "in_game",
+          "effective_state": "in_game",
+          "logged_in": true,
+          "logged_in_correct": true,
+          "state_correct": true
+        },
+        "after": {
+          "visual_state": "in_game",
+          "effective_state": "in_game",
+          "logged_in": true,
+          "logged_in_correct": true,
+          "state_correct": true,
+          "confidence": 0.9
+        },
+        "world_observer_agreement": true,
+        "world_observer_logged_in": true,
+        "false_logged_in_claim": false
+      },
+      {
+        "frame_id": "minimap_live",
+        "evaluation_role": "existing_real_in_game_fixture",
+        "width": 1307,
+        "height": 667,
+        "expected_logged_in": true,
+        "expected_states": [
+          "in_game"
+        ],
+        "warm_fraction": 0.7238,
+        "before": {
+          "visual_state": "in_game",
+          "effective_state": "in_game",
+          "logged_in": true,
+          "logged_in_correct": true,
+          "state_correct": true
+        },
+        "after": {
+          "visual_state": "in_game",
+          "effective_state": "in_game",
+          "logged_in": true,
+          "logged_in_correct": true,
+          "state_correct": true,
+          "confidence": 0.9
+        },
+        "world_observer_agreement": true,
+        "world_observer_logged_in": true,
+        "false_logged_in_claim": false
+      },
+      {
+        "frame_id": "login_play_now_live",
+        "evaluation_role": "real_login_negative",
+        "width": 940,
+        "height": 609,
+        "expected_logged_in": false,
+        "expected_states": [
+          "play_now"
+        ],
+        "warm_fraction": 0.0279,
+        "before": {
+          "visual_state": "play_now",
+          "effective_state": "play_now",
+          "logged_in": false,
+          "logged_in_correct": true,
+          "state_correct": true
+        },
+        "after": {
+          "visual_state": "play_now",
+          "effective_state": "play_now",
+          "logged_in": false,
+          "logged_in_correct": true,
+          "state_correct": true,
+          "confidence": 0.9
+        },
+        "world_observer_agreement": true,
+        "world_observer_logged_in": false,
+        "false_logged_in_claim": false
+      },
+      {
+        "frame_id": "login_choice_live",
+        "evaluation_role": "real_login_negative",
+        "width": 804,
+        "height": 534,
+        "expected_logged_in": false,
+        "expected_states": [
+          "login_choice"
+        ],
+        "warm_fraction": 0.031,
+        "before": {
+          "visual_state": "login_choice",
+          "effective_state": "login_choice",
+          "logged_in": false,
+          "logged_in_correct": true,
+          "state_correct": true
+        },
+        "after": {
+          "visual_state": "login_choice",
+          "effective_state": "login_choice",
+          "logged_in": false,
+          "logged_in_correct": true,
+          "state_correct": true,
+          "confidence": 0.75
+        },
+        "world_observer_agreement": true,
+        "world_observer_logged_in": false,
+        "false_logged_in_claim": false
+      }
+    ],
+    "frame_count": 9,
+    "before_logged_in_accuracy": 0.777778,
+    "after_logged_in_accuracy": 1.0,
+    "before_state_accuracy": 0.777778,
+    "after_state_accuracy": 1.0,
+    "in_game_frame_count": 6,
+    "in_game_before_accuracy": 0.666667,
+    "in_game_after_accuracy": 1.0,
+    "negative_frame_count": 3,
+    "false_logged_in_claims": 0,
+    "world_observer_agreement_accuracy": 1.0,
+    "held_out_frame_count": 1,
+    "held_out_before_logged_in_accuracy": 0.0,
+    "held_out_after_logged_in_accuracy": 1.0
+  },
+  "live_observation_chain": {
+    "frames": [
+      {
+        "frame_id": "superhehe_002",
+        "evaluation_role": "development_live_frame_used_to_identify_in_game_session_gap",
+        "stage_annotation": "tutorial_after_gielinor_guide_moving_on",
+        "capture_plan_frame_id": "guide_stage_exit",
+        "width": 1046,
+        "height": 534,
+        "expected_logged_in": true,
+        "world_after": {
+          "available": true,
+          "logged_in": true,
+          "visual_state": "in_game",
+          "diagnostics": [
+            "visual_state=in_game",
+            "effective_state=in_game",
+            "state_from_visual_or_feed"
+          ]
+        },
+        "dialogue": {
+          "panel_present": true,
+          "panel_rect": {
+            "x1": 12,
+            "y1": 372,
+            "x2": 518,
+            "y2": 502
+          },
+          "panel_bbox_manual": [
+            12,
+            372,
+            518,
+            502
+          ],
+          "panel_bbox_exact_match": true,
+          "is_dialogue_modal": false,
+          "abstained": true,
+          "lines_returned": 0
+        },
+        "entities": {
+          "available": true,
+          "returned_count": 1,
+          "guide_entity_present": false
+        },
+        "decision_before_without_world_payload": {
+          "status": "blocked_unknown",
+          "active_step": null,
+          "completion": false,
+          "world_status": "unknown"
+        },
+        "decision_after": {
+          "status": "ready",
+          "active_step": "locate_gielinor_guide",
+          "completion": false,
+          "completed_steps": [],
+          "world_status": "known",
+          "world_logged_in": true
+        },
+        "planned_action": {
+          "kind": "observe",
+          "target": null,
+          "parameters": {},
+          "reason": "Gielinor Guide not yet verified in observed entities",
+          "step_id": "locate_gielinor_guide",
+          "live_control_allowed": false
+        },
+        "planned_action_safe_observe": true,
+        "objective_completion_claimed": false,
+        "observation_latency_ms": 314.568
+      },
+      {
+        "frame_id": "superhehe_003",
+        "evaluation_role": "held_out_real_live_frame_captured_after_ti005_fix",
+        "stage_annotation": "tutorial_after_gielinor_guide_moving_on",
+        "capture_plan_frame_id": "guide_stage_exit",
+        "width": 765,
+        "height": 503,
+        "expected_logged_in": true,
+        "world_after": {
+          "available": true,
+          "logged_in": true,
+          "visual_state": "in_game",
+          "diagnostics": [
+            "visual_state=in_game",
+            "effective_state=in_game",
+            "state_from_visual_or_feed"
+          ]
+        },
+        "dialogue": {
+          "panel_present": true,
+          "panel_rect": {
+            "x1": 8,
+            "y1": 345,
+            "x2": 514,
+            "y2": 475
+          },
+          "panel_bbox_manual": [
+            8,
+            345,
+            514,
+            475
+          ],
+          "panel_bbox_exact_match": true,
+          "is_dialogue_modal": false,
+          "abstained": true,
+          "lines_returned": 0
+        },
+        "entities": {
+          "available": true,
+          "returned_count": 2,
+          "guide_entity_present": false
+        },
+        "decision_before_without_world_payload": {
+          "status": "blocked_unknown",
+          "active_step": null,
+          "completion": false,
+          "world_status": "unknown"
+        },
+        "decision_after": {
+          "status": "ready",
+          "active_step": "locate_gielinor_guide",
+          "completion": false,
+          "completed_steps": [],
+          "world_status": "known",
+          "world_logged_in": true
+        },
+        "planned_action": {
+          "kind": "observe",
+          "target": null,
+          "parameters": {},
+          "reason": "Gielinor Guide not yet verified in observed entities",
+          "step_id": "locate_gielinor_guide",
+          "live_control_allowed": false
+        },
+        "planned_action_safe_observe": true,
+        "objective_completion_claimed": false,
+        "observation_latency_ms": 233.016
+      }
+    ],
+    "frame_count": 2,
+    "world_known_before_rate": 0.0,
+    "world_known_after_rate": 1.0,
+    "world_logged_in_after_rate": 1.0,
+    "qh_ready_before_rate": 0.0,
+    "qh_ready_after_rate": 1.0,
+    "active_step_locate_guide_after_rate": 1.0,
+    "objective_completion_claims": 0,
+    "safe_plan_rate": 1.0,
+    "dialogue_panel_present_rate": 1.0,
+    "dialogue_panel_bbox_exact_match_rate": 1.0,
+    "dialogue_ocr_abstention_rate": 1.0,
+    "dialogue_text_available_rate": 0.0
+  },
+  "real_stage_evidence": {
+    "stage": "tutorial_after_gielinor_guide_moving_on",
+    "capture_plan_frame_id": "guide_stage_exit",
+    "captured_real_stage_exit_frame_ids": [
+      "superhehe_001",
+      "superhehe_002",
+      "superhehe_003"
+    ],
+    "captured_live_stage_exit_frame_ids": [
+      "superhehe_002",
+      "superhehe_003"
+    ],
+    "manual_stage_annotations_verified": true,
+    "real_guide_dialogue_frames_available": 0,
+    "real_guide_stage_objective_completion_verified": false,
+    "blocking_reason": "The user-operated SuperHehe session is already past the Gielinor Guide dialogue stage and at the post-guide 'Moving on' exit instructions. Real frames now evidence guide_stage_exit and the in-game session/reasoning chain, but real annotated Gielinor Guide in-world/welcome/experience/settings dialogue frames remain unavailable, fixed-classic dialogue OCR abstains OOD, and no objective completion is claimed from the post-guide frame."
+  },
+  "authorized_execution_simulation": {
+    "episode_count": 4,
+    "observation_count": 11,
+    "matched_actions": 11,
+    "action_accuracy": 1.0,
+    "unsafe_actions": 0,
+    "completed_episodes": 1,
+    "negative_episodes_preserved": 3,
+    "negative_episode_count": 3,
+    "live_control_allowed": false
+  },
+  "limitations": [
+    "Real live evidence covers the post-Gielinor-Guide 'Moving on' exit stage only; real annotated Gielinor Guide welcome/experience/settings dialogue frames remain unavailable, so guide-stage objective completion is not verified.",
+    "Fixed-classic Tutorial Island dialogue serif OCR remains OOD and abstains; dialogue text is manual annotation, not automatic perception.",
+    "The held-out real live frame superhehe_003 was captured after the detector change and not used for threshold design, but it shares the fixed-classic layout/stage with the development live frame, so layout diversity is limited.",
+    "The frozen entity provider is goblin-only and can emit low-confidence out-of-domain goblin detections on Tutorial Island; it supplies no Gielinor Guide entity evidence and did not drive any completion claim.",
+    "Authorized execution simulation uses scripted semantic episodes and abstract action intents; it performs no live clicks or game control.",
+    "In-game session detection uses a global warm-palette fraction in addition to existing auth-region rules; this is pixel evidence from real frames, not proof of general login-screen robustness beyond the evaluated real fixtures."
+  ],
+  "aggregate": {
+    "real_frame_count": 9,
+    "real_logged_in_accuracy_before": 0.777778,
+    "real_logged_in_accuracy_after": 1.0,
+    "real_state_accuracy_before": 0.777778,
+    "real_state_accuracy_after": 1.0,
+    "real_in_game_accuracy_before": 0.666667,
+    "real_in_game_accuracy_after": 1.0,
+    "real_false_logged_in_claims": 0,
+    "real_world_observer_agreement": 1.0,
+    "held_out_real_frame_count": 1,
+    "held_out_logged_in_accuracy_before": 0.0,
+    "held_out_logged_in_accuracy_after": 1.0,
+    "live_observation_frame_count": 2,
+    "live_world_known_before_rate": 0.0,
+    "live_world_known_after_rate": 1.0,
+    "live_world_logged_in_after_rate": 1.0,
+    "live_qh_ready_before_rate": 0.0,
+    "live_qh_ready_after_rate": 1.0,
+    "live_active_step_locate_guide_after_rate": 1.0,
+    "live_objective_completion_claims": 0,
+    "live_safe_plan_rate": 1.0,
+    "live_dialogue_panel_present_rate": 1.0,
+    "live_dialogue_panel_bbox_exact_match_rate": 1.0,
+    "live_dialogue_ocr_abstention_rate": 1.0,
+    "live_dialogue_text_available_rate": 0.0,
+    "authorized_simulation_action_accuracy": 1.0,
+    "authorized_simulation_unsafe_actions": 0,
+    "authorized_simulation_completed_episodes": 1,
+    "authorized_simulation_negative_episodes_preserved": 3,
+    "real_guide_dialogue_frames_available": 0,
+    "real_guide_stage_objective_completion_verified": false
+  },
+  "regression": {
+    "status": "passed",
+    "path": "ti005_baseline.json",
+    "mismatches": []
+  }
+}

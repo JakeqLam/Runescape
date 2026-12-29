@@ -1,0 +1,315 @@
+{
+  "schema_version": 1,
+  "game_state": "LOGGED_IN",
+  "player": {
+    "name": "SuperHehe",
+    "world": [
+      3095,
+      3108
+    ],
+    "plane": 0,
+    "animation": -1,
+    "targeting_index": -1
+  },
+  "objects": [
+    {
+      "obj_id": 9398,
+      "name": "Door",
+      "kind": "wall",
+      "category": "door",
+      "world": [
+        3098,
+        3107
+      ],
+      "plane": 0,
+      "distance": 3,
+      "reachable": true,
+      "actions": [
+        "Open"
+      ],
+      "hull": [
+        172,
+        115,
+        21,
+        51
+      ],
+      "hit": [
+        182,
+        140
+      ]
+    },
+    {
+      "obj_id": 9734,
+      "name": "Oak tree",
+      "kind": "game",
+      "category": "tree",
+      "world": [
+        3099,
+        3103
+      ],
+      "plane": 0,
+      "distance": 5,
+      "reachable": false,
+      "actions": [
+        "Chop down"
+      ],
+      "hull": [
+        104,
+        -13,
+        92,
+        96
+      ],
+      "hit": [
+        150,
+        35
+      ]
+    },
+    {
+      "obj_id": 9734,
+      "name": "Oak tree",
+      "kind": "game",
+      "category": "tree",
+      "world": [
+        3100,
+        3110
+      ],
+      "plane": 0,
+      "distance": 5,
+      "reachable": false,
+      "actions": [
+        "Chop down"
+      ],
+      "hull": [
+        35,
+        171,
+        117,
+        105
+      ],
+      "hit": [
+        93,
+        223
+      ]
+    },
+    {
+      "obj_id": 9730,
+      "name": "Tree",
+      "kind": "game",
+      "category": "tree",
+      "world": [
+        3087,
+        3109
+      ],
+      "plane": 0,
+      "distance": 8,
+      "reachable": false,
+      "actions": [
+        "Chop down"
+      ],
+      "hull": [
+        463,
+        176,
+        78,
+        53
+      ],
+      "hit": [
+        502,
+        202
+      ]
+    },
+    {
+      "obj_id": 9730,
+      "name": "Tree",
+      "kind": "game",
+      "category": "tree",
+      "world": [
+        3105,
+        3098
+      ],
+      "plane": 0,
+      "distance": 10,
+      "reachable": false,
+      "actions": [
+        "Chop down"
+      ],
+      "hull": [
+        8,
+        -18,
+        54,
+        53
+      ],
+      "hit": [
+        35,
+        8
+      ]
+    },
+    {
+      "obj_id": 9730,
+      "name": "Tree",
+      "kind": "game",
+      "category": "tree",
+      "world": [
+        3084,
+        3105
+      ],
+      "plane": 0,
+      "distance": 11,
+      "reachable": false,
+      "actions": [
+        "Chop down"
+      ],
+      "hull": [
+        514,
+        104,
+        20,
+        23
+      ],
+      "hit": [
+        524,
+        115
+      ]
+    },
+    {
+      "obj_id": 9730,
+      "name": "Tree",
+      "kind": "game",
+      "category": "tree",
+      "world": [
+        3106,
+        3104
+      ],
+      "plane": 0,
+      "distance": 11,
+      "reachable": false,
+      "actions": [
+        "Chop down"
+      ],
+      "hull": [
+        -20,
+        103,
+        44,
+        53
+      ],
+      "hit": [
+        2,
+        129
+      ]
+    },
+    {
+      "obj_id": 9733,
+      "name": "Tree",
+      "kind": "game",
+      "category": "tree",
+      "world": [
+        3081,
+        3117
+      ],
+      "plane": 0,
+      "distance": 14,
+      "reachable": false,
+      "actions": [
+        "Chop down"
+      ],
+      "hull": [
+        584,
+        433,
+        60,
+        41
+      ],
+      "hit": [
+        614,
+        453
+      ]
+    },
+    {
+      "obj_id": 9733,
+      "name": "Tree",
+      "kind": "game",
+      "category": "tree",
+      "world": [
+        3077,
+        3103
+      ],
+      "plane": 0,
+      "distance": 18,
+      "reachable": false,
+      "actions": [
+        "Chop down"
+      ],
+      "hull": [
+        593,
+        98,
+        49,
+        33
+      ],
+      "hit": [
+        617,
+        114
+      ]
+    },
+    {
+      "obj_id": 9733,
+      "name": "Tree",
+      "kind": "game",
+      "category": "tree",
+      "world": [
+        3076,
+        3100
+      ],
+      "plane": 0,
+      "distance": 19,
+      "reachable": false,
+      "actions": [
+        "Chop down"
+      ],
+      "hull": [
+        592,
+        51,
+        44,
+        32
+      ],
+      "hit": [
+        614,
+        67
+      ]
+    },
+    {
+      "obj_id": 9734,
+      "name": "Oak tree",
+      "kind": "game",
+      "category": "tree",
+      "world": [
+        3075,
+        3108
+      ],
+      "plane": 0,
+      "distance": 20,
+      "reachable": false,
+      "actions": [
+        "Chop down"
+      ],
+      "hull": [
+        626,
+        189,
+        84,
+        56
+      ],
+      "hit": [
+        668,
+        217
+      ]
+    }
+  ],
+  "npcs": [],
+  "items": [],
+  "inventory": null,
+  "age_at_capture_s": 0.041,
+  "plugin_timestamp": 1798489276.904,
+  "provenance": {
+    "kind": "real_live_observation_validation_bundle",
+    "source_window": "RuneLite - SuperHehe",
+    "window_pid": 40096,
+    "captured_local_date": "2026-12-28",
+    "read_only": true,
+    "notes": "Real read-only canvas frame and aligned player-filtered Target Lens snapshot captured from the user-operated SuperHehe session while logged in on Tutorial Island at the post-guide Moving on stage. Not synthetic. Used only to validate general observation tooling."
+  }
+}

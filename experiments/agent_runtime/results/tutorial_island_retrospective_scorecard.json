@@ -1,0 +1,400 @@
+{
+  "schema_version": 1,
+  "document_type": "agent_performance_and_engineering_retrospective_scorecard",
+  "generated_at_local": "2026-12-28T21:42:44",
+  "scope": {
+    "session_id": "ses_d45e3be9effel6B67WFHSk1Qfm",
+    "session_title": "OSRS Quest Harness",
+    "model": {
+      "provider": "opencode-go",
+      "id": "deepseek-v4.1-flash",
+      "variant": "high"
+    },
+    "agent": "build",
+    "workspace": "C:/Users/jlam2/code/Runescape",
+    "completion_commit": "dc28cc1",
+    "simulation_baseline_commit": "a9d0c6e",
+    "telemetry_snapshot_cutoff_local": "2026-12-28T21:36:12.497-06:00",
+    "retrospective_turn_excluded_from_journey_metrics": true,
+    "measurement_legend": {
+      "measured": "Directly read from OpenCode session database, git history, or tutorial_island_data/live_client/actions.jsonl.",
+      "derived": "Calculated from measured values (sums, ratios, rates).",
+      "estimated": "Judgment or counterfactual estimate; not a recorded metric.",
+      "unknown": "Not instrumented or not available in evidence."
+    },
+    "telemetry_sources": [
+      "C:/Users/jlam2/.local/share/opencode/opencode.db (read-only SQLite session telemetry)",
+      "tutorial_island_data/live_client/actions.jsonl",
+      "tutorial_island_data/live_client/latest.png and latest_grid.png",
+      "git log/show in C:/Users/jlam2/code/Runescape",
+      "experiments/agent_runtime/results/tutorial_island_completion_v1.json",
+      "experiments/tutorial_island/benchmark/ti005_latest.json",
+      "logs/experiments.jsonl"
+    ]
+  },
+  "outcome": {
+    "live_tutorial_island_completed": true,
+    "completion_evidence": {
+      "quest_scroll_text": [
+        "Congratulations!",
+        "You have completed Learning the Ropes!",
+        "You are awarded: 1 Quest Point; Access to the Mainland!",
+        "Total Quest Points: 1"
+      ],
+      "chat_log_text": [
+        "Congratulations, you've completed a quest: Learning the Ropes",
+        "Welcome to Old School RuneScape",
+        "You have unlocked a new music track: Harmony",
+        "You have unlocked a new music track: Autumn Voyage",
+        "You have unlocked a new music track: Book of Spells",
+        "You have unlocked a new music track: Dream",
+        "You have unlocked a new music track: Flute Salad",
+        "You have unlocked a new music track: Yesteryear"
+      ],
+      "final_location": {
+        "plane": 0,
+        "world": [
+          3221,
+          3218
+        ],
+        "region": "Lumbridge mainland"
+      },
+      "account_mode_selected": "normal player (answered No to Ironman/Hardcore prompt)",
+      "final_screenshot_path": "tutorial_island_data/live_client/latest.png",
+      "final_chat_observation_time_local": "2026-12-28T21:24:07-06:00"
+    },
+    "starting_states": {
+      "live_client": "Authorized RuneLite client PID 40096, SuperHehe, fixed-classic canvas 765x503, off-screen at canvas origin (358, -992); Tutorial Island starting-house exit stage before live progression.",
+      "repo": "feature/quest-helper at commit a9d0c6e (after earlier TI-001..TI-005 and QH work), with 41/41 authorized-simulation completion recorded but no live completion.",
+      "login_note": "A background LoginHandler flow was used earlier in the evidence chain to restore SuperHehe to in_game; the exact initial human-versus-saved-session authentication split at the very start is not fully recorded in this session."
+    },
+    "objectives_completed": {
+      "live_tutorial_island": "Completed through Survival Expert, Master Chef, Quest Guide, Mining/Smithing, Combat Instructor (melee and ranged), bank/poll booth, Account Guide, Brother Brace/prayer, Magic Instructor, Lighting/Home Teleport to Lumbridge.",
+      "simulation_baseline": "41/41 predefined Tutorial Island steps completed and independently verified inside the authorized simulation at commit a9d0c6e.",
+      "engineering_artifacts": [
+        "QH-001/002 harness and benchmarks",
+        "TI-001..TI-005 Tutorial Island lab/evaluation artifacts",
+        "agent_runtime observe-reason-act-verify loop",
+        "tutorial_sandbox authorized simulation",
+        "experiments/live_client.py direct live client CLI"
+      ]
+    },
+    "simulated_vs_real": {
+      "simulated": {
+        "environment": "tutorial_island_authorized_simulation",
+        "steps_completed": 41,
+        "steps_total": 41,
+        "cumulative_reward": 41,
+        "accepted_actions": 41,
+        "independent_terminal_verification": true,
+        "artifact": "experiments/agent_runtime/results/tutorial_island_completion_v1.json",
+        "classification": "Evaluation/reasoning baseline only; not live perception or live action evidence."
+      },
+      "real": {
+        "logged_live_client_actions": 267,
+        "real_screenshots_and_crops_inspected": "275 reads of latest.png plus 13 latest_grid.png and 9 fast_after.png reads in tool telemetry",
+        "real_feed_world_positions": "TargetFeed SuperHehe snapshots used throughout; final world [3221, 3218]",
+        "real_quest_completion_ui_and_chat_log": "Captured in tutorial_island_data/live_client/latest.png and observed on 2026-12-28",
+        "classification": "Empirical live completion evidence."
+      }
+    },
+    "agent_driven_vs_human": {
+      "agent_driven": "Repository engineering/benchmarks/evaluation; live client tooling; navigation, door/gate/bank interactions, NPC dialogue progression, inventory/equipment/spellbook UI, mining/smithing/fishing/cooking/combat/bank/prayer/magic tasks up to the final Wind Strike attempt; final mainland dialogue, Ironman decline, Home Teleport, and completion logging.",
+      "human_driven": [
+        {
+          "time_local": "2026-12-28T21:17:54-06:00",
+          "action": "Manually cast Wind Strike on a chicken after agent attempts failed; sent screenshot confirming completion."
+        },
+        {
+          "time_local": "2026-12-28T21:12:11-06:00",
+          "action": "Resume prompt directed agent back to the single remaining cast step."
+        },
+        {
+          "time_local": "2026-12-28T14:26:43-06:00",
+          "action": "Strategic correction: stop expanding Tutorial Island-specific architecture and reassess general agent objective."
+        },
+        {
+          "time_local": "2026-12-28T14:37:33-06:00",
+          "action": "Strategic correction: simplify approach and target live completion."
+        },
+        {
+          "time_local": "2026-12-28T21:25:31-06:00",
+          "action": "Confirmed account mode question (normal player)."
+        }
+      ]
+    },
+    "limitations": [
+      "Authorization: live interaction was restricted to the authorized SuperHehe client; automation against OSRS/RuneLite still carries unmitigable account-ban risk.",
+      "Reproducibility: exact live replay is impossible on the same account now that it is on the mainland; fresh execution needs another authorized Tutorial Island account, a visible/restorable client, and recorded setup.",
+      "Verification: final evidence is screenshot/chat text plus TargetFeed position; there is no committed video or independent human observation log for every step, and actions.jsonl omits ad-hoc script inputs and the human spell cast.",
+      "Evidence preservation: tutorial_island_data/ is git-ignored; logs/experiments.jsonl ends at TI-005 and has no live-completion record.",
+      "Perception: OCR abstains on fixed-classic serif dialogue; screen interpretation relied on multimodal image reading; TargetFeed omits many tutorial NPCs/objects and shared-file filtering was required.",
+      "Click-level success/failure was not instrumented; only position changes and tool-level errors are mechanically recorded."
+    ]
+  },
+  "performance_metrics": {
+    "time": {
+      "journey_pre_retrospective": {
+        "wall_elapsed_seconds": 96629.97,
+        "wall_elapsed_hms": "26h 50m 30s",
+        "agent_busy_wall_seconds": 17122.73,
+        "agent_busy_wall_hms": "4h 45m 23s",
+        "user_idle_wait_seconds": 79507.24,
+        "user_idle_wait_hms": "22h 5m 7s",
+        "model_stream_latency_sum_seconds": 11521.9,
+        "tool_execution_duration_sum_seconds": 5475.8,
+        "note": "Busy wall is measured from each user turn start to its idle event and includes model, tool, and local wait time. Stream and tool sums overlap / are not additive; busy wall is the top-line active-time measure."
+      },
+      "development_before_live": {
+        "window_local": "2026-12-27T18:45:42.525-06:00 to 2026-12-28T15:40:53.327-06:00",
+        "wall_elapsed_seconds": 75310.8,
+        "wall_elapsed_hms": "20h 55m 11s",
+        "agent_busy_wall_seconds": 9438.87,
+        "agent_busy_wall_hms": "2h 37m 19s",
+        "user_idle_wait_seconds": 65871.93,
+        "user_idle_wait_hms": "18h 17m 52s",
+        "model_stream_latency_sum_seconds": 6033.1,
+        "tool_execution_duration_sum_seconds": 3461.3
+      },
+      "live_completion_phase": {
+        "window_local": "2026-12-28T15:40:53.327-06:00 to 2026-12-28T21:25:38.481-06:00",
+        "wall_elapsed_seconds": 20685.15,
+        "wall_elapsed_hms": "5h 44m 45s",
+        "agent_busy_wall_seconds": 7683.86,
+        "agent_busy_wall_hms": "2h 8m 4s",
+        "user_idle_wait_seconds": 13001.3,
+        "user_idle_wait_hms": "3h 36m 41s",
+        "main_user_pause_seconds": 12925.2,
+        "main_user_pause_hms": "3h 35m 25s",
+        "model_stream_latency_sum_seconds": 5488.8,
+        "tool_execution_duration_sum_seconds": 2014.5
+      }
+    },
+    "api_and_tokens": {
+      "pre_retrospective_totals": {
+        "assistant_messages": 1677,
+        "token_accounted_requests": 1674,
+        "finish_counts": {
+          "tool-calls": 1655,
+          "stop": 17,
+          "error_interrupted": 5
+        },
+        "prompt_tokens_total": 681613567,
+        "prompt_tokens_uncached_input": 4001791,
+        "prompt_tokens_cache_read": 677611776,
+        "prompt_tokens_cache_write": 0,
+        "cache_read_share_of_prompt": 0.994129,
+        "output_tokens": 613117,
+        "reasoning_tokens": 599848,
+        "output_plus_reasoning_tokens": 1212965,
+        "non_cached_input_plus_generation_tokens": 5214756,
+        "average_prompt_tokens_per_request": 407176.6,
+        "average_output_tokens_per_request": 366.26,
+        "average_reasoning_tokens_per_request": 358.33
+      },
+      "development_phase": {
+        "token_accounted_requests": 701,
+        "prompt_tokens_total": 306532238,
+        "prompt_tokens_uncached_input": 2404494,
+        "prompt_tokens_cache_read": 304127744,
+        "output_tokens": 462499,
+        "reasoning_tokens": 443861,
+        "average_prompt_tokens_per_request": 437278.5,
+        "peak_prompt_tokens": 849000
+      },
+      "live_phase": {
+        "token_accounted_requests": 973,
+        "prompt_tokens_total": 375081329,
+        "prompt_tokens_uncached_input": 1597297,
+        "prompt_tokens_cache_read": 373484032,
+        "output_tokens": 150618,
+        "reasoning_tokens": 155987,
+        "average_prompt_tokens_per_request": 385490.0,
+        "peak_prompt_tokens": 848669
+      },
+      "active_context_window": {
+        "cumulative_prompt_tokens_not_active_context": 681613567,
+        "peak_observed_single_request_prompt_tokens": 849000,
+        "compaction_events": 3,
+        "compaction_timestamps_local": [
+          "2026-12-28T00:23:05.642-06:00",
+          "2026-12-28T02:46:27.685-06:00",
+          "2026-12-28T16:08:27.370-06:00"
+        ],
+        "prompt_tokens_pre_to_post_compaction": [
+          [
+            847831,
+            34997
+          ],
+          [
+            849000,
+            48202
+          ],
+          [
+            848669,
+            41216
+          ]
+        ],
+        "model_context_window_limit": "unknown; observed harness auto-compactions trigger at 847,831 to 849,000 prompt tokens"
+      },
+      "cost": {
+        "provider_reported_cost_usd_sum": 0.0,
+        "provider_reported_cost_note": "Every recorded assistant message had cost 0. Provider pricing/rate card was not available in telemetry; no reliable monetary estimate can be made.",
+        "estimated_cost_per_completed_tutorial_usd": null,
+        "cost_unknown_reason": "Provider reported zero and no verified price table for uncached input, cache reads, output, or reasoning tokens was available."
+      }
+    },
+    "tool_effectiveness": {
+      "tool_calls_pre_retrospective": 2180,
+      "by_tool_pre_retrospective": {
+        "shell": 1427,
+        "read": 483,
+        "edit": 186,
+        "write": 61,
+        "webfetch": 18,
+        "grep": 2,
+        "execute": 1,
+        "question": 1,
+        "skill": 1
+      },
+      "by_phase": {
+        "development": {
+          "total": 1190,
+          "by_tool": {
+            "shell": 871,
+            "read": 67,
+            "edit": 183,
+            "write": 58,
+            "webfetch": 8,
+            "execute": 1,
+            "question": 1,
+            "skill": 1
+          }
+        },
+        "live": {
+          "total": 990,
+          "by_tool": {
+            "shell": 556,
+            "read": 416,
+            "write": 3,
+            "edit": 3,
+            "webfetch": 10,
+            "grep": 2
+          }
+        }
+      },
+      "failure_and_recovery": {
+        "pre_retrospective_failed_tool_calls": 71,
+        "failure_rate": 0.032569,
+        "failure_components": {
+          "status_error": 11,
+          "non_zero_shell_exits": 61,
+          "overlap": 1
+        },
+        "failed_followed_immediately_by_success": 61,
+        "immediate_recovery_rate": 0.859155,
+        "development_failed_tool_calls": 53,
+        "live_failed_tool_calls": 18,
+        "assistant_interrupted_error_finishes": 5,
+        "eventual_unrecovered_technical_blockers": 0,
+        "classification": "Measured for tool-call status/exit codes; not a click-level success rate."
+      },
+      "repetition": {
+        "latest_png_reads": 275,
+        "latest_grid_png_reads": 13,
+        "fast_after_png_reads": 9,
+        "supporting_interpretation": "Repeated visual reads were necessary for closed-loop feedback but were the dominant repeated tool pattern and likely a major token/caching load.",
+        "duplicate_exact_tool_calls_count": 44,
+        "extra_repeated_calls_beyond_first": 432,
+        "repeated_call_note": "Includes necessary repeated reads/observations and repeated dialogue continue clicks; not all repeated calls were unnecessary."
+      },
+      "capability_assessment": {
+        "opencv": "Essential for capture, crops, markers, and simple color/arrow detection; not a general entity recognizer in the live path.",
+        "ocr": "Insufficient for fixed-classic Tutorial Island serif dialogue; existing OCR abstained; not on live critical path.",
+        "screenshot_interpretation": "Essential for dialogue/UI/NPC/object interpretation; main source of adaptive decisions.",
+        "runeLite_targetfeed": "Essential for player/yaw/world coordinates, gates/doors, bank booth, rats; incomplete for generic tutorial NPCs/objects and fragile for some caged targets.",
+        "session_and_login": "Essential enabler for in-game state, client binding, and background login; not a perception/planning solution.",
+        "reference_materials": "Helpful and sometimes essential for NPC/world coordinates (OSRS Wiki raw pages); not sufficient for exact UI clicks.",
+        "quest_harness": "Evaluation-only value; did not execute live gameplay.",
+        "agent_runtime": "Methodological/evaluation value and simulation loop; not directly wired into final live completion.",
+        "tutorial_island_app": "capture_window_frame reused; broader lab GUI/curriculum/benchmark artifacts were not critical to live completion.",
+        "simulation_environment": "Useful deterministic baseline only; cannot substitute for live visual evidence.",
+        "knowledge_registry_and_experiment_framework": "Audit/traceability value; not a live action capability."
+      }
+    },
+    "live_interactions": {
+      "logged_actions_total": 267,
+      "log_span_seconds": 20362.99,
+      "first_action_local": "2026-12-28T15:44:44.282-06:00",
+      "last_action_local": "2026-12-28T21:24:07.273-06:00",
+      "action_kinds": {
+        "click_canvas": 248,
+        "click_feed": 19
+      },
+      "click_feed_targets": {
+        "Door": 9,
+        "Gate": 8,
+        "Tree": 1,
+        "Bank booth": 1
+      },
+      "all_logged_actions_sent": true,
+      "position_changed_count": 128,
+      "position_unchanged_count": 139,
+      "repeat_continue_clicks_at_300_449": 85,
+      "right_button_logged_clicks": 2,
+      "interpretation": "Position change is not a success metric: dialogue/UI/equipment/spell clicks intentionally leave world position unchanged. Exact click-level success/failure is unknown because actions.jsonl has no outcome field."
+    },
+    "human_intervention": {
+      "user_messages_pre_retrospective": 23,
+      "user_messages_in_live_phase": 4,
+      "idle_events_pre_retrospective": 22,
+      "human_manual_gameplay_actions_required": 1,
+      "human_manual_action_description": "Wind Strike cast on a chicken at 2026-12-28T21:17:54-06:00; agent had repeatedly failed to land the cast.",
+      "strategic_corrections": [
+        "2026-12-28T14:26:43-06:00: stop expanding Tutorial Island architecture; reassess general agent",
+        "2026-12-28T14:37:33-06:00: simplify approach; complete Tutorial Island",
+        "2026-12-28T15:40:53-06:00: preserve a9d0c6e baseline and interact directly with live client"
+      ],
+      "human_dependency_verdict": "High supervision overall; decisive human gameplay intervention at the final spell step; human steering was important to stop architecture drift."
+    }
+  },
+  "quality_and_engineering_findings": {
+    "genuine_adaptive_reasoning_demonstrated": true,
+    "reasoning_characterization": "Genuine closed-loop adaptation and tool-building occurred, but it was mixed with repeated stale-coordinate guessing, over-architecture, and manual visual trial-and-error; final completion depended on a human cast.",
+    "correct_interpretation_examples": [
+      "Used right-click hold + raw menu export + ESC to identify occluded/moving NPCs ('Brother Brace', 'Magic Instructor') after visual coordinate guesses failed.",
+      "Used minimap/world-yaw projection and click-minimap-to for long navigation; recognized quest scroll stayed open until minimap interaction moved the client.",
+      "Detected strict bright-yellow tutorial arrow color/shape after golden scene highlights polluted the initial HSV detector.",
+      "Recognized normal-player No option to Ironman prompt and verified mainland arrival via TargetFeed world [3221, 3218]."
+    ],
+    "incorrect_assumption_examples": [
+      "Treated static screenshot coordinates as valid after player movement/camera rotation; stale coordinates caused misclicks.",
+      "Clicked chickens under the top-left control-guide overlay and through an unfavourable wall/side instead of casting a selected spell; cast did not land.",
+      "Expected clicking/Esc on the quest-complete scroll to dismiss it; neither worked; minimap click moved the player and cleared it.",
+      "Initially assumed simulated 41/41 reasoning baseline would carry over to live environment; it did not substitute for live perception/action."
+    ],
+    "root_causes_of_blocked_states": [
+      "Policy/architecture drift: built broad benchmark/curriculum layers before a minimal live vertical slice.",
+      "Perception gap: no reliable generic OCR/entity detector; screenshots were large and slow to inspect; TargetFeed only exported limited categories.",
+      "Action timing gap: pre-action observe delay and stale screen coordinates against moving targets; overlay occlusion; moving NPCs.",
+      "Missing UX/action primitives: hold-right-button menu export + row selection, hover text, occlusion-aware click validation, and in-process fresh-frame-to-click loop were added ad hoc late."
+    ],
+    "counterfactual_effort_estimates": [
+      {
+        "label": "estimated",
+        "estimate": "If live completion had been the sole goal, 50-70% of the pre-live TI development time could have been avoided by building the 451-line live_client vertical slice and minimal visual/feed loop first (approximately 1.5-2.5 active hours saved out of 2h37m pre-live busy time)."
+      },
+      {
+        "label": "estimated",
+        "estimate": "A reusable hover/right-click menu scanner and fresh-frame action loop earlier could have saved roughly 15-30% of live active time and many failed click attempts; not measured."
+      }
+    ]
+  },
+  "unknowns": [
+    "Exact human-vs-saved-session authentication history at the very beginning of the SuperHehe live session.",
+    "Exact click-level success/failure count for all live inputs; actions.jsonl captures only live_client.py calls and has no outcome column; ad-hoc scripts and human input are not fully logged.",
+    "Provider context window limit; only observed compaction trigger near 849,000 prompt tokens is measured.",
+    "Monetary cost; provider telemetry reported $0.00 for every request.",
+    "Exact deployment/terms constraints for OSRS automation; this retrospective reports engineering performance, not safety or anti-cheat suitability."
+  ]
+}

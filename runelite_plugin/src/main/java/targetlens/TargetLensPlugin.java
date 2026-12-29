@@ -117,6 +117,7 @@ public class TargetLensPlugin extends Plugin
 	private int cachedReachPlane = Integer.MIN_VALUE;
 	private long lastReachNs;
 	private List<LensObject> cachedObjects = new ArrayList<>();
+	private List<LensObject> cachedQuestObjects = new ArrayList<>();
 	private long lastObjectsNs;
 	private List<LensItem> cachedItems = new ArrayList<>();
 	private long lastItemsNs;
@@ -279,7 +280,9 @@ public class TargetLensPlugin extends Plugin
 		int inventorySlots;
 		PlayerInfo player;
 		List<Target> targets = new ArrayList<>();
+		List<Target> questNpcs; // null when disabled
 		List<LensObject> objects = new ArrayList<>();
+		List<LensObject> questObjects; // null when disabled
 		List<LensItem> items = new ArrayList<>();
 		LensMenu menu;
 	}
@@ -300,6 +303,7 @@ public class TargetLensPlugin extends Plugin
 		lastJsonNs = 0L;
 		cachedReach = null;
 		cachedObjects = new ArrayList<>();
+		cachedQuestObjects = new ArrayList<>();
 		lastObjectsNs = 0L;
 		cachedItems = new ArrayList<>();
 		lastItemsNs = 0L;
@@ -389,6 +393,11 @@ public class TargetLensPlugin extends Plugin
 	private Snapshot capture()
 	{
 		Snapshot snap = new Snapshot();
+		if (config.questLens())
+		{
+			snap.questNpcs = new ArrayList<>();
+			snap.questObjects = new ArrayList<>();
+		}
 		snap.ts = System.currentTimeMillis();
 		GameState state = client.getGameState();
 		snap.gameState = state == null ? "UNKNOWN" : state.name();
@@ -509,7 +518,11 @@ public class TargetLensPlugin extends Plugin
 				try
 				{
 					Target target = captureNpc(npc, local, playerWp, snap, names, maxDistance, otherPlayerTargets, reach);
-					if (target != null)
+					if (target != null && "npc".equals(target.category))
+					{
+						snap.questNpcs.add(target);
+					}
+					else if (target != null)
 					{
 						targets.add(target);
 					}
@@ -519,21 +532,25 @@ public class TargetLensPlugin extends Plugin
 					logError(t);
 				}
 			}
-			targets.sort(Comparator.comparingInt((Target t) -> t.distance).thenComparingInt(t -> t.index));
-			if (targets.size() > MAX_TARGETS)
+			snap.targets = nearestTargets(targets);
+			if (snap.questNpcs != null)
 			{
-				targets = new ArrayList<>(targets.subList(0, MAX_TARGETS));
+				snap.questNpcs = nearestTargets(snap.questNpcs);
 			}
-			snap.targets = targets;
 		}
-		if (config.showTrees() || config.showBanks())
+		boolean scanRegular = config.showTrees() || config.showBanks();
+		boolean scanQuest = config.questLens();
+		if (scanRegular || scanQuest)
 		{
 			if (lastObjectsNs == 0L || nowNs - lastObjectsNs >= OBJECT_REFRESH_NS)
 			{
 				try
 				{
+					List<LensObject> questObjects = scanQuest ? new ArrayList<>() : null;
 					cachedObjects = captureObjects(
-						snap, playerWp, maxDistance, parseNames(config.objectNames()), reach);
+						snap, playerWp, maxDistance, parseNames(config.objectNames()), reach,
+						scanRegular, questObjects);
+					cachedQuestObjects = questObjects != null ? questObjects : new ArrayList<>();
 				}
 				catch (Throwable t)
 				{
@@ -541,11 +558,19 @@ public class TargetLensPlugin extends Plugin
 				}
 				lastObjectsNs = nowNs;
 			}
-			snap.objects = cachedObjects;
+			snap.objects = scanRegular ? cachedObjects : new ArrayList<>();
+			if (snap.questObjects != null)
+			{
+				snap.questObjects = scanQuest ? cachedQuestObjects : new ArrayList<>();
+			}
 		}
 		else
 		{
 			snap.objects = new ArrayList<>();
+			if (snap.questObjects != null)
+			{
+				snap.questObjects = new ArrayList<>();
+			}
 			lastObjectsNs = 0L;
 		}
 		if (config.showGroundItems())
@@ -717,6 +742,12 @@ public class TargetLensPlugin extends Plugin
 		return info;
 	}
 
+	private static List<Target> nearestTargets(List<Target> targets)
+	{
+		targets.sort(Comparator.comparingInt((Target t) -> t.distance).thenComparingInt(t -> t.index));
+		return targets.size() > MAX_TARGETS ? new ArrayList<>(targets.subList(0, MAX_TARGETS)) : targets;
+	}
+
 	private Target captureNpc(
 		NPC npc,
 		Player local,
@@ -728,37 +759,62 @@ public class TargetLensPlugin extends Plugin
 		ReachabilityMap reach
 	)
 	{
+		NPCComposition baseComp = npc.getComposition();
 		NPCComposition comp = npc.getTransformedComposition();
 		if (comp == null)
 		{
-			comp = npc.getComposition();
+			comp = baseComp;
 		}
 		List<String> actions = new ArrayList<>();
-		boolean attackable = false;
 		if (comp != null)
 		{
-			EntityOps ops = comp.getOps();
-			for (String op : collectOps(ops))
+			actions.addAll(collectOps(comp.getOps()));
+		}
+		// Some transformed NPC compositions expose an empty name/action table
+		// even though the base composition (used by the client's right-click
+		// menu) has the real Talk-to/Milk/... options (e.g. Dairy cow).  Fall
+		// back to the other composition before categorising the NPC.
+		if (actions.isEmpty() && baseComp != null && baseComp != comp)
+		{
+			actions.addAll(collectOps(baseComp.getOps()));
+		}
+		boolean attackable = false;
+		for (String op : actions)
+		{
+			if (op.toLowerCase(Locale.ROOT).startsWith("attack"))
 			{
-				actions.add(op);
-				if (op.toLowerCase(Locale.ROOT).startsWith("attack"))
-				{
-					attackable = true;
-				}
+				attackable = true;
+				break;
 			}
 		}
 		String name = npc.getName();
-		if (name == null && comp != null)
+		if (name == null || cleanName(name).isEmpty())
 		{
-			name = comp.getName();
+			if (comp != null)
+			{
+				name = comp.getName();
+			}
+		}
+		if ((name == null || cleanName(name).isEmpty())
+			&& baseComp != null && baseComp != comp)
+		{
+			name = baseComp.getName();
 		}
 		name = name == null ? "?" : cleanName(name);
-		if (!names.isEmpty() && !names.contains(name.toLowerCase(Locale.ROOT)))
+		if (name.isEmpty())
 		{
-			return null;
+			name = "?";
 		}
 		String category = npcCategory(name, actions, attackable);
-		if (!showNpcCategory(category))
+		if ("npc".equals(category))
+		{
+			// A combat name filter must not hide non-combat quest characters.
+			if (snap.questNpcs == null)
+			{
+				return null;
+			}
+		}
+		else if (!showNpcCategory(category) || (!names.isEmpty() && !names.contains(name.toLowerCase(Locale.ROOT))))
 		{
 			return null;
 		}
@@ -879,7 +935,9 @@ public class TargetLensPlugin extends Plugin
 		WorldPoint playerWp,
 		int maxDistance,
 		Set<String> nameFilter,
-		ReachabilityMap reach
+		ReachabilityMap reach,
+		boolean includeRegular,
+		List<LensObject> questOut
 	)
 	{
 		List<LensObject> out = new ArrayList<>();
@@ -944,16 +1002,30 @@ public class TargetLensPlugin extends Plugin
 				{
 					for (GameObject object : gameObjects)
 					{
-						addObject(out, seen, object, "game", snap, playerWp, maxDistance, nameFilter, reach);
+						addObject(out, seen, object, "game", snap, playerWp, maxDistance, nameFilter, reach, includeRegular, questOut);
 					}
 				}
-				addObject(out, seen, tile.getWallObject(), "wall", snap, playerWp, maxDistance, nameFilter, reach);
-				addObject(out, seen, tile.getDecorativeObject(), "decor", snap, playerWp, maxDistance, nameFilter, reach);
-				addObject(out, seen, tile.getGroundObject(), "ground", snap, playerWp, maxDistance, nameFilter, reach);
+				addObject(out, seen, tile.getWallObject(), "wall", snap, playerWp, maxDistance, nameFilter, reach, includeRegular, questOut);
+				addObject(out, seen, tile.getDecorativeObject(), "decor", snap, playerWp, maxDistance, nameFilter, reach, includeRegular, questOut);
+				addObject(out, seen, tile.getGroundObject(), "ground", snap, playerWp, maxDistance, nameFilter, reach, includeRegular, questOut);
 			}
 		}
 		Comparator<LensObject> order =
 			Comparator.comparingInt((LensObject o) -> o.distance).thenComparingInt(o -> o.id);
+		if (questOut != null)
+		{
+			questOut.sort(order);
+			if (questOut.size() > MAX_TARGETS)
+			{
+				List<LensObject> trimmed = new ArrayList<>(questOut.subList(0, MAX_TARGETS));
+				questOut.clear();
+				questOut.addAll(trimmed);
+			}
+		}
+		if (!includeRegular)
+		{
+			return new ArrayList<>();
+		}
 		// Keep every navigation gate/door in range even when the nearby
 		// village/forest already fills the regular object quota; otherwise a
 		// far cow-field gate can be truncated and the walker has no gate to
@@ -993,7 +1065,9 @@ public class TargetLensPlugin extends Plugin
 		WorldPoint playerWp,
 		int maxDistance,
 		Set<String> nameFilter,
-		ReachabilityMap reach
+		ReachabilityMap reach,
+		boolean includeRegular,
+		List<LensObject> questOut
 	)
 	{
 		if (object == null || object.getId() <= 0)
@@ -1018,19 +1092,28 @@ public class TargetLensPlugin extends Plugin
 			{
 				return;
 			}
-			if (!nameFilter.isEmpty() && !nameFilter.contains(name.toLowerCase(Locale.ROOT)))
-			{
-				return;
-			}
 			List<String> actions = collectOps(comp.getOps());
 			if (actions.isEmpty())
 			{
 				return;
 			}
 			String category = objectCategory(name, actions);
-			if (category == null || !showObjectCategory(category))
+			boolean questObject = "object".equals(category) && questOut != null;
+			if (questObject)
 			{
-				return;
+				// Generic quest scenery (wheat, ladders, hopper, flour bin, ...)
+				// is independent of the regular object filters/name filter.
+			}
+			else
+			{
+				if (!includeRegular || category == null || !showObjectCategory(category))
+				{
+					return;
+				}
+				if (!nameFilter.isEmpty() && !nameFilter.contains(name.toLowerCase(Locale.ROOT)))
+				{
+					return;
+				}
 			}
 			boolean navigationObject = "gate".equals(category) || "door".equals(category);
 			WorldPoint wp = object.getWorldLocation();
@@ -1114,7 +1197,14 @@ public class TargetLensPlugin extends Plugin
 					entry.screenY = hit[1] + snap.canvasScreenY;
 				}
 			}
-			out.add(entry);
+			if (questObject)
+			{
+				questOut.add(entry);
+			}
+			else
+			{
+				out.add(entry);
+			}
 		}
 		catch (Throwable ignored)
 		{
@@ -1655,29 +1745,23 @@ public class TargetLensPlugin extends Plugin
 			appendPlayer(b, snap.player);
 		}
 		b.append(",\"npcs\":[");
-		boolean first = true;
-		for (Target target : snap.targets)
+		appendTargets(b, snap.targets);
+		if (snap.questNpcs != null)
 		{
-			if (!first)
-			{
-				b.append(',');
-			}
-			first = false;
-			appendTarget(b, target);
+			b.append("],\"quest_npcs\":[");
+			appendTargets(b, snap.questNpcs);
 		}
 		b.append("],\"objects\":[");
-		first = true;
-		for (LensObject object : snap.objects)
+		appendObjects(b, snap.objects);
+		b.append(']');
+		if (snap.questObjects != null)
 		{
-			if (!first)
-			{
-				b.append(',');
-			}
-			first = false;
-			appendObject(b, object);
+			b.append(",\"quest_objects\":[");
+			appendObjects(b, snap.questObjects);
+			b.append(']');
 		}
-		b.append("],\"items\":[");
-		first = true;
+		b.append(",\"items\":[");
+		boolean first = true;
 		for (LensItem item : snap.items)
 		{
 			if (!first)
@@ -1739,6 +1823,18 @@ public class TargetLensPlugin extends Plugin
 		b.append('}');
 	}
 
+	private static void appendTargets(StringBuilder b, List<Target> targets)
+	{
+		for (int i = 0; i < targets.size(); i++)
+		{
+			if (i > 0)
+			{
+				b.append(',');
+			}
+			appendTarget(b, targets.get(i));
+		}
+	}
+
 	private static void appendTarget(StringBuilder b, Target t)
 	{
 		b.append("{\"index\":").append(t.index);
@@ -1765,6 +1861,18 @@ public class TargetLensPlugin extends Plugin
 		appendPointField(b, "screen_hit", t.hasScreen, t.screenX, t.screenY);
 		appendPointField(b, "minimap", t.hasMinimap, t.minimapX, t.minimapY);
 		b.append('}');
+	}
+
+	private static void appendObjects(StringBuilder b, List<LensObject> objects)
+	{
+		for (int i = 0; i < objects.size(); i++)
+		{
+			if (i > 0)
+			{
+				b.append(',');
+			}
+			appendObject(b, objects.get(i));
+		}
 	}
 
 	private static void appendObject(StringBuilder b, LensObject o)

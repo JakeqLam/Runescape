@@ -59,6 +59,7 @@ a = Analysis(
         "tutorialisland.ti002",
         "tutorialisland.ti003",
         "tutorialisland.ti004",
+        "tutorialisland.ti005",
     ],
     hookspath=[],
     hooksconfig={},

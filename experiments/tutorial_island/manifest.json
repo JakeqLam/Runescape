@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "dataset_id": "ti001_tutorial_island_v1",
-  "version": "1.3.0",
-  "description": "TI-001/TI-002 standalone Tutorial Island datasets: curriculum, optional reference guidance, authorized reasoning simulation, real SuperHehe captured frames/annotations (post-guide chatbox + redacted login negative), chatbox OCR calibration and capture plan. TI-004 adds explicit normal-chatbox/non-modal modality annotations to the real chatbox calibration frames.",
+  "version": "1.5.0",
+  "description": "TI-001..TI-005 standalone Tutorial Island datasets: curriculum, optional reference guidance, authorized reasoning simulation, real SuperHehe captured frames/annotations (post-guide Moving on chatbox incl. live TI-005 captures, redacted login negative), chatbox OCR calibration, real session cross-layout frames and updated capture plan status.",
   "provenance": "Project-owned clean-room data; upstream Quest Helper/tsps only inspected statically, not copied; real frame captured read-only from RuneLite - SuperHehe.",
   "license": "Project-owned clean-room datasets; wiki facts attributed; no upstream code/assets copied.",
   "files": [
@@ -40,7 +40,7 @@
       "id": "runescape_guide_capture_plan_v1",
       "kind": "capture_plan",
       "path": "datasets/capture_plan/runescape_guide_capture_plan_v1.json",
-      "sha256": "f5d5ba53bbdbd6b8f80875c54aff2a70ce6614e6fac470dcee8661c6e4bee515"
+      "sha256": "a2498daf709ea3687e3788759aa3b03289f9b23a496481f4c9e118d4b693e0ef"
     },
     {
       "id": "superhehe_login_001",
@@ -71,6 +71,66 @@
       "kind": "real_chatbox_ocr_frame",
       "path": "datasets/ocr/frames/chat_reach_fail.png",
       "sha256": "d07147a8566e0008a00bd4c38a3bb754a63d4ea252ad3b8f4b8c0675e75ebf16"
+    },
+    {
+      "id": "superhehe_002",
+      "kind": "recorded_real_live_frame",
+      "path": "datasets/recorded/superhehe_002.png",
+      "sha256": "15f30d4d792a876df2b0f29a35bfc51abdd7d1cdb4eebf7f6b15b57bf8a32f3a"
+    },
+    {
+      "id": "superhehe_002.annotations",
+      "kind": "recorded_frame_annotations",
+      "path": "datasets/recorded/superhehe_002.annotations.json",
+      "sha256": "9ddcfe3acbe116d12531e96f6460a6d2a1f5e6fda3880051ff1cb7031b00d9ad"
+    },
+    {
+      "id": "superhehe_003",
+      "kind": "recorded_real_live_frame",
+      "path": "datasets/recorded/superhehe_003.png",
+      "sha256": "56dd19385fb544385f3efaa346b8e2d2c63ee1ce60449c29eae5b1cbe9f0d9c3"
+    },
+    {
+      "id": "superhehe_003.annotations",
+      "kind": "recorded_frame_annotations",
+      "path": "datasets/recorded/superhehe_003.annotations.json",
+      "sha256": "1ee846819d8d174eac6ae9b50e74d9f7da87625ed93d9091c002f1953c17179f"
+    },
+    {
+      "id": "real_session_frames_v1",
+      "kind": "session_evaluation_manifest",
+      "path": "datasets/session/real_session_frames_v1.json",
+      "sha256": "15c0fa2f94341e329a0263f12ec097f1ae8cdbcd0a3f7e8afe476508f4c88d69"
+    },
+    {
+      "id": "woodcutting_scene",
+      "kind": "real_session_frame",
+      "path": "datasets/session/woodcutting_scene.jpg",
+      "sha256": "ac67531cc74d49489ea411f57f5f757bf8dba0f11192242736957acf401fd923"
+    },
+    {
+      "id": "zoom_out_frame",
+      "kind": "real_session_frame",
+      "path": "datasets/session/zoom_out_frame.jpg",
+      "sha256": "3c810ba18c1f78fb4865b94f0869aeab33cb18f30848c44b73c65fb66356b255"
+    },
+    {
+      "id": "minimap_live",
+      "kind": "real_session_frame",
+      "path": "datasets/session/minimap_live.jpg",
+      "sha256": "80566e05ecaad271e7b1c3c9d5ee27482c218f78b329375628345f95d7c6ce0c"
+    },
+    {
+      "id": "login_play_now_live",
+      "kind": "real_session_frame",
+      "path": "datasets/session/login_play_now_live.png",
+      "sha256": "1f59aae5b52fd0bb8f58b3a08721abc983f126345acec4f169468633c1766ffa"
+    },
+    {
+      "id": "login_choice_live",
+      "kind": "real_session_frame",
+      "path": "datasets/session/login_choice_live.png",
+      "sha256": "b41f26ee3343aa01bdbd57850c1dc5f25231b16567114f59b0f65950e44218b9"
     }
   ],
   "models": [],

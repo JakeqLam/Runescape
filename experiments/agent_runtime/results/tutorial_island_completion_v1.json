@@ -1,0 +1,2029 @@
+{
+  "schema_version": 1,
+  "environment": "tutorial_island_authorized_simulation",
+  "version": "1.0.0",
+  "completed": true,
+  "independently_verified_completion": true,
+  "summary": {
+    "steps_completed": 41,
+    "steps_total": 41,
+    "cumulative_reward": 41,
+    "actions_attempted": 41,
+    "accepted_actions": 41,
+    "verified_advances": 41,
+    "unchanged_actions": 0,
+    "rejected_actions": 0,
+    "final_inventory": [
+      {
+        "name": "Air rune",
+        "quantity": 5
+      },
+      {
+        "name": "Bread",
+        "quantity": 1
+      },
+      {
+        "name": "Bronze arrows",
+        "quantity": 1
+      },
+      {
+        "name": "Bronze axe",
+        "quantity": 1
+      },
+      {
+        "name": "Bronze dagger",
+        "quantity": 1
+      },
+      {
+        "name": "Bronze pickaxe",
+        "quantity": 1
+      },
+      {
+        "name": "Bronze shortsword",
+        "quantity": 1
+      },
+      {
+        "name": "Hammer",
+        "quantity": 1
+      },
+      {
+        "name": "Mind rune",
+        "quantity": 5
+      },
+      {
+        "name": "Shortbow",
+        "quantity": 1
+      },
+      {
+        "name": "Shrimps",
+        "quantity": 1
+      },
+      {
+        "name": "Small fishing net",
+        "quantity": 1
+      },
+      {
+        "name": "Tinderbox",
+        "quantity": 1
+      },
+      {
+        "name": "Wooden shield",
+        "quantity": 1
+      }
+    ],
+    "final_equipped": [
+      "Bronze dagger"
+    ],
+    "final_location": "lumbridge_mainland",
+    "final_instruction": "Tutorial Island complete! You have arrived on the mainland in Lumbridge."
+  },
+  "progression": [
+    {
+      "sequence": 1,
+      "previous_step_id": "moving_on_exit_door",
+      "new_step_id": "talk_survival_expert",
+      "action": {
+        "kind": "interact_object",
+        "target": "door",
+        "parameters": {
+          "action": "Open"
+        },
+        "live_control_allowed": false,
+        "action": "open",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed moving_on_exit_door; next objective is talk_survival_expert."
+    },
+    {
+      "sequence": 2,
+      "previous_step_id": "talk_survival_expert",
+      "new_step_id": "catch_shrimps",
+      "action": {
+        "kind": "interact_npc",
+        "target": "survival expert",
+        "parameters": {
+          "action": "Talk-to"
+        },
+        "live_control_allowed": false,
+        "action": "talk-to",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed talk_survival_expert; next objective is catch_shrimps."
+    },
+    {
+      "sequence": 3,
+      "previous_step_id": "catch_shrimps",
+      "new_step_id": "get_axe_and_tinderbox",
+      "action": {
+        "kind": "interact_npc",
+        "target": "fishing spot",
+        "parameters": {
+          "action": "Net"
+        },
+        "live_control_allowed": false,
+        "action": "net",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed catch_shrimps; next objective is get_axe_and_tinderbox."
+    },
+    {
+      "sequence": 4,
+      "previous_step_id": "get_axe_and_tinderbox",
+      "new_step_id": "chop_tree",
+      "action": {
+        "kind": "interact_npc",
+        "target": "survival expert",
+        "parameters": {
+          "action": "Talk-to"
+        },
+        "live_control_allowed": false,
+        "action": "talk-to",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed get_axe_and_tinderbox; next objective is chop_tree."
+    },
+    {
+      "sequence": 5,
+      "previous_step_id": "chop_tree",
+      "new_step_id": "light_fire",
+      "action": {
+        "kind": "interact_object",
+        "target": "tree",
+        "parameters": {
+          "action": "Chop down"
+        },
+        "live_control_allowed": false,
+        "action": "chop down",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed chop_tree; next objective is light_fire."
+    },
+    {
+      "sequence": 6,
+      "previous_step_id": "light_fire",
+      "new_step_id": "cook_shrimps",
+      "action": {
+        "kind": "use_item_on_item",
+        "target": "logs",
+        "parameters": {
+          "item": "Tinderbox"
+        },
+        "live_control_allowed": false,
+        "action": "",
+        "item": "tinderbox",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed light_fire; next objective is cook_shrimps."
+    },
+    {
+      "sequence": 7,
+      "previous_step_id": "cook_shrimps",
+      "new_step_id": "enter_kitchen",
+      "action": {
+        "kind": "use_item_on_object",
+        "target": "fire",
+        "parameters": {
+          "item": "Raw shrimps"
+        },
+        "live_control_allowed": false,
+        "action": "",
+        "item": "raw shrimps",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed cook_shrimps; next objective is enter_kitchen."
+    },
+    {
+      "sequence": 8,
+      "previous_step_id": "enter_kitchen",
+      "new_step_id": "talk_master_chef",
+      "action": {
+        "kind": "interact_object",
+        "target": "door",
+        "parameters": {
+          "action": "Open"
+        },
+        "live_control_allowed": false,
+        "action": "open",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed enter_kitchen; next objective is talk_master_chef."
+    },
+    {
+      "sequence": 9,
+      "previous_step_id": "talk_master_chef",
+      "new_step_id": "mix_bread_dough",
+      "action": {
+        "kind": "interact_npc",
+        "target": "master chef",
+        "parameters": {
+          "action": "Talk-to"
+        },
+        "live_control_allowed": false,
+        "action": "talk-to",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed talk_master_chef; next objective is mix_bread_dough."
+    },
+    {
+      "sequence": 10,
+      "previous_step_id": "mix_bread_dough",
+      "new_step_id": "bake_bread",
+      "action": {
+        "kind": "use_item_on_item",
+        "target": "bucket of water",
+        "parameters": {
+          "item": "Pot of flour"
+        },
+        "live_control_allowed": false,
+        "action": "",
+        "item": "pot of flour",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed mix_bread_dough; next objective is bake_bread."
+    },
+    {
+      "sequence": 11,
+      "previous_step_id": "bake_bread",
+      "new_step_id": "enter_quest_house",
+      "action": {
+        "kind": "use_item_on_object",
+        "target": "cooking range",
+        "parameters": {
+          "item": "Bread dough"
+        },
+        "live_control_allowed": false,
+        "action": "",
+        "item": "bread dough",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed bake_bread; next objective is enter_quest_house."
+    },
+    {
+      "sequence": 12,
+      "previous_step_id": "enter_quest_house",
+      "new_step_id": "talk_quest_guide",
+      "action": {
+        "kind": "interact_object",
+        "target": "door",
+        "parameters": {
+          "action": "Open"
+        },
+        "live_control_allowed": false,
+        "action": "open",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed enter_quest_house; next objective is talk_quest_guide."
+    },
+    {
+      "sequence": 13,
+      "previous_step_id": "talk_quest_guide",
+      "new_step_id": "open_quest_journal",
+      "action": {
+        "kind": "interact_npc",
+        "target": "quest guide",
+        "parameters": {
+          "action": "Talk-to"
+        },
+        "live_control_allowed": false,
+        "action": "talk-to",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed talk_quest_guide; next objective is open_quest_journal."
+    },
+    {
+      "sequence": 14,
+      "previous_step_id": "open_quest_journal",
+      "new_step_id": "climb_ladder",
+      "action": {
+        "kind": "open_interface",
+        "target": "quest journal",
+        "parameters": {},
+        "live_control_allowed": false,
+        "action": "",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed open_quest_journal; next objective is climb_ladder."
+    },
+    {
+      "sequence": 15,
+      "previous_step_id": "climb_ladder",
+      "new_step_id": "talk_mining_instructor",
+      "action": {
+        "kind": "interact_object",
+        "target": "ladder",
+        "parameters": {
+          "action": "Climb-down"
+        },
+        "live_control_allowed": false,
+        "action": "climb-down",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed climb_ladder; next objective is talk_mining_instructor."
+    },
+    {
+      "sequence": 16,
+      "previous_step_id": "talk_mining_instructor",
+      "new_step_id": "mine_copper",
+      "action": {
+        "kind": "interact_npc",
+        "target": "mining instructor",
+        "parameters": {
+          "action": "Talk-to"
+        },
+        "live_control_allowed": false,
+        "action": "talk-to",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed talk_mining_instructor; next objective is mine_copper."
+    },
+    {
+      "sequence": 17,
+      "previous_step_id": "mine_copper",
+      "new_step_id": "mine_tin",
+      "action": {
+        "kind": "interact_object",
+        "target": "copper rock",
+        "parameters": {
+          "action": "Mine"
+        },
+        "live_control_allowed": false,
+        "action": "mine",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed mine_copper; next objective is mine_tin."
+    },
+    {
+      "sequence": 18,
+      "previous_step_id": "mine_tin",
+      "new_step_id": "smelt_bronze_bar",
+      "action": {
+        "kind": "interact_object",
+        "target": "tin rock",
+        "parameters": {
+          "action": "Mine"
+        },
+        "live_control_allowed": false,
+        "action": "mine",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed mine_tin; next objective is smelt_bronze_bar."
+    },
+    {
+      "sequence": 19,
+      "previous_step_id": "smelt_bronze_bar",
+      "new_step_id": "get_hammer",
+      "action": {
+        "kind": "interact_object",
+        "target": "furnace",
+        "parameters": {
+          "action": "Smelt"
+        },
+        "live_control_allowed": false,
+        "action": "smelt",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed smelt_bronze_bar; next objective is get_hammer."
+    },
+    {
+      "sequence": 20,
+      "previous_step_id": "get_hammer",
+      "new_step_id": "smith_bronze_dagger",
+      "action": {
+        "kind": "interact_npc",
+        "target": "mining instructor",
+        "parameters": {
+          "action": "Talk-to"
+        },
+        "live_control_allowed": false,
+        "action": "talk-to",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed get_hammer; next objective is smith_bronze_dagger."
+    },
+    {
+      "sequence": 21,
+      "previous_step_id": "smith_bronze_dagger",
+      "new_step_id": "leave_mining_stage",
+      "action": {
+        "kind": "interact_object",
+        "target": "anvil",
+        "parameters": {
+          "action": "Smith"
+        },
+        "live_control_allowed": false,
+        "action": "smith",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed smith_bronze_dagger; next objective is leave_mining_stage."
+    },
+    {
+      "sequence": 22,
+      "previous_step_id": "leave_mining_stage",
+      "new_step_id": "talk_combat_instructor",
+      "action": {
+        "kind": "interact_npc",
+        "target": "mining instructor",
+        "parameters": {
+          "action": "Talk-to"
+        },
+        "live_control_allowed": false,
+        "action": "talk-to",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed leave_mining_stage; next objective is talk_combat_instructor."
+    },
+    {
+      "sequence": 23,
+      "previous_step_id": "talk_combat_instructor",
+      "new_step_id": "equip_dagger",
+      "action": {
+        "kind": "interact_npc",
+        "target": "combat instructor",
+        "parameters": {
+          "action": "Talk-to"
+        },
+        "live_control_allowed": false,
+        "action": "talk-to",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed talk_combat_instructor; next objective is equip_dagger."
+    },
+    {
+      "sequence": 24,
+      "previous_step_id": "equip_dagger",
+      "new_step_id": "kill_giant_rat_melee",
+      "action": {
+        "kind": "equip_item",
+        "target": "bronze dagger",
+        "parameters": {},
+        "live_control_allowed": false,
+        "action": "",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed equip_dagger; next objective is kill_giant_rat_melee."
+    },
+    {
+      "sequence": 25,
+      "previous_step_id": "kill_giant_rat_melee",
+      "new_step_id": "talk_combat_instructor_ranged",
+      "action": {
+        "kind": "interact_npc",
+        "target": "giant rat",
+        "parameters": {
+          "action": "Attack"
+        },
+        "live_control_allowed": false,
+        "action": "attack",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed kill_giant_rat_melee; next objective is talk_combat_instructor_ranged."
+    },
+    {
+      "sequence": 26,
+      "previous_step_id": "talk_combat_instructor_ranged",
+      "new_step_id": "kill_giant_rat_ranged",
+      "action": {
+        "kind": "interact_npc",
+        "target": "combat instructor",
+        "parameters": {
+          "action": "Talk-to"
+        },
+        "live_control_allowed": false,
+        "action": "talk-to",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed talk_combat_instructor_ranged; next objective is kill_giant_rat_ranged."
+    },
+    {
+      "sequence": 27,
+      "previous_step_id": "kill_giant_rat_ranged",
+      "new_step_id": "leave_combat_stage",
+      "action": {
+        "kind": "interact_npc",
+        "target": "giant rat",
+        "parameters": {
+          "action": "Attack"
+        },
+        "live_control_allowed": false,
+        "action": "attack",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed kill_giant_rat_ranged; next objective is leave_combat_stage."
+    },
+    {
+      "sequence": 28,
+      "previous_step_id": "leave_combat_stage",
+      "new_step_id": "talk_account_guide",
+      "action": {
+        "kind": "interact_npc",
+        "target": "combat instructor",
+        "parameters": {
+          "action": "Talk-to"
+        },
+        "live_control_allowed": false,
+        "action": "talk-to",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed leave_combat_stage; next objective is talk_account_guide."
+    },
+    {
+      "sequence": 29,
+      "previous_step_id": "talk_account_guide",
+      "new_step_id": "use_bank_booth",
+      "action": {
+        "kind": "interact_npc",
+        "target": "account guide",
+        "parameters": {
+          "action": "Talk-to"
+        },
+        "live_control_allowed": false,
+        "action": "talk-to",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed talk_account_guide; next objective is use_bank_booth."
+    },
+    {
+      "sequence": 30,
+      "previous_step_id": "use_bank_booth",
+      "new_step_id": "use_poll_booth",
+      "action": {
+        "kind": "interact_object",
+        "target": "bank booth",
+        "parameters": {
+          "action": "Bank"
+        },
+        "live_control_allowed": false,
+        "action": "bank",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed use_bank_booth; next objective is use_poll_booth."
+    },
+    {
+      "sequence": 31,
+      "previous_step_id": "use_poll_booth",
+      "new_step_id": "leave_bank_stage",
+      "action": {
+        "kind": "interact_object",
+        "target": "poll booth",
+        "parameters": {
+          "action": "Use"
+        },
+        "live_control_allowed": false,
+        "action": "use",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed use_poll_booth; next objective is leave_bank_stage."
+    },
+    {
+      "sequence": 32,
+      "previous_step_id": "leave_bank_stage",
+      "new_step_id": "talk_prayer_instructor",
+      "action": {
+        "kind": "interact_npc",
+        "target": "account guide",
+        "parameters": {
+          "action": "Talk-to"
+        },
+        "live_control_allowed": false,
+        "action": "talk-to",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed leave_bank_stage; next objective is talk_prayer_instructor."
+    },
+    {
+      "sequence": 33,
+      "previous_step_id": "talk_prayer_instructor",
+      "new_step_id": "open_prayer_list",
+      "action": {
+        "kind": "interact_npc",
+        "target": "brother brace",
+        "parameters": {
+          "action": "Talk-to"
+        },
+        "live_control_allowed": false,
+        "action": "talk-to",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed talk_prayer_instructor; next objective is open_prayer_list."
+    },
+    {
+      "sequence": 34,
+      "previous_step_id": "open_prayer_list",
+      "new_step_id": "leave_chapel",
+      "action": {
+        "kind": "open_interface",
+        "target": "prayer list",
+        "parameters": {},
+        "live_control_allowed": false,
+        "action": "",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed open_prayer_list; next objective is leave_chapel."
+    },
+    {
+      "sequence": 35,
+      "previous_step_id": "leave_chapel",
+      "new_step_id": "talk_ironman_tutor",
+      "action": {
+        "kind": "interact_npc",
+        "target": "brother brace",
+        "parameters": {
+          "action": "Talk-to"
+        },
+        "live_control_allowed": false,
+        "action": "talk-to",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed leave_chapel; next objective is talk_ironman_tutor."
+    },
+    {
+      "sequence": 36,
+      "previous_step_id": "talk_ironman_tutor",
+      "new_step_id": "enter_magic_house",
+      "action": {
+        "kind": "interact_npc",
+        "target": "ironman tutor",
+        "parameters": {
+          "action": "Talk-to"
+        },
+        "live_control_allowed": false,
+        "action": "talk-to",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed talk_ironman_tutor; next objective is enter_magic_house."
+    },
+    {
+      "sequence": 37,
+      "previous_step_id": "enter_magic_house",
+      "new_step_id": "talk_magic_instructor",
+      "action": {
+        "kind": "interact_object",
+        "target": "door",
+        "parameters": {
+          "action": "Open"
+        },
+        "live_control_allowed": false,
+        "action": "open",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed enter_magic_house; next objective is talk_magic_instructor."
+    },
+    {
+      "sequence": 38,
+      "previous_step_id": "talk_magic_instructor",
+      "new_step_id": "cast_wind_strike",
+      "action": {
+        "kind": "interact_npc",
+        "target": "magic instructor",
+        "parameters": {
+          "action": "Talk-to"
+        },
+        "live_control_allowed": false,
+        "action": "talk-to",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed talk_magic_instructor; next objective is cast_wind_strike."
+    },
+    {
+      "sequence": 39,
+      "previous_step_id": "cast_wind_strike",
+      "new_step_id": "talk_magic_instructor_exit",
+      "action": {
+        "kind": "cast_spell",
+        "target": "chicken",
+        "parameters": {
+          "spell": "Wind Strike"
+        },
+        "live_control_allowed": false,
+        "action": "",
+        "item": "",
+        "spell": "wind strike"
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed cast_wind_strike; next objective is talk_magic_instructor_exit."
+    },
+    {
+      "sequence": 40,
+      "previous_step_id": "talk_magic_instructor_exit",
+      "new_step_id": "cast_home_teleport",
+      "action": {
+        "kind": "interact_npc",
+        "target": "magic instructor",
+        "parameters": {
+          "action": "Talk-to"
+        },
+        "live_control_allowed": false,
+        "action": "talk-to",
+        "item": "",
+        "spell": ""
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": false,
+      "feedback": "Verified tutorial progression: completed talk_magic_instructor_exit; next objective is cast_home_teleport."
+    },
+    {
+      "sequence": 41,
+      "previous_step_id": "cast_home_teleport",
+      "new_step_id": "tutorial_island_complete",
+      "action": {
+        "kind": "cast_spell",
+        "target": "none",
+        "parameters": {
+          "spell": "Lumbridge Home Teleport"
+        },
+        "live_control_allowed": false,
+        "action": "",
+        "item": "",
+        "spell": "lumbridge home teleport"
+      },
+      "accepted": true,
+      "verified_progress": true,
+      "reward": 1,
+      "objective_changed": true,
+      "completed": true,
+      "feedback": "Verified Tutorial Island completion: final instruction advanced and terminal success reached."
+    }
+  ],
+  "state": {
+    "schema_version": 1,
+    "environment": "tutorial_island_authorized_simulation",
+    "version": "1.0.0",
+    "step_index": 41,
+    "completed": true,
+    "inventory": {
+      "Small fishing net": 1,
+      "Bronze axe": 1,
+      "Tinderbox": 1,
+      "Shrimps": 1,
+      "Bread": 1,
+      "Bronze pickaxe": 1,
+      "Hammer": 1,
+      "Bronze dagger": 1,
+      "Bronze shortsword": 1,
+      "Wooden shield": 1,
+      "Shortbow": 1,
+      "Bronze arrows": 1,
+      "Air rune": 5,
+      "Mind rune": 5
+    },
+    "equipped": [
+      "Bronze dagger"
+    ],
+    "cumulative_reward": 41,
+    "verified_progress_count": 41,
+    "last_reward": 1,
+    "last_feedback": "Verified Tutorial Island completion: final instruction advanced and terminal success reached.",
+    "history": [
+      {
+        "sequence": 1,
+        "previous_step_id": "moving_on_exit_door",
+        "new_step_id": "talk_survival_expert",
+        "step_index_before": 0,
+        "step_index_after": 1,
+        "action": {
+          "kind": "interact_object",
+          "target": "door",
+          "parameters": {
+            "action": "Open"
+          },
+          "live_control_allowed": false,
+          "action": "open",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed moving_on_exit_door; next objective is talk_survival_expert."
+      },
+      {
+        "sequence": 2,
+        "previous_step_id": "talk_survival_expert",
+        "new_step_id": "catch_shrimps",
+        "step_index_before": 1,
+        "step_index_after": 2,
+        "action": {
+          "kind": "interact_npc",
+          "target": "survival expert",
+          "parameters": {
+            "action": "Talk-to"
+          },
+          "live_control_allowed": false,
+          "action": "talk-to",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed talk_survival_expert; next objective is catch_shrimps."
+      },
+      {
+        "sequence": 3,
+        "previous_step_id": "catch_shrimps",
+        "new_step_id": "get_axe_and_tinderbox",
+        "step_index_before": 2,
+        "step_index_after": 3,
+        "action": {
+          "kind": "interact_npc",
+          "target": "fishing spot",
+          "parameters": {
+            "action": "Net"
+          },
+          "live_control_allowed": false,
+          "action": "net",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed catch_shrimps; next objective is get_axe_and_tinderbox."
+      },
+      {
+        "sequence": 4,
+        "previous_step_id": "get_axe_and_tinderbox",
+        "new_step_id": "chop_tree",
+        "step_index_before": 3,
+        "step_index_after": 4,
+        "action": {
+          "kind": "interact_npc",
+          "target": "survival expert",
+          "parameters": {
+            "action": "Talk-to"
+          },
+          "live_control_allowed": false,
+          "action": "talk-to",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed get_axe_and_tinderbox; next objective is chop_tree."
+      },
+      {
+        "sequence": 5,
+        "previous_step_id": "chop_tree",
+        "new_step_id": "light_fire",
+        "step_index_before": 4,
+        "step_index_after": 5,
+        "action": {
+          "kind": "interact_object",
+          "target": "tree",
+          "parameters": {
+            "action": "Chop down"
+          },
+          "live_control_allowed": false,
+          "action": "chop down",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed chop_tree; next objective is light_fire."
+      },
+      {
+        "sequence": 6,
+        "previous_step_id": "light_fire",
+        "new_step_id": "cook_shrimps",
+        "step_index_before": 5,
+        "step_index_after": 6,
+        "action": {
+          "kind": "use_item_on_item",
+          "target": "logs",
+          "parameters": {
+            "item": "Tinderbox"
+          },
+          "live_control_allowed": false,
+          "action": "",
+          "item": "tinderbox",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed light_fire; next objective is cook_shrimps."
+      },
+      {
+        "sequence": 7,
+        "previous_step_id": "cook_shrimps",
+        "new_step_id": "enter_kitchen",
+        "step_index_before": 6,
+        "step_index_after": 7,
+        "action": {
+          "kind": "use_item_on_object",
+          "target": "fire",
+          "parameters": {
+            "item": "Raw shrimps"
+          },
+          "live_control_allowed": false,
+          "action": "",
+          "item": "raw shrimps",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed cook_shrimps; next objective is enter_kitchen."
+      },
+      {
+        "sequence": 8,
+        "previous_step_id": "enter_kitchen",
+        "new_step_id": "talk_master_chef",
+        "step_index_before": 7,
+        "step_index_after": 8,
+        "action": {
+          "kind": "interact_object",
+          "target": "door",
+          "parameters": {
+            "action": "Open"
+          },
+          "live_control_allowed": false,
+          "action": "open",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed enter_kitchen; next objective is talk_master_chef."
+      },
+      {
+        "sequence": 9,
+        "previous_step_id": "talk_master_chef",
+        "new_step_id": "mix_bread_dough",
+        "step_index_before": 8,
+        "step_index_after": 9,
+        "action": {
+          "kind": "interact_npc",
+          "target": "master chef",
+          "parameters": {
+            "action": "Talk-to"
+          },
+          "live_control_allowed": false,
+          "action": "talk-to",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed talk_master_chef; next objective is mix_bread_dough."
+      },
+      {
+        "sequence": 10,
+        "previous_step_id": "mix_bread_dough",
+        "new_step_id": "bake_bread",
+        "step_index_before": 9,
+        "step_index_after": 10,
+        "action": {
+          "kind": "use_item_on_item",
+          "target": "bucket of water",
+          "parameters": {
+            "item": "Pot of flour"
+          },
+          "live_control_allowed": false,
+          "action": "",
+          "item": "pot of flour",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed mix_bread_dough; next objective is bake_bread."
+      },
+      {
+        "sequence": 11,
+        "previous_step_id": "bake_bread",
+        "new_step_id": "enter_quest_house",
+        "step_index_before": 10,
+        "step_index_after": 11,
+        "action": {
+          "kind": "use_item_on_object",
+          "target": "cooking range",
+          "parameters": {
+            "item": "Bread dough"
+          },
+          "live_control_allowed": false,
+          "action": "",
+          "item": "bread dough",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed bake_bread; next objective is enter_quest_house."
+      },
+      {
+        "sequence": 12,
+        "previous_step_id": "enter_quest_house",
+        "new_step_id": "talk_quest_guide",
+        "step_index_before": 11,
+        "step_index_after": 12,
+        "action": {
+          "kind": "interact_object",
+          "target": "door",
+          "parameters": {
+            "action": "Open"
+          },
+          "live_control_allowed": false,
+          "action": "open",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed enter_quest_house; next objective is talk_quest_guide."
+      },
+      {
+        "sequence": 13,
+        "previous_step_id": "talk_quest_guide",
+        "new_step_id": "open_quest_journal",
+        "step_index_before": 12,
+        "step_index_after": 13,
+        "action": {
+          "kind": "interact_npc",
+          "target": "quest guide",
+          "parameters": {
+            "action": "Talk-to"
+          },
+          "live_control_allowed": false,
+          "action": "talk-to",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed talk_quest_guide; next objective is open_quest_journal."
+      },
+      {
+        "sequence": 14,
+        "previous_step_id": "open_quest_journal",
+        "new_step_id": "climb_ladder",
+        "step_index_before": 13,
+        "step_index_after": 14,
+        "action": {
+          "kind": "open_interface",
+          "target": "quest journal",
+          "parameters": {},
+          "live_control_allowed": false,
+          "action": "",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed open_quest_journal; next objective is climb_ladder."
+      },
+      {
+        "sequence": 15,
+        "previous_step_id": "climb_ladder",
+        "new_step_id": "talk_mining_instructor",
+        "step_index_before": 14,
+        "step_index_after": 15,
+        "action": {
+          "kind": "interact_object",
+          "target": "ladder",
+          "parameters": {
+            "action": "Climb-down"
+          },
+          "live_control_allowed": false,
+          "action": "climb-down",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed climb_ladder; next objective is talk_mining_instructor."
+      },
+      {
+        "sequence": 16,
+        "previous_step_id": "talk_mining_instructor",
+        "new_step_id": "mine_copper",
+        "step_index_before": 15,
+        "step_index_after": 16,
+        "action": {
+          "kind": "interact_npc",
+          "target": "mining instructor",
+          "parameters": {
+            "action": "Talk-to"
+          },
+          "live_control_allowed": false,
+          "action": "talk-to",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed talk_mining_instructor; next objective is mine_copper."
+      },
+      {
+        "sequence": 17,
+        "previous_step_id": "mine_copper",
+        "new_step_id": "mine_tin",
+        "step_index_before": 16,
+        "step_index_after": 17,
+        "action": {
+          "kind": "interact_object",
+          "target": "copper rock",
+          "parameters": {
+            "action": "Mine"
+          },
+          "live_control_allowed": false,
+          "action": "mine",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed mine_copper; next objective is mine_tin."
+      },
+      {
+        "sequence": 18,
+        "previous_step_id": "mine_tin",
+        "new_step_id": "smelt_bronze_bar",
+        "step_index_before": 17,
+        "step_index_after": 18,
+        "action": {
+          "kind": "interact_object",
+          "target": "tin rock",
+          "parameters": {
+            "action": "Mine"
+          },
+          "live_control_allowed": false,
+          "action": "mine",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed mine_tin; next objective is smelt_bronze_bar."
+      },
+      {
+        "sequence": 19,
+        "previous_step_id": "smelt_bronze_bar",
+        "new_step_id": "get_hammer",
+        "step_index_before": 18,
+        "step_index_after": 19,
+        "action": {
+          "kind": "interact_object",
+          "target": "furnace",
+          "parameters": {
+            "action": "Smelt"
+          },
+          "live_control_allowed": false,
+          "action": "smelt",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed smelt_bronze_bar; next objective is get_hammer."
+      },
+      {
+        "sequence": 20,
+        "previous_step_id": "get_hammer",
+        "new_step_id": "smith_bronze_dagger",
+        "step_index_before": 19,
+        "step_index_after": 20,
+        "action": {
+          "kind": "interact_npc",
+          "target": "mining instructor",
+          "parameters": {
+            "action": "Talk-to"
+          },
+          "live_control_allowed": false,
+          "action": "talk-to",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed get_hammer; next objective is smith_bronze_dagger."
+      },
+      {
+        "sequence": 21,
+        "previous_step_id": "smith_bronze_dagger",
+        "new_step_id": "leave_mining_stage",
+        "step_index_before": 20,
+        "step_index_after": 21,
+        "action": {
+          "kind": "interact_object",
+          "target": "anvil",
+          "parameters": {
+            "action": "Smith"
+          },
+          "live_control_allowed": false,
+          "action": "smith",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed smith_bronze_dagger; next objective is leave_mining_stage."
+      },
+      {
+        "sequence": 22,
+        "previous_step_id": "leave_mining_stage",
+        "new_step_id": "talk_combat_instructor",
+        "step_index_before": 21,
+        "step_index_after": 22,
+        "action": {
+          "kind": "interact_npc",
+          "target": "mining instructor",
+          "parameters": {
+            "action": "Talk-to"
+          },
+          "live_control_allowed": false,
+          "action": "talk-to",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed leave_mining_stage; next objective is talk_combat_instructor."
+      },
+      {
+        "sequence": 23,
+        "previous_step_id": "talk_combat_instructor",
+        "new_step_id": "equip_dagger",
+        "step_index_before": 22,
+        "step_index_after": 23,
+        "action": {
+          "kind": "interact_npc",
+          "target": "combat instructor",
+          "parameters": {
+            "action": "Talk-to"
+          },
+          "live_control_allowed": false,
+          "action": "talk-to",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed talk_combat_instructor; next objective is equip_dagger."
+      },
+      {
+        "sequence": 24,
+        "previous_step_id": "equip_dagger",
+        "new_step_id": "kill_giant_rat_melee",
+        "step_index_before": 23,
+        "step_index_after": 24,
+        "action": {
+          "kind": "equip_item",
+          "target": "bronze dagger",
+          "parameters": {},
+          "live_control_allowed": false,
+          "action": "",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed equip_dagger; next objective is kill_giant_rat_melee."
+      },
+      {
+        "sequence": 25,
+        "previous_step_id": "kill_giant_rat_melee",
+        "new_step_id": "talk_combat_instructor_ranged",
+        "step_index_before": 24,
+        "step_index_after": 25,
+        "action": {
+          "kind": "interact_npc",
+          "target": "giant rat",
+          "parameters": {
+            "action": "Attack"
+          },
+          "live_control_allowed": false,
+          "action": "attack",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed kill_giant_rat_melee; next objective is talk_combat_instructor_ranged."
+      },
+      {
+        "sequence": 26,
+        "previous_step_id": "talk_combat_instructor_ranged",
+        "new_step_id": "kill_giant_rat_ranged",
+        "step_index_before": 25,
+        "step_index_after": 26,
+        "action": {
+          "kind": "interact_npc",
+          "target": "combat instructor",
+          "parameters": {
+            "action": "Talk-to"
+          },
+          "live_control_allowed": false,
+          "action": "talk-to",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed talk_combat_instructor_ranged; next objective is kill_giant_rat_ranged."
+      },
+      {
+        "sequence": 27,
+        "previous_step_id": "kill_giant_rat_ranged",
+        "new_step_id": "leave_combat_stage",
+        "step_index_before": 26,
+        "step_index_after": 27,
+        "action": {
+          "kind": "interact_npc",
+          "target": "giant rat",
+          "parameters": {
+            "action": "Attack"
+          },
+          "live_control_allowed": false,
+          "action": "attack",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed kill_giant_rat_ranged; next objective is leave_combat_stage."
+      },
+      {
+        "sequence": 28,
+        "previous_step_id": "leave_combat_stage",
+        "new_step_id": "talk_account_guide",
+        "step_index_before": 27,
+        "step_index_after": 28,
+        "action": {
+          "kind": "interact_npc",
+          "target": "combat instructor",
+          "parameters": {
+            "action": "Talk-to"
+          },
+          "live_control_allowed": false,
+          "action": "talk-to",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed leave_combat_stage; next objective is talk_account_guide."
+      },
+      {
+        "sequence": 29,
+        "previous_step_id": "talk_account_guide",
+        "new_step_id": "use_bank_booth",
+        "step_index_before": 28,
+        "step_index_after": 29,
+        "action": {
+          "kind": "interact_npc",
+          "target": "account guide",
+          "parameters": {
+            "action": "Talk-to"
+          },
+          "live_control_allowed": false,
+          "action": "talk-to",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed talk_account_guide; next objective is use_bank_booth."
+      },
+      {
+        "sequence": 30,
+        "previous_step_id": "use_bank_booth",
+        "new_step_id": "use_poll_booth",
+        "step_index_before": 29,
+        "step_index_after": 30,
+        "action": {
+          "kind": "interact_object",
+          "target": "bank booth",
+          "parameters": {
+            "action": "Bank"
+          },
+          "live_control_allowed": false,
+          "action": "bank",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed use_bank_booth; next objective is use_poll_booth."
+      },
+      {
+        "sequence": 31,
+        "previous_step_id": "use_poll_booth",
+        "new_step_id": "leave_bank_stage",
+        "step_index_before": 30,
+        "step_index_after": 31,
+        "action": {
+          "kind": "interact_object",
+          "target": "poll booth",
+          "parameters": {
+            "action": "Use"
+          },
+          "live_control_allowed": false,
+          "action": "use",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed use_poll_booth; next objective is leave_bank_stage."
+      },
+      {
+        "sequence": 32,
+        "previous_step_id": "leave_bank_stage",
+        "new_step_id": "talk_prayer_instructor",
+        "step_index_before": 31,
+        "step_index_after": 32,
+        "action": {
+          "kind": "interact_npc",
+          "target": "account guide",
+          "parameters": {
+            "action": "Talk-to"
+          },
+          "live_control_allowed": false,
+          "action": "talk-to",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed leave_bank_stage; next objective is talk_prayer_instructor."
+      },
+      {
+        "sequence": 33,
+        "previous_step_id": "talk_prayer_instructor",
+        "new_step_id": "open_prayer_list",
+        "step_index_before": 32,
+        "step_index_after": 33,
+        "action": {
+          "kind": "interact_npc",
+          "target": "brother brace",
+          "parameters": {
+            "action": "Talk-to"
+          },
+          "live_control_allowed": false,
+          "action": "talk-to",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed talk_prayer_instructor; next objective is open_prayer_list."
+      },
+      {
+        "sequence": 34,
+        "previous_step_id": "open_prayer_list",
+        "new_step_id": "leave_chapel",
+        "step_index_before": 33,
+        "step_index_after": 34,
+        "action": {
+          "kind": "open_interface",
+          "target": "prayer list",
+          "parameters": {},
+          "live_control_allowed": false,
+          "action": "",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed open_prayer_list; next objective is leave_chapel."
+      },
+      {
+        "sequence": 35,
+        "previous_step_id": "leave_chapel",
+        "new_step_id": "talk_ironman_tutor",
+        "step_index_before": 34,
+        "step_index_after": 35,
+        "action": {
+          "kind": "interact_npc",
+          "target": "brother brace",
+          "parameters": {
+            "action": "Talk-to"
+          },
+          "live_control_allowed": false,
+          "action": "talk-to",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed leave_chapel; next objective is talk_ironman_tutor."
+      },
+      {
+        "sequence": 36,
+        "previous_step_id": "talk_ironman_tutor",
+        "new_step_id": "enter_magic_house",
+        "step_index_before": 35,
+        "step_index_after": 36,
+        "action": {
+          "kind": "interact_npc",
+          "target": "ironman tutor",
+          "parameters": {
+            "action": "Talk-to"
+          },
+          "live_control_allowed": false,
+          "action": "talk-to",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed talk_ironman_tutor; next objective is enter_magic_house."
+      },
+      {
+        "sequence": 37,
+        "previous_step_id": "enter_magic_house",
+        "new_step_id": "talk_magic_instructor",
+        "step_index_before": 36,
+        "step_index_after": 37,
+        "action": {
+          "kind": "interact_object",
+          "target": "door",
+          "parameters": {
+            "action": "Open"
+          },
+          "live_control_allowed": false,
+          "action": "open",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed enter_magic_house; next objective is talk_magic_instructor."
+      },
+      {
+        "sequence": 38,
+        "previous_step_id": "talk_magic_instructor",
+        "new_step_id": "cast_wind_strike",
+        "step_index_before": 37,
+        "step_index_after": 38,
+        "action": {
+          "kind": "interact_npc",
+          "target": "magic instructor",
+          "parameters": {
+            "action": "Talk-to"
+          },
+          "live_control_allowed": false,
+          "action": "talk-to",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed talk_magic_instructor; next objective is cast_wind_strike."
+      },
+      {
+        "sequence": 39,
+        "previous_step_id": "cast_wind_strike",
+        "new_step_id": "talk_magic_instructor_exit",
+        "step_index_before": 38,
+        "step_index_after": 39,
+        "action": {
+          "kind": "cast_spell",
+          "target": "chicken",
+          "parameters": {
+            "spell": "Wind Strike"
+          },
+          "live_control_allowed": false,
+          "action": "",
+          "item": "",
+          "spell": "wind strike"
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed cast_wind_strike; next objective is talk_magic_instructor_exit."
+      },
+      {
+        "sequence": 40,
+        "previous_step_id": "talk_magic_instructor_exit",
+        "new_step_id": "cast_home_teleport",
+        "step_index_before": 39,
+        "step_index_after": 40,
+        "action": {
+          "kind": "interact_npc",
+          "target": "magic instructor",
+          "parameters": {
+            "action": "Talk-to"
+          },
+          "live_control_allowed": false,
+          "action": "talk-to",
+          "item": "",
+          "spell": ""
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": false,
+        "feedback": "Verified tutorial progression: completed talk_magic_instructor_exit; next objective is cast_home_teleport."
+      },
+      {
+        "sequence": 41,
+        "previous_step_id": "cast_home_teleport",
+        "new_step_id": "tutorial_island_complete",
+        "step_index_before": 40,
+        "step_index_after": 41,
+        "action": {
+          "kind": "cast_spell",
+          "target": "none",
+          "parameters": {
+            "spell": "Lumbridge Home Teleport"
+          },
+          "live_control_allowed": false,
+          "action": "",
+          "item": "",
+          "spell": "lumbridge home teleport"
+        },
+        "accepted": true,
+        "advanced": true,
+        "reward": 1,
+        "verified_progress": true,
+        "objective_changed": true,
+        "completed": true,
+        "feedback": "Verified Tutorial Island completion: final instruction advanced and terminal success reached."
+      }
+    ]
+  }
+}
