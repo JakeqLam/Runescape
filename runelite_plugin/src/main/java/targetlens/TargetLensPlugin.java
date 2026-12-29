@@ -14,9 +14,11 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -112,6 +114,7 @@ public class TargetLensPlugin extends Plugin
 	private long lastSampleNs;
 	private long lastJsonNs;
 	private ReachabilityMap cachedReach;
+	private final Map<Integer, String> itemNameCache = new HashMap<>();
 	private int cachedReachSceneX = Integer.MIN_VALUE;
 	private int cachedReachSceneY = Integer.MIN_VALUE;
 	private int cachedReachPlane = Integer.MIN_VALUE;
@@ -254,6 +257,14 @@ public class TargetLensPlugin extends Plugin
 		List<LensMenuEntry> entries = new ArrayList<>();
 	}
 
+	static final class InventoryEntry
+	{
+		int slot;
+		int id;
+		String name = "";
+		int quantity;
+	}
+
 	static final class Snapshot
 	{
 		long ts;
@@ -278,6 +289,7 @@ public class TargetLensPlugin extends Plugin
 		boolean hasInventory;
 		int inventoryUsed;
 		int inventorySlots;
+		List<InventoryEntry> inventoryItems = new ArrayList<>();
 		PlayerInfo player;
 		List<Target> targets = new ArrayList<>();
 		List<Target> questNpcs; // null when disabled
@@ -440,11 +452,19 @@ public class TargetLensPlugin extends Plugin
 			if (inventoryItems != null)
 			{
 				int used = 0;
-				for (Item item : inventoryItems)
+				snap.inventoryItems.clear();
+				for (int slot = 0; slot < inventoryItems.length; slot++)
 				{
+					Item item = inventoryItems[slot];
 					if (item != null && item.getId() >= 0 && item.getQuantity() > 0)
 					{
 						used++;
+						InventoryEntry entry = new InventoryEntry();
+						entry.slot = slot;
+						entry.id = item.getId();
+						entry.quantity = item.getQuantity();
+						entry.name = inventoryItemName(item.getId());
+						snap.inventoryItems.add(entry);
 					}
 				}
 				snap.hasInventory = true;
@@ -806,7 +826,12 @@ public class TargetLensPlugin extends Plugin
 			name = "?";
 		}
 		String category = npcCategory(name, actions, attackable);
-		if ("npc".equals(category))
+		if ("fishing".equals(category))
+		{
+			// Fishing spots are always exported for the fishing bot even when
+			// their overlay checkbox is off or a combat name filter is set.
+		}
+		else if ("npc".equals(category))
 		{
 			// A combat name filter must not hide non-combat quest characters.
 			if (snap.questNpcs == null)
@@ -885,8 +910,18 @@ public class TargetLensPlugin extends Plugin
 		target.actions = actions;
 		target.animation = npc.getAnimation();
 		int npcSize = comp == null ? 1 : Math.max(1, comp.getSize());
-		target.reachable = reach.footprintReachable(
-			target.worldX, target.worldY, npcSize, npcSize);
+		if ("fishing".equals(category))
+		{
+			// Fishing spots sit on water/unwalkable tiles; they are fishable
+			// when a reachable shore/dock tile exists next to the spot.
+			target.reachable = reach.nearbyReachable(
+				target.worldX, target.worldY, Math.max(2, npcSize));
+		}
+		else
+		{
+			target.reachable = reach.footprintReachable(
+				target.worldX, target.worldY, npcSize, npcSize);
+		}
 		if (bounds != null)
 		{
 			target.hasHull = true;
@@ -1427,7 +1462,8 @@ public class TargetLensPlugin extends Plugin
 			{
 				return "bank";
 			}
-			if (normalized.equals("net") || normalized.equals("big net")
+			if (normalized.equals("net") || normalized.equals("small net")
+				|| normalized.equals("big net")
 				|| normalized.equals("lure") || normalized.equals("bait")
 				|| normalized.equals("cage") || normalized.equals("harpoon"))
 			{
@@ -1685,6 +1721,34 @@ public class TargetLensPlugin extends Plugin
 		return names;
 	}
 
+	private String inventoryItemName(int id)
+	{
+		String cached = itemNameCache.get(id);
+		if (cached != null)
+		{
+			return cached;
+		}
+		String name = "item " + id;
+		try
+		{
+			ItemComposition def = client.getItemDefinition(id);
+			if (def != null && def.getName() != null)
+			{
+				String cleaned = cleanName(def.getName());
+				if (!cleaned.isEmpty())
+				{
+					name = cleaned;
+				}
+			}
+		}
+		catch (Throwable ignored)
+		{
+			// keep fallback name
+		}
+		itemNameCache.put(id, name);
+		return name;
+	}
+
 	private static String cleanName(String name)
 	{
 		return name.replaceAll("<[^>]*>", "").trim();
@@ -1733,7 +1797,23 @@ public class TargetLensPlugin extends Plugin
 		{
 			b.append("{\"used\":").append(snap.inventoryUsed)
 				.append(",\"slots\":").append(snap.inventorySlots)
-				.append('}');
+				.append(",\"items\":[");
+			boolean firstInv = true;
+			for (InventoryEntry entry : snap.inventoryItems)
+			{
+				if (!firstInv)
+				{
+					b.append(',');
+				}
+				firstInv = false;
+				b.append("{\"slot\":").append(entry.slot)
+					.append(",\"id\":").append(entry.id)
+					.append(",\"qty\":").append(entry.quantity)
+					.append(",\"name\":");
+				appendString(b, entry.name);
+				b.append('}');
+			}
+			b.append("]}");
 		}
 		b.append(",\"player\":");
 		if (snap.player == null)

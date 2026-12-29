@@ -45,7 +45,12 @@ def test_gui_can_switch_between_bots_and_back(tmp_path, monkeypatch) -> None:
             LoginResult(action="login", final_state="in_game", already_done=False)
         )
         assert "in_game" in app.login_status_label.cget("text")
-        assert [spec.id for spec in app.specs] == ["combat", "woodcutting", "travel"]
+        assert [spec.id for spec in app.specs] == [
+            "combat",
+            "woodcutting",
+            "fishing",
+            "travel",
+        ]
         assert app.main_frame.winfo_manager() == "pack"
         app._select_bot(app.specs[0])
         assert hasattr(app, "bot_tabs")
@@ -103,6 +108,11 @@ def test_gui_can_switch_between_bots_and_back(tmp_path, monkeypatch) -> None:
         app._select_bot(app.specs[2])
         assert app.bot_tabs.tab(1, "text") == "Antiban"
         assert app.specs[2].antiban_details
+        assert {"spot_action", "bank_when_full"} <= set(app.option_vars)
+        app._back_to_main()
+        app._select_bot(app.specs[3])
+        assert app.bot_tabs.tab(1, "text") == "Antiban"
+        assert app.specs[3].antiban_details
         assert {"route", "repeat"} <= set(app.option_vars)
         app._back_to_main()
         app.telemetry.close(final_state="closed")

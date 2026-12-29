@@ -19,14 +19,20 @@ from opencvbot.bots.woodcutting import tree_candidates
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
-def test_registry_lists_the_three_bots_and_their_options() -> None:
+def test_registry_lists_the_bots_and_their_options() -> None:
     specs = list_specs()
-    assert [spec.id for spec in specs] == ["combat", "woodcutting", "travel"]
+    assert [spec.id for spec in specs] == [
+        "combat",
+        "woodcutting",
+        "fishing",
+        "travel",
+    ]
     assert get_spec("combat") is specs[0]
     combat = get_spec("combat")
     assert combat.name == "Combat Fighter"
     combat_keys = {field.key for field in combat.options}
     wood_keys = {field.key for field in get_spec("woodcutting").options}
+    fishing_keys = {field.key for field in get_spec("fishing").options}
     travel_keys = {field.key for field in get_spec("travel").options}
     assert combat_keys == {
         "monster",
@@ -49,6 +55,7 @@ def test_registry_lists_the_three_bots_and_their_options() -> None:
     assert bank_after_kills.default == "25"
     assert "loot_mode" not in combat_keys
     assert wood_keys == {"tree_word", "chop_seconds", "bank_macro"}
+    assert fishing_keys == {"spot_action", "bank_when_full", "rotate_camera_start"}
     assert travel_keys == {"route", "repeat"}
     for spec in specs:
         assert spec.name and spec.tagline and spec.description and callable(spec.runner)

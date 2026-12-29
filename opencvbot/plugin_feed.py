@@ -193,11 +193,22 @@ class FeedReach:
 
 
 @dataclass(frozen=True)
+class FeedInventoryItem:
+    """One occupied backpack slot exported by the plugin."""
+
+    slot: int
+    item_id: int
+    name: str = ""
+    quantity: int = 1
+
+
+@dataclass(frozen=True)
 class FeedInventory:
     """Player inventory usage exported by the plugin."""
 
     used: int
     slots: int
+    items: tuple[FeedInventoryItem, ...] = ()
 
     @property
     def free(self) -> int:
@@ -451,7 +462,27 @@ def parse_snapshot(data: object) -> FeedSnapshot | None:
             # single cowhide) and falsely triggers full-inventory banking.
             inv_slots = max(inv_slots, 28)
             inv_used = min(inv_used, inv_slots)
-            inventory = FeedInventory(inv_used, inv_slots)
+            inv_items: list[FeedInventoryItem] = []
+            raw_items = raw_inventory.get("items")
+            if isinstance(raw_items, list):
+                for raw_item in raw_items:
+                    if not isinstance(raw_item, dict):
+                        continue
+                    slot = _int(raw_item.get("slot"), -1)
+                    item_id = _int(raw_item.get("id"), -1)
+                    if slot < 0 or slot >= inv_slots or item_id < 0:
+                        continue
+                    quantity = max(1, _int(raw_item.get("qty"), 1))
+                    name = _clean_text(raw_item.get("name")) or f"item {item_id}"
+                    inv_items.append(
+                        FeedInventoryItem(
+                            slot=slot,
+                            item_id=item_id,
+                            name=name,
+                            quantity=quantity,
+                        )
+                    )
+            inventory = FeedInventory(inv_used, inv_slots, tuple(inv_items))
     return FeedSnapshot(
         timestamp=float(ts_ms) / 1000.0,
         game_state=str(data.get("game_state", "UNKNOWN")),

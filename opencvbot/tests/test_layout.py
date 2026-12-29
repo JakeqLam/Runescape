@@ -10,6 +10,7 @@ from opencvbot.layout import (
     exclusions_in_frame,
     frame_canvas_rect,
     frame_exclusions,
+    inventory_slot_center,
     is_fixed_classic_canvas,
     is_fixed_classic_snapshot,
     resolve_layout,
@@ -136,6 +137,31 @@ def test_exclusions_reject_non_positive_sizes() -> None:
         RESIZABLE.exclusions(0, 1032)
     with pytest.raises(ValueError):
         RESIZABLE.exclusions(1920, -1)
+
+
+def test_inventory_slot_centers_match_fixed_and_resizable_captures() -> None:
+    # Fixed - Classic 765x503: live capture showed inventory icon column
+    # centres canvas x=578,620,662,704 and row centres canvas y=230+36*row.
+    assert inventory_slot_center(765, 503, 0, layout="fixed") == (578, 230)
+    assert inventory_slot_center(765, 503, 1, layout="fixed") == (620, 230)
+    assert inventory_slot_center(765, 503, 2, layout="fixed") == (662, 230)
+    assert inventory_slot_center(765, 503, 3, layout="fixed") == (704, 230)
+    assert inventory_slot_center(765, 503, 27, layout="fixed") == (704, 446)
+    # Resizable 1161x721: centres anchored to bottom-right side panel.
+    assert inventory_slot_center(1161, 721, 0, layout="resizable") == (
+        984,
+        450,
+    )
+    assert inventory_slot_center(1161, 721, 3, layout="resizable") == (
+        1110,
+        450,
+    )
+    assert inventory_slot_center(1161, 721, 27, layout="resizable") == (
+        1110,
+        666,
+    )
+    with pytest.raises(ValueError):
+        inventory_slot_center(765, 503, 28, layout="fixed")
 
 
 def test_frame_canvas_rect_uses_live_awt_canvas_inside_client(
