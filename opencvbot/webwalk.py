@@ -8,9 +8,10 @@ minimap clicks toward real world waypoints:
   decoded once and searched with A*;
 * a route starts at the player's current world tile and ends at the requested
   world tile, with intermediate web nodes every few tiles;
-* each click is placed on the minimap toward a point a few tiles ahead along
-  the route, rotated by the live camera yaw and scaled to the resizable
-  minimap zoom;
+* each click is placed near the minimap edge toward a far point along the
+  route, rotated by the live camera yaw and scaled to the resizable minimap
+  zoom, so one click covers a long human-like walking stretch instead of many
+  short clicks;
 * progress is measured against the route itself (not frame jitter).  When the
   player stops making progress next to a closed gate/door exported by the
   plugin, the walker waits for the object cache to refresh, clicks the door
@@ -51,15 +52,20 @@ _MAP_X_OFFSET = 4607.5
 _MAP_Y_OFFSET = 16447.5
 _MAP_PX_PER_TILE = 4.0
 
-#: Resizable RuneLite minimap zoom measured live by matching the fresh minimap
-#: frame against the world map: 2.025 px/tile (2 px/tile), minimap circle
-#: radius ~63 px, rotated by camera_yaw.  (The layout radius 82 includes the
-#: surrounding orbs/compass, not the clickable map disc.)
+#: Minimap zoom in pixels per world tile.  Fixed - Classic is 2x more zoomed
+#: than resizable; verified live against Target Lens NPC minimap positions
+#: (fixed: 4.01 px/tile, centre 639,82) and a direct click-displacement test.
 _PX_PER_TILE_RESIZABLE = 2.0
-_PX_PER_TILE_FIXED = 2.0
+_PX_PER_TILE_FIXED = 4.0
 _MINIMAP_RADIUS_RESIZABLE = 63.0
-_MINIMAP_RADIUS_FIXED = 68.0
+_MINIMAP_RADIUS_FIXED = 70.0
 _YAW_UNITS = 16384.0
+
+#: Human-like minimap click cadence: always aim well past the minimap edge so
+#: each click lands as close to the edge as the map disc allows (maximizing
+#: walking distance per click), with a small random route lookahead.
+_LOOKAHEAD_TILES = (36.0, 48.0)
+_TARGET_REACHED_TILES = 1.2
 
 
 @functools.lru_cache(maxsize=2)
@@ -581,6 +587,23 @@ def _line_reachable(
     return True
 
 
+def minimap_px_per_tile(
+    width: int,
+    height: int,
+    layout: str = "auto",
+    *,
+    canvas_offset: tuple[int, int] | None = None,
+    canvas_size: tuple[int, int] | None = None,
+) -> float:
+    """Minimap pixels per world tile for the resolved layout."""
+    resolved = resolve_layout(width, height, layout).name
+    if canvas_offset is not None and canvas_size is not None:
+        canvas_w, canvas_h = int(canvas_size[0]), int(canvas_size[1])
+        if canvas_w > 0 and canvas_h > 0 and str(layout).lower() == "auto":
+            resolved = resolve_layout(canvas_w, canvas_h, "auto").name
+    return _PX_PER_TILE_FIXED if resolved == "fixed" else _PX_PER_TILE_RESIZABLE
+
+
 def minimap_click_point(
     player_xy: tuple[float, float],
     target_xy: tuple[float, float],
@@ -589,7 +612,7 @@ def minimap_click_point(
     height: int,
     *,
     layout: str = "auto",
-    max_fraction: float = 0.86,
+    max_fraction: float = 0.96,
     canvas_offset: tuple[int, int] | None = None,
     canvas_size: tuple[int, int] | None = None,
 ) -> tuple[int, int]:
@@ -660,7 +683,7 @@ def _lookahead_target(
     wy: float,
     *,
     min_ahead: float = 3.0,
-    limit: float = 26.0,
+    limit: float = 48.0,
 ) -> tuple[tuple[float, float], int]:
     """Pick a walkable route waypoint ahead of the player and new idx."""
     idx = max(1, min(idx, len(route) - 1))
@@ -1426,7 +1449,8 @@ def walk_to(
         stopped_short = (
             now - last_moved_at > 1.15
             and active_target is not None
-            and math.hypot(active_target[0] - wx, active_target[1] - wy) > 3.0
+            and math.hypot(active_target[0] - wx, active_target[1] - wy)
+            > _TARGET_REACHED_TILES
         )
         # OSRS pathfinding may briefly walk away from the clicked tile to go
         # around a building/fence, so only treat missing route progress as
@@ -1666,11 +1690,11 @@ def walk_to(
             continue
         # A click sends the client walking to the chosen far waypoint; do not
         # click again while the character is still making progress toward it.
-        # This keeps mouse activity natural (one minimap click per ~15-25
-        # tiles) instead of resetting the path every second.
+        # This keeps mouse activity natural (one long minimap click per
+        # ~25-30 tiles) instead of resetting the path every second.
         if active_target is not None:
             to_target = math.hypot(active_target[0] - wx, active_target[1] - wy)
-            if to_target <= 3.0:
+            if to_target <= _TARGET_REACHED_TILES:
                 active_target = None
             else:
                 time.sleep(rng.uniform(0.045, 0.095))
@@ -1680,7 +1704,7 @@ def walk_to(
             continue
         prev_idx = idx
         target, idx = _lookahead_target(
-            route, idx, wx, wy, limit=rng.uniform(20.0, 26.5)
+            route, idx, wx, wy, limit=rng.uniform(*_LOOKAHEAD_TILES)
         )
         # idx now tracks the clicked lookahead target itself so remaining/
         # progress and fresh-reach checks do not keep measuring against
@@ -1701,6 +1725,13 @@ def walk_to(
             ):
                 canvas_offset = (ox, oy)
                 canvas_size = (canvas_w, canvas_h)
+        px_per_tile = minimap_px_per_tile(
+            width,
+            height,
+            layout,
+            canvas_offset=canvas_offset,
+            canvas_size=canvas_size,
+        )
         # Pick a lookahead target that is safe to click on the minimap:
         # * snap to a walkable tile centre instead of the raw map coordinate
         #   (the final bank point sits near a wall boundary);
@@ -1714,22 +1745,21 @@ def walk_to(
         center_y: float | None = None
         click_x: int | None = None
         click_y: int | None = None
+        try:
+            center_x, center_y = minimap_click_point(
+                (wx, wy),
+                (wx, wy),
+                yaw,
+                width,
+                height,
+                layout=layout,
+                canvas_offset=canvas_offset,
+                canvas_size=canvas_size,
+            )
+        except ValueError as exc:
+            log(f"webwalk: {exc}")
+            return False
         if raw_reach is not None:
-            try:
-                ccx, ccy = minimap_click_point(
-                    (wx, wy),
-                    (wx, wy),
-                    yaw,
-                    width,
-                    height,
-                    layout=layout,
-                    canvas_offset=canvas_offset,
-                    canvas_size=canvas_size,
-                )
-            except ValueError as exc:
-                log(f"webwalk: {exc}")
-                return False
-            center_x, center_y = ccx, ccy
             chosen: tuple[int, tuple[float, float], int, int] | None = None
             fallback: tuple[int, tuple[float, float], int, int] | None = None
             lowest = max(1, min(prev_idx, idx))
@@ -1753,7 +1783,14 @@ def walk_to(
                 except ValueError:
                     continue
                 hit = _minimap_clicked_tile(
-                    base_x, base_y, center_x, center_y, wx, wy, yaw
+                    base_x,
+                    base_y,
+                    center_x,
+                    center_y,
+                    wx,
+                    wy,
+                    yaw,
+                    px_per_tile=px_per_tile,
                 )
                 if raw_reach(hit[0], hit[1]) is False:
                     continue
@@ -1797,9 +1834,22 @@ def walk_to(
         # the circular minimap, so do not nudge it toward the centre.
         if now - last_log_at > 8.0:
             last_log_at = now
+            clicked_distance = target_distance
+            if center_x is not None and center_y is not None:
+                clicked_tx, clicked_ty = _minimap_clicked_tile(
+                    click_x,
+                    click_y,
+                    center_x,
+                    center_y,
+                    wx,
+                    wy,
+                    yaw,
+                    px_per_tile=px_per_tile,
+                )
+                clicked_distance = math.hypot(clicked_tx - wx, clicked_ty - wy)
             log(
                 f"webwalk: ({wx:.0f},{wy:.0f}) -> goal {dist_goal:.0f} tiles "
-                f"(clicking {target_distance:.0f} tiles ahead along route, "
+                f"(clicking {clicked_distance:.0f} tiles ahead along route, "
                 f"remaining {remaining:.0f})"
             )
         # Small pixel jitter so repeated clicks do not land on the exact same
@@ -1816,6 +1866,7 @@ def walk_to(
                 wx,
                 wy,
                 yaw,
+                px_per_tile=px_per_tile,
             )
             if raw_reach(hit[0], hit[1]) is not True:
                 jitter_x = 0
@@ -1827,6 +1878,19 @@ def walk_to(
             time.sleep(rng.uniform(0.10, 0.18))
             continue
         active_target = target
+        if center_x is not None and center_y is not None:
+            clicked_tx, clicked_ty = _minimap_clicked_tile(
+                click_x,
+                click_y,
+                center_x,
+                center_y,
+                wx,
+                wy,
+                yaw,
+                px_per_tile=px_per_tile,
+            )
+            if math.hypot(clicked_tx - wx, clicked_ty - wy) >= 1.0:
+                active_target = (float(clicked_tx), float(clicked_ty))
         stall_retries = 0
         last_click_at = time.monotonic()
         last_moved_at = last_click_at

@@ -156,16 +156,127 @@ def enable_dpi_awareness() -> None:
             pass
 
 
-def dpi_scale() -> float:
-    """Physical screen pixels per logical pixel for the calling thread.
+def _process_is_dpi_aware() -> bool:
+    """True when this process uses physical pixels (system/per-monitor aware)."""
+    if not IS_WINDOWS:
+        return False
+    try:
+        shcore = ctypes.WinDLL("shcore")
+        shcore.GetProcessDpiAwareness.argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(ctypes.c_int),
+        ]
+        shcore.GetProcessDpiAwareness.restype = ctypes.c_long
+        kernel32.GetCurrentProcess.argtypes = []
+        kernel32.GetCurrentProcess.restype = wt.HANDLE
+        awareness = ctypes.c_int(0)
+        handle = kernel32.GetCurrentProcess()
+        if shcore.GetProcessDpiAwareness(handle, ctypes.byref(awareness)) == 0:
+            return int(awareness.value) != 0
+    except (OSError, AttributeError):
+        pass
+    try:
+        get_ctx = user32.GetThreadDpiAwarenessContext
+        get_ctx.argtypes = []
+        get_ctx.restype = ctypes.c_void_p
+        get_aware = user32.GetAwarenessFromDpiAwarenessContext
+        get_aware.argtypes = [ctypes.c_void_p]
+        get_aware.restype = ctypes.c_int
+        return int(get_aware(get_ctx())) != 0
+    except (OSError, AttributeError):
+        return False
+
+
+class _MONITORINFO(ctypes.Structure):
+    _fields_ = [
+        ("cbSize", wt.DWORD),
+        ("rcMonitor", wt.RECT),
+        ("rcWork", wt.RECT),
+        ("dwFlags", wt.DWORD),
+    ]
+
+
+def monitor_rect(hwnd: int) -> tuple[int, int, int, int] | None:
+    """Physical rectangle ``(left, top, width, height)`` of hwnd's monitor."""
+    if not IS_WINDOWS or not hwnd:
+        return None
+    try:
+        user32.MonitorFromWindow.argtypes = [wt.HWND, wt.DWORD]
+        user32.MonitorFromWindow.restype = ctypes.c_void_p
+        user32.GetMonitorInfoW.argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(_MONITORINFO),
+        ]
+        user32.GetMonitorInfoW.restype = wt.BOOL
+        monitor = user32.MonitorFromWindow(int(hwnd), 2)  # NEAREST
+        if not monitor:
+            return None
+        info = _MONITORINFO()
+        info.cbSize = ctypes.sizeof(_MONITORINFO)
+        if not user32.GetMonitorInfoW(monitor, ctypes.byref(info)):
+            return None
+        rect = info.rcMonitor
+        return (
+            int(rect.left),
+            int(rect.top),
+            int(rect.right - rect.left),
+            int(rect.bottom - rect.top),
+        )
+    except (OSError, AttributeError):
+        return None
+
+
+def monitor_dpi_scale(hwnd: int) -> float | None:
+    """Physical pixels per logical pixel for the monitor hosting ``hwnd``."""
+    if not IS_WINDOWS or not hwnd:
+        return None
+    try:
+        user32.MonitorFromWindow.argtypes = [wt.HWND, wt.DWORD]
+        user32.MonitorFromWindow.restype = ctypes.c_void_p
+        monitor = user32.MonitorFromWindow(int(hwnd), 2)
+        if not monitor:
+            return None
+        shcore = ctypes.WinDLL("shcore")
+        shcore.GetDpiForMonitor.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_int,
+            ctypes.POINTER(ctypes.c_uint),
+            ctypes.POINTER(ctypes.c_uint),
+        ]
+        shcore.GetDpiForMonitor.restype = ctypes.c_long
+        dpi_x = ctypes.c_uint(0)
+        dpi_y = ctypes.c_uint(0)
+        if (
+            shcore.GetDpiForMonitor(
+                monitor, 0, ctypes.byref(dpi_x), ctypes.byref(dpi_y)
+            )
+            == 0
+            and dpi_x.value > 0
+        ):
+            return max(1.0, float(dpi_x.value) / 96.0)
+    except (OSError, AttributeError):
+        pass
+    return None
+
+
+def dpi_scale(hwnd: int | None = None) -> float:
+    """Physical screen pixels per logical pixel for a window/monitor or system.
 
     RuneLite is normally DPI-unaware, so the Target Lens plugin reports
     virtualized screen coordinates while this process (after
-    :func:`enable_dpi_awareness`) sees physical Win32 rectangles.  Returns
-    ``1.0`` when the calling process is not DPI-aware.
+    :func:`enable_dpi_awareness`) sees physical Win32 rectangles.  With
+    ``hwnd`` this uses that window's monitor DPI (multi-monitor mixed scaling);
+    without it falls back to the system DPI.  Returns ``1.0`` when the calling
+    process is not DPI-aware.
     """
     if not IS_WINDOWS:
         return 1.0
+    if not _process_is_dpi_aware():
+        return 1.0
+    if hwnd is not None:
+        monitor_scale = monitor_dpi_scale(int(hwnd))
+        if monitor_scale is not None:
+            return monitor_scale
     try:
         get_dpi = user32.GetDpiForSystem
         get_dpi.restype = ctypes.c_uint
@@ -189,6 +300,78 @@ def dpi_scale() -> float:
     except (OSError, AttributeError):
         pass
     return 1.0
+
+
+def physical_to_virtual_point(
+    hwnd: int, x: float, y: float, scale: float
+) -> tuple[float, float]:
+    """Map a physical screen point to a DPI-unaware window's frame space."""
+    if scale <= 1.0:
+        return float(x), float(y)
+    rect = monitor_rect(int(hwnd))
+    if rect is None:
+        return float(x) / scale, float(y) / scale
+    origin_x, origin_y = float(rect[0]), float(rect[1])
+    return (
+        origin_x + (float(x) - origin_x) / scale,
+        origin_y + (float(y) - origin_y) / scale,
+    )
+
+
+def virtualize_rect(
+    hwnd: int,
+    rect: tuple[int, int, int, int],
+    scale: float,
+) -> tuple[int, int, int, int]:
+    """Convert a physical ``(left, top, width, height)`` rect to frame space."""
+    left, top, width, height = (int(value) for value in rect[:4])
+    if scale <= 1.0:
+        return left, top, width, height
+    virt_x, virt_y = physical_to_virtual_point(hwnd, left, top, scale)
+    return (
+        round(virt_x),
+        round(virt_y),
+        max(1, round(width / scale)),
+        max(1, round(height / scale)),
+    )
+
+
+def capture_space_rect(
+    hwnd: int,
+    rect: tuple[int, int, int, int],
+) -> tuple[int, int, int, int]:
+    """Win32 physical rect -> coordinates in the captured frame raster.
+
+    When the target window is DPI-unaware on a scaled monitor, PrintWindow and
+    captured frames use the window's virtualized (frame-space) coordinates.
+    """
+    scale = dpi_scale(int(hwnd))
+    if scale > 1.0 and window_is_dpi_unaware(int(hwnd)):
+        return virtualize_rect(int(hwnd), rect, scale)
+    return tuple(int(value) for value in rect[:4])  # type: ignore[return-value]
+
+
+def post_message_offset(hwnd: int) -> tuple[int, int]:
+    """Offset to convert physical mouse pixels to posted-message lParam coords.
+
+    Posted WM_MOUSEMOVE/button messages to a DPI-unaware window on a
+    non-primary scaled monitor are interpreted in a space that scales around
+    the desktop origin instead of the monitor origin.  Adding
+    ``monitor_origin * (dpi_scale - 1)`` compensates, so all canvas areas can
+    be reached in background mode on secondary monitors.
+    """
+    if not IS_WINDOWS or not hwnd:
+        return 0, 0
+    scale = dpi_scale(int(hwnd))
+    if scale <= 1.0 or not window_is_dpi_unaware(int(hwnd)):
+        return 0, 0
+    rect = monitor_rect(int(hwnd))
+    if rect is None:
+        return 0, 0
+    return (
+        round(int(rect[0]) * (scale - 1.0)),
+        round(int(rect[1]) * (scale - 1.0)),
+    )
 
 
 def get_window_title(hwnd: int) -> str:
@@ -728,7 +911,7 @@ def capture_raster_scale(hwnd: int) -> float:
     using this scale so the raster matches the app's own logical coordinate
     space.  Returns ``1.0`` when no adjustment is needed.
     """
-    scale = dpi_scale()
+    scale = dpi_scale(int(hwnd))
     if scale > 1.0 and window_is_dpi_unaware(hwnd):
         return 1.0 / scale
     return 1.0

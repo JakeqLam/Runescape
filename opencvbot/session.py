@@ -436,11 +436,9 @@ def canvas_geometry(
         except Exception:  # noqa: BLE001 - best-effort geometry lookup
             canvas = None
         if canvas is not None:
-            scale = capture_raster_scale(hwnd)
-            left = round(canvas[1] * scale)
-            top = round(canvas[2] * scale)
-            width = max(1, round(canvas[3] * scale))
-            height = max(1, round(canvas[4] * scale))
+            left, top, width, height = win32.capture_space_rect(
+                int(hwnd), (canvas[1], canvas[2], canvas[3], canvas[4])
+            )
             if 0 < width <= frame_w and 0 < height <= frame_h:
                 if (
                     snapshot is not None
@@ -479,26 +477,14 @@ def canvas_geometry(
         except Exception:  # noqa: BLE001 - best-effort geometry lookup
             rect = None
         if rect is not None:
-            scale = capture_raster_scale(hwnd)
+            frame_origin = win32.capture_space_rect(int(hwnd), rect)
             return (
-                round(int(rect[0]) * scale),
-                round(int(rect[1]) * scale),
+                int(frame_origin[0]),
+                int(frame_origin[1]),
                 detect_canvas_width(frame),
                 frame_h,
             )
     return 0, 0, detect_canvas_width(frame), frame_h
-
-
-def capture_raster_scale(hwnd: int | None) -> float:
-    """Raster scale for Win32 rectangles relative to captured frames."""
-    from opencvbot import win32
-
-    if hwnd is None or not win32.IS_WINDOWS:
-        return 1.0
-    try:
-        return float(win32.capture_raster_scale(int(hwnd)))
-    except Exception:  # noqa: BLE001 - offline tests / fake hwnd
-        return 1.0
 
 
 def canvas_view(
@@ -517,9 +503,9 @@ def canvas_view(
         except Exception:  # noqa: BLE001 - offline tests / fake hwnd
             rect = None
         if rect is not None:
-            scale = capture_raster_scale(hwnd)
-            local_x -= round(int(rect[0]) * scale)
-            local_y -= round(int(rect[1]) * scale)
+            frame_origin = win32.capture_space_rect(int(hwnd), rect)
+            local_x -= int(frame_origin[0])
+            local_y -= int(frame_origin[1])
     frame_h, frame_w = int(frame.shape[0]), int(frame.shape[1])
     if (
         width > 0

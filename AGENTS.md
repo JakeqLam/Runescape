@@ -227,7 +227,13 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   at its logical size), capture frames are normalized to the logical client
   frame and `_refresh_offset` returns the logical client rect used by all
   vision, HUD, and `webwalk` math (never mix raw physical client rects with
-  logical feed coordinates). Never assume feed `canvas.w/h` equals the actual
+  logical feed coordinates). DPI is queried per window monitor (multi-monitor
+  mixed scaling): virtualized coordinates scale relative to the monitor origin
+  (negative origins on left/top monitors), `plugin_feed` accepts negative
+  `canvas_screen`, `BackgroundMouse` offsets posted lParam coords by
+  `monitor_origin * (dpi_scale - 1)` for DPI-unaware targets on scaled
+  non-primary monitors, and cursor-mode `input.move_absolute` uses the virtual
+  desktop with VIRTUALDESK. Never assume feed `canvas.w/h` equals the actual
   AWT canvas size; query `win32.find_game_canvas(hwnd)`. If the RuneLite window is minimized, the bot
   logs a clear minimized message and pauses (`_focus_ok` checks
   `win32.is_minimized`): background mode still needs the game window restored
@@ -252,10 +258,12 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   blocked waypoint, and opens closed reachable gates/doors near the upcoming
   route only when the fresh reachability grid marks the goal unreachable
   (never when the goal is reachable on foot - no random town-door detours);
-  clicks the minimap toward a far route waypoint up to ~26 tiles ahead with
-  slight anti-pattern variation (randomized 20-26.5 tile lookahead, ±1 px
-  click jitter, randomized 0.30-0.55 s click gaps and occasional alternative
-  near-equal start connection) and waits while the character walks instead of
+  clicks the minimap near the edge toward a far route waypoint (36-48 tile
+  route lookahead, clipped to the minimap edge: ~67 px at 4 px/tile in Fixed -
+  Classic ≈17 tiles, ~60 px at 2 px/tile resizable ≈30 tiles per click) with
+  slight anti-pattern variation (±1 px click jitter, randomized 0.30-0.55 s
+  click gaps and occasional alternative near-equal start connection) and waits
+  while the character walks instead of
   re-clicking every tick. Minimap lookahead clicks are wall-safe: targets are
   snapped to walkable tile centres, the straight line from the player to the
   target must not cross blocked tiles according to the fresh reach grid (else

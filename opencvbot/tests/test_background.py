@@ -118,6 +118,32 @@ def test_background_post_refreshes_moved_canvas_geometry(monkeypatch) -> None:
     assert posted[-1][3] == _lparam(2500 + 804 - 1, 1200 + 503 - 1)
 
 
+def test_background_post_applies_secondary_monitor_offset(monkeypatch) -> None:
+    import opencvbot.background as bg
+
+    posted: list[tuple[int, int, int, int]] = []
+
+    class FakeUser32:
+        def PostMessageW(self, hwnd, message, wparam, lparam):
+            posted.append((int(hwnd), int(message), int(wparam), int(lparam)))
+            return 1
+
+    monkeypatch.setattr(bg, "_user32", FakeUser32())
+    monkeypatch.setattr(
+        bg.win32, "get_client_rect", lambda _hwnd: (-1819, 13, 956, 628)
+    )
+    monkeypatch.setattr(bg.win32, "post_message_offset", lambda _hwnd: (-480, -20))
+    mouse = BackgroundMouse.__new__(BackgroundMouse)
+    mouse.hwnd = 123
+    mouse.canvas_hwnd = 99
+    mouse.canvas_offset = (-1819, 13)
+    mouse.canvas_size = (956, 628)
+    mouse._pos = (0, 0)
+    # Physical screen point of canvas-local (644, 484) -> posted with offset.
+    assert mouse._post(WM_MOUSEMOVE, 0, -1014, 618) is True
+    assert posted[-1] == (99, WM_MOUSEMOVE, 0, _lparam(-1494, 598))
+
+
 def test_background_mouse_rotate_camera_posts_middle_drag() -> None:
     mouse = BackgroundMouse.__new__(BackgroundMouse)
     mouse.canvas_offset = (100, 50)

@@ -93,28 +93,22 @@ class CanvasTransform:
         self._refreshed = time.monotonic()
 
     def _effective_dpi_scale(self) -> float:
-        """DPI scale actually separating feed logical and Win32 coordinates.
+        """DPI scale separating physical Win32 coords from the capture raster.
 
         The process may be DPI-aware (physical Win32 rectangles) while the
-        RuneLite JVM is DPI-unaware (feed canvas/screen coordinates are
-        virtualized).  Only apply the system DPI factor when the live canvas
-        origin actually reflects that virtualization, so mock/test geometry
-        and non-scaled setups stay identity.
+        RuneLite JVM is DPI-unaware on a scaled monitor (feed/capture
+        coordinates are virtualized).  ``capture_raster_scale(hwnd)`` mirrors
+        exactly what :class:`opencvbot.win32.WindowCapture` uses for the
+        window's monitor, so identity is kept for tests and unscaled setups.
         """
         if self._actual is None:
             return 1.0
-        scale = win32.dpi_scale()
-        if scale <= 1.0:
+        try:
+            raster = win32.capture_raster_scale(self.hwnd)
+        except Exception:  # noqa: BLE001 - fake hwnd in offline tests
             return 1.0
-        origin_x, origin_y = self._logical_origin()
-        actual_left, actual_top = self._actual[0], self._actual[1]
-        if origin_x == 0 and origin_y == 0:
-            return scale if actual_left == 0 and actual_top == 0 else 1.0
-        if (
-            abs(actual_left - origin_x * scale) <= 3.0
-            and abs(actual_top - origin_y * scale) <= 3.0
-        ):
-            return scale
+        if 0.0 < raster < 1.0:
+            return 1.0 / raster
         return 1.0
 
     def logical_client_rect(
@@ -126,17 +120,18 @@ class CanvasTransform:
         left, top, width, height = (int(value) for value in rect[:4])
         if scale == 1.0:
             return left, top, width, height
-        return (
-            round(left / scale),
-            round(top / scale),
-            max(1, round(width / scale)),
-            max(1, round(height / scale)),
-        )
+        return win32.virtualize_rect(self.hwnd, (left, top, width, height), scale)
 
     def _logical_origin(self) -> tuple[int, int]:
         if self._canvas_screen is not None:
             return self._canvas_screen
         if self._actual is not None:
+            scale = self._dpi_scale if self._dpi_scale > 0 else 1.0
+            if scale > 1.0:
+                vx, vy = win32.physical_to_virtual_point(
+                    self.hwnd, self._actual[0], self._actual[1], scale
+                )
+                return (round(vx), round(vy))
             return (self._actual[0], self._actual[1])
         return (0, 0)
 
@@ -216,9 +211,17 @@ class CanvasTransform:
             # This process is DPI-aware while RuneLite is DPI-unaware.  Win32
             # reports physical rectangles, but the window renders (and
             # PrintWindow captures) at its virtualized logical resolution.
-            # Convert both rectangles into that frame-raster space.
-            actual_left_r = round(actual_left / scale)
-            actual_top_r = round(actual_top / scale)
+            # Convert both rectangles into that frame-raster space, scaling
+            # relative to the monitor origin so negative secondary-monitor
+            # coordinates map correctly too.
+            actual_left_f, actual_top_f = win32.physical_to_virtual_point(
+                self.hwnd, actual_left, actual_top, scale
+            )
+            client_left_f, client_top_f = win32.physical_to_virtual_point(
+                self.hwnd, client_left, client_top, scale
+            )
+            actual_left_r = round(actual_left_f)
+            actual_top_r = round(actual_top_f)
             actual_w_r = max(1, round(actual_w / scale))
             actual_h_r = max(1, round(actual_h / scale))
             if abs(actual_w_r - logical_w) <= 2 and abs(actual_h_r - logical_h) <= 2:
@@ -228,8 +231,8 @@ class CanvasTransform:
                 actual_top_r = round(origin_y)
                 actual_w_r = logical_w
                 actual_h_r = logical_h
-            client_left_r = round(client_left / scale)
-            client_top_r = round(client_top / scale)
+            client_left_r = round(client_left_f)
+            client_top_r = round(client_top_f)
             client_w_r = max(1, round(client_w / scale))
             client_h_r = max(1, round(client_h / scale))
         else:

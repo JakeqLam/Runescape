@@ -97,14 +97,33 @@ def test_client_crop_bounds_accounts_for_custom_window_border() -> None:
 
 
 def test_capture_raster_scale_accounts_for_dpi_unaware_target(monkeypatch) -> None:
-    monkeypatch.setattr(win32, "dpi_scale", lambda: 1.25)
+    monkeypatch.setattr(win32, "dpi_scale", lambda _hwnd=None: 1.25)
     monkeypatch.setattr(win32, "window_is_dpi_unaware", lambda _hwnd: True)
     assert win32.capture_raster_scale(123) == pytest.approx(0.8)
     monkeypatch.setattr(win32, "window_is_dpi_unaware", lambda _hwnd: False)
     assert win32.capture_raster_scale(123) == 1.0
-    monkeypatch.setattr(win32, "dpi_scale", lambda: 1.0)
+    monkeypatch.setattr(win32, "dpi_scale", lambda _hwnd=None: 1.0)
     monkeypatch.setattr(win32, "window_is_dpi_unaware", lambda _hwnd: True)
     assert win32.capture_raster_scale(123) == 1.0
+
+
+def test_secondary_monitor_virtual_coords_and_post_offset(monkeypatch) -> None:
+    monkeypatch.setattr(win32, "dpi_scale", lambda _hwnd=None: 1.25)
+    monkeypatch.setattr(win32, "window_is_dpi_unaware", lambda _hwnd: True)
+    monkeypatch.setattr(win32, "monitor_rect", lambda _hwnd: (-1920, -78, 1920, 1080))
+    assert win32.capture_space_rect(123, (-1824, -20, 1005, 855)) == (
+        -1843,
+        -32,
+        804,
+        684,
+    )
+    assert win32.virtualize_rect(123, (-1819, 13, 956, 628), 1.25) == (
+        -1839,
+        -5,
+        765,
+        502,
+    )
+    assert win32.post_message_offset(123) == (-480, -20)
 
 
 def test_get_client_rect_of_invalid_handle_is_none() -> None:
