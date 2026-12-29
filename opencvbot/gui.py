@@ -339,11 +339,6 @@ class BotApp:
         ttk.Label(header, text="OSRS OpenCV Bot", style="Header.TLabel").pack(
             anchor="w"
         )
-        ttk.Label(
-            header,
-            text="Choose a bot · hover-verified targeting · WindMouse input · humanised timing",
-            style="Sub.TLabel",
-        ).pack(anchor="w", pady=(2, 0))
 
         status = self._card(f, "STATUS")
         self.main_window_label = tk.Label(
@@ -432,14 +427,10 @@ class BotApp:
 
         ttk.Label(
             f,
-            text="Log in to RuneLite first and stand near the monsters / trees (or at a route start). "
-            "F12 stops a running bot.  Routes and bank macros are recorded once with your real mouse "
-            "from the buttons on each bot's page and saved under opencvbot_data/.",
+            text="F12 stops a running bot.",
             background=BG,
             foreground=MUTED,
             font=("Segoe UI", 9),
-            wraplength=880,
-            justify="left",
         ).pack(anchor="w", padx=20, pady=(4, 0))
 
     def _bot_status_line(self, spec: BotSpec) -> str:
@@ -471,22 +462,15 @@ class BotApp:
         tk.Label(
             left, text=spec.tagline, bg=PANEL, fg=accent, font=("Segoe UI", 9, "bold")
         ).pack(anchor="w")
-        tk.Label(
-            left,
-            text=spec.description,
-            bg=PANEL,
-            fg=MUTED,
-            font=("Segoe UI", 9),
-            wraplength=640,
-            justify="left",
-        ).pack(anchor="w", pady=(3, 0))
-        tk.Label(
-            left,
-            text=self._bot_status_line(spec),
-            bg=PANEL,
-            fg="#c8cdd2",
-            font=("Consolas", 9),
-        ).pack(anchor="w", pady=(4, 0))
+        status_line = self._bot_status_line(spec)
+        if status_line:
+            tk.Label(
+                left,
+                text=status_line,
+                bg=PANEL,
+                fg="#c8cdd2",
+                font=("Consolas", 9),
+            ).pack(anchor="w", pady=(4, 0))
         btn = self._button(
             card,
             "Open  →",
@@ -567,16 +551,6 @@ class BotApp:
         )
         label.pack(fill="x", anchor="w")
         self._window_labels.append(label)
-        tk.Label(
-            status,
-            text=spec.description,
-            bg=PANEL,
-            fg=MUTED,
-            font=("Segoe UI", 9),
-            anchor="w",
-            justify="left",
-            wraplength=860,
-        ).pack(fill="x", anchor="w", pady=(4, 0))
 
         # ---- tabs: actual bot vs antiban
         self.bot_tabs = ttk.Notebook(f)

@@ -77,6 +77,10 @@ from opencvbot.banking import (
     find_bank_interior_box,
     nearest_bank,
 )
+from opencvbot.camera import (
+    CAMERA_PITCH_UNITS_PER_DRAG_PX,
+    startup_pitch_target,
+)
 from opencvbot.candidates import Candidate, in_zones
 from opencvbot.chat import ChatWatcher
 from opencvbot.hover import ANY_MONSTER, ATTACK_LABEL, HoverVerifier
@@ -153,17 +157,6 @@ PATROL_SWEEP_STEPS = 12
 #: attacks monsters within the starting-position kill radius and waits /
 #: turns the camera when the area is empty.
 
-#: OSRS camera pitch uses a 14-bit angle table (16384 units = 360 degrees).
-#: The client's normal third-person pitch is 1024 (~22.5 deg) and its
-#: top-down limit is 4160 (~91.4 deg); startup uses halfway between them.
-THIRD_PERSON_CAMERA_PITCH = 1024
-TOP_DOWN_CAMERA_PITCH = 4160
-STARTUP_CAMERA_PITCH = (THIRD_PERSON_CAMERA_PITCH + TOP_DOWN_CAMERA_PITCH) // 2
-CAMERA_PITCH_UNITS_PER_DEGREE = 16384.0 / 360.0
-STARTUP_PITCH_OFFSET_DEG = 5.0
-#: Approximate pitch change per pixel of middle-button drag (used for the
-#: first closed-loop step and the no-feed fallback; feed feedback corrects it).
-CAMERA_PITCH_UNITS_PER_DRAG_PX = 12.0
 #: Optional occasional camera rotation: a random left/right turn of up to
 #: 180 degrees using the LEFT/RIGHT arrow keys (no up/down pitch drift),
 #: paced like a human glancing around rather than a periodic mechanical sweep.
@@ -780,12 +773,7 @@ class GoblinBot:
         """
         if self._startup_camera_done or not self.rotate_camera_start:
             return False
-        offset_deg = self.rng.uniform(
-            -STARTUP_PITCH_OFFSET_DEG, STARTUP_PITCH_OFFSET_DEG
-        )
-        target_pitch = round(
-            STARTUP_CAMERA_PITCH + offset_deg * CAMERA_PITCH_UNITS_PER_DEGREE
-        )
+        target_pitch, offset_deg = startup_pitch_target(self.rng)
         current = self._current_camera_pitch()
         drags = 0
         final_pitch: int | None = None

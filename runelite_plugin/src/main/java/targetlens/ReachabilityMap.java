@@ -318,6 +318,34 @@ final class ReachabilityMap
 		return false;
 	}
 
+	/** True when any tile within ``radius`` of the tile is reachable. */
+	boolean nearbyReachable(int worldX, int worldY, int radius)
+	{
+		if (!available)
+		{
+			return true;
+		}
+		LocalPoint local = LocalPoint.fromWorld(worldView, worldX, worldY);
+		if (local == null)
+		{
+			return false;
+		}
+		int sx = local.getSceneX();
+		int sy = local.getSceneY();
+		int r = Math.max(0, radius);
+		for (int dx = -r; dx <= r; dx++)
+		{
+			for (int dy = -r; dy <= r; dy++)
+			{
+				if (sceneReachable(sx + dx, sy + dy))
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	/** True when any tile on or within one tile of the object footprint is reachable. */
 	boolean objectReachable(int worldX, int worldY, int width, int height)
 	{

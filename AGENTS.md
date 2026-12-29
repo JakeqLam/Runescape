@@ -49,7 +49,8 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   to screen CV. Also parses the open right-click `menu` export and the
   plugin's collision reachability grid (`reach`: base world tile + base64 bit
   grid of tiles reachable from the player in the current scene), plus the
-  inventory usage export (`inventory`: used/slots; full triggers banking).
+  inventory usage export (`inventory`: used/slots plus per-slot `items` with
+  slot/id/qty/name; full triggers banking).
 - `opencvbot/webwalk.py` + `banking.py` - WaspLib web-graph A* minimap walking
   (resizable minimap zoom 2 px/tile, canvas-anchored at any resized
   resolution, rotated by `camera_yaw`; picks the nearby start connection with
@@ -61,8 +62,25 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   timing and polling).
 - `opencvbot/assets/waspweb.graph` — bundled WaspLib/Simba world web graph used
   by `webwalk.py`.
-- `opencvbot/bots/` — registry (`__init__.py`), shared `BotSpec`/`BotRunContext`
-  (`base.py`), runners `combat.py`, `woodcutting.py`, `travel.py`.
+- `opencvbot/bots/` - registry (`__init__.py`), shared `BotSpec`/`BotRunContext`
+  (`base.py`), runners `combat.py`, `woodcutting.py`, `fishing.py`, `travel.py`.
+  Fishing uses Target Lens `category="fishing"` NPCs (all spot/action types,
+  optional action filter; spots on water count as reachable via a reachable
+  shore tile within 2 tiles), confirms casts via `player.targeting`/fishing
+  animation, re-acquires moved spots, and reuses dynamic nearest-bank web-walk
+  banking (click "Deposit inventory" once, then take back fishing
+  gear/supplies - nets, rods, harpoons, pots, bait, feathers - by matching the
+  gear's inventory icon template against visible bank grid cells and clicking
+  the matched cell, sweeping the scrollbar arrows when the bank is taller than
+  the visible rows; no typing/bank search; skips the deposit if per-slot
+  inventory details or an icon template are unavailable); fishing re-casts use
+  a short human grace pause after active fishing stops
+  (longer while the same spot is still visible) instead of clicking every
+  flicker, failed casts retry from another point inside the spot hull and after
+  two misses ignore that spot briefly instead of clicking it forever, and
+  startup uses the combat bot's mid-angle camera pitch (~57 deg +/-5, toggle
+  `rotate_camera_start`, default on) for a clearer view of the water; with the
+  shared antiban/breaks/camera-rotation support.
 - `opencvbot/gui.py` — Tkinter control panel, recording dialogs, saved
   settings, persistent `PlayerSense` profile wiring.
 - `opencvbot/antiban.py`, `playersense.py`, `pathing.py` — human-like mouse

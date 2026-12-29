@@ -1,8 +1,8 @@
 # RuneScape Computer Vision
 
 Python/OpenCV Old School RuneScape automation suite plus the local **Target Lens**
-RuneLite plugin. The suite contains a Tkinter control panel, three selectable bots
-(combat, woodcutting, travel), humanised mouse/keyboard input, and a JSON feed from
+RuneLite plugin. The suite contains a Tkinter control panel, four selectable bots
+(combat, woodcutting, fishing, travel), humanised mouse/keyboard input, and a JSON feed from
 Target Lens for reliable screen-space target detection.
 
 > **Archived folder:** `POC/` (the old "Vision Studio" FastAPI/React lab) is no
@@ -60,7 +60,7 @@ When a plugin jar changes, restart RuneLite once so the new jar loads.
 ├── setup.ps1                  # uv + Python 3.12.16 + locked dependency setup
 ├── pyproject.toml / uv.lock   # Runtime deps: opencv-python, numpy; dev: pytest, ruff
 ├── opencvbot/                 # Python package: GUI, bots, vision, input, storage
-│   ├── bots/                  # BotSpec registry + combat/woodcutting/travel runners
+│   ├── bots/                  # BotSpec registry + combat/woodcutting/fishing/travel runners
 │   ├── tools/                 # Capture, preview, CLI and GUI entry points
 │   ├── assets/                # Hover words, templates, loot DB, web graph, icon, bundled jars
 │   └── tests/                 # Pytest unit/integration tests + live fixtures

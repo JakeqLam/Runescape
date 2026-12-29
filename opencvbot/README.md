@@ -1,13 +1,13 @@
 # opencvbot — OpenCV OSRS bot suite
 
-Tkinter control panel + three selectable bots built on hover-tooltip verified
-targeting, humanised mouse input and optional Target Lens JSON/overlay data from
-RuneLite.
+Tkinter control panel + four selectable bots built on live Target Lens telemetry,
+humanised mouse input and optional hover-tooltip verification from RuneLite.
 
 | Bot | What it does |
 | --- | --- |
 | **Combat Fighter** | Picks monsters from the Target Lens feed/lens boxes (or screen CV fallback), hover-verifies the tooltip, confirms the attack, tracks the kill by NPC index, and loots drops from the OSRS Wiki loot database via the Target Lens item lens. |
 | **Woodcutting** | Uses Target Lens tree objects when available (or foliage colour detection), verifies `Chop down Oak tree` / `Chop down Tree`, chops, and after a configurable time replays a recorded **bank macro** (walk to bank, open, deposit, walk back). |
+| **Fishing** | Fishes any reachable visible Target Lens fishing spot (all spot/action types, optional action filter), confirms casts, follows moved spots, and banks at the nearest walkable bank when the inventory fills — including gate/door pathing, deposit and the return walk. |
 | **Travel** | Replays a recorded **route** between cities: minimap clicks stored relative to the minimap centre + screen clicks for doors/obstacles, with humanised timing. |
 
 > **Use at your own risk.** Automation violates Jagex's rules and can get your
@@ -394,6 +394,50 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
   bank trip` (default 90 s) it replays the selected recorded **Bank macro** if
   one is chosen. Needs an axe equipped or in inventory; banking is time-based and
   does not read the inventory/log count.
+
+## Fishing (`bots/fishing.py`)
+
+- **All fishing spots:** uses the Target Lens feed's `fishing` category NPCs
+  (with fallback action detection: Small net, Big net, Bait, Lure, Cage,
+  Harpoon, Use-rod). The optional **Fishing action filter** can restrict to one
+  action; `Net` and `Small net` are aliases; default `any` fishes every
+  reachable visible spot. Fishing spots on water count as reachable when a shore
+  or dock tile within 2 tiles is reachable (the plugin and bot both apply this). The current spot stays
+  sticky while valid; if it moves/disappears the nearest visible reachable spot
+  (with small anti-pattern variation) is chosen.
+- **Casting:** re-reads the feed before each click (small ±2 px jitter, human
+  reaction pause/path), confirms the cast via `player.targeting` matching the
+  spot (fallback: fishing animation), waits while fishing, and re-acquires when
+  the spot relocates. A short human grace pause follows active fishing stopping
+  (longer while the same spot is still visible) instead of insta-clicking every
+  flicker. Failed casts retry from a different point inside the spot's projected
+  hull; after two consecutive misses the spot is ignored briefly and another is
+  chosen, so an occluded/glitched spot cannot cause endless click spam. Counts
+  casts and approximate fish caught from inventory growth.
+- **Camera:** startup sets the same mid-angle pitch as the combat bot (~57°,
+  halfway between third-person and top-down, random ±5° offset) via Target Lens
+  `camera_pitch` feedback (toggle **Mid-angle camera at startup**, default on);
+  uses real middle-drag in cursor mode and posted middle-drag in background mode.
+- **Banking when full:** with **Bank at nearest bank when inventory is full**
+  enabled (default), uses the same dynamic banking path as combat: nearest
+  walkable bank via the web graph (closed gates/doors opened, smooth arrow-key
+  camera turn toward off-screen gates), clicks a reachable bank booth, clicks
+  "Deposit inventory" once to bank everything, then takes the fishing
+  tool/supplies (nets, rods, harpoons, pots, bait, feathers) back out by
+  template-matching each tool's inventory icon against the visible bank grid
+  cells and clicking the matched cell (no typing or bank search; stack
+  supplies use the "All" withdraw mode, restored to "1" afterwards). If the
+  gear is below the visible rows the bot sweeps the bank scrollbar arrows (up
+  to the top, then down to the bottom), matching every view. If the plugin
+  feed has no per-slot inventory details or an inventory icon template cannot
+  be recorded it skips the deposit so the net is not banked without being
+  restored. A failed withdraw after the deposit stops the run with a clear
+  error instead of fishing without a tool. A failed bank trip retries after
+  30 s; a failed walk back retries only the return walk.
+- **Antiban/breaks:** humanised mouse paths, PlayerSense traits, random reaction
+  pauses/jitter, short idle breaks, scheduled long breaks (logout before, login
+  after), and opt-in occasional left/right camera rotation up to 180° (no pitch
+  tilt) when no spot is visible.
 
 ## Travel (`bots/travel.py`)
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from opencvbot.bots import combat, travel, woodcutting
+from opencvbot.bots import combat, fishing, travel, woodcutting
 from opencvbot.bots.base import (
     NON_MONSTER_WORDS,
     TREE_WORDS,
@@ -13,7 +13,7 @@ from opencvbot.bots.base import (
 )
 
 _SPECS: dict[str, BotSpec] = {
-    spec.id: spec for spec in (combat.SPEC, woodcutting.SPEC, travel.SPEC)
+    spec.id: spec for spec in (combat.SPEC, woodcutting.SPEC, fishing.SPEC, travel.SPEC)
 }
 
 

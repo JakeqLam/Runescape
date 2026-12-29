@@ -194,6 +194,36 @@ def resolve_layout(width: int, height: int, name: str = "auto") -> UiLayout:
     )
 
 
+def inventory_slot_center(
+    canvas_width: int,
+    canvas_height: int,
+    slot: int,
+    *,
+    layout: str = "auto",
+) -> tuple[int, int]:
+    """Canvas-local centre of a 28-slot backpack cell for the layout.
+
+    Slots are 4 columns x 7 rows in reading order (slot 0 = top-left).  The
+    grid is fixed-size 42x36 px cells; in Fixed - Classic centres are
+    ``(canvas_w - 187 + 42*col, 230 + 36*row)`` and in resizable the grid is
+    anchored to the bottom-right side panel ``(canvas_w - 177 + 42*col,
+    canvas_h - 271 + 36*row)``.  Measured from real fixed/resizable captures.
+    """
+    if slot < 0 or slot >= 28:
+        raise ValueError(f"inventory slot must be 0..27, got {slot}")
+    width = max(1, int(canvas_width))
+    height = max(1, int(canvas_height))
+    resolved = resolve_layout(width, height, layout).name
+    col, row = slot % 4, slot // 4
+    if resolved == "fixed":
+        x = width - 187 + 42 * col
+        y = 230 + 36 * row
+    else:
+        x = width - 177 + 42 * col
+        y = height - 271 + 36 * row
+    return int(x), int(y)
+
+
 def frame_canvas_rect(
     hwnd: int | None, frame_width: int, frame_height: int
 ) -> tuple[int, int, int, int]:

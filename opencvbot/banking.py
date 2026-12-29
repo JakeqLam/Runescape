@@ -152,6 +152,36 @@ _BROWN_TOLERANCE = 12
 #: ``(x + 415, bottom - 14)`` and close is ``(x + 464, y - 20)``.
 _BANK_DEPOSIT_OFFSET = (415, -14)
 _BANK_CLOSE_OFFSET = (464, -20)
+#: Bank bottom-row quantity mode buttons (1/5/10/X/All) at ``bottom - 19``.
+_BANK_QUANTITY_OFFSETS: dict[str, tuple[int, int]] = {
+    "1": (98, -19),
+    "5": (135, -19),
+    "10": (172, -19),
+    "x": (209, -19),
+    "all": (246, -19),
+}
+#: Bank vertical scrollbar arrows relative to the interior box (same offsets
+#: in fixed and resizable captures): up is ``(x + 462, y + 43)`` from the top,
+#: down is ``(x + 462, bottom - 51)``.
+_BANK_SCROLL_UP_OFFSET = (462, 43)
+_BANK_SCROLL_DOWN_OFFSET = (462, -51)
+#: First bank item cell centre (top-left, reading order) and grid pitch,
+#: measured from fixed/resizable bank captures relative to the interior box.
+_BANK_FIRST_SLOT_OFFSET = (66, 54)
+_BANK_SLOT_PITCH = (48, 36)
+_BANK_COLUMNS = 8
+#: Bank item icon template geometry: a 31x27 patch centred on the cell; the
+#: top-left 18x14 quadrant holds quantity digits and is ignored when matching.
+_BANK_ICON_HALF_W = 15
+_BANK_ICON_HALF_H = 13
+_BANK_ICON_MASK = np.ones(
+    (2 * _BANK_ICON_HALF_H + 1, 2 * _BANK_ICON_HALF_W + 1), dtype=bool
+)
+_BANK_ICON_MASK[:14, :18] = False
+_BANK_ICON_SEARCH_PX = 5
+#: Masked normalized cross-correlation needed to trust an icon match (same
+#: icon renders ~0.95-1.0, similar-looking items stay around 0.8 or below).
+BANK_ICON_MATCH_THRESHOLD = 0.72
 
 
 def find_bank_interior_box(
@@ -195,6 +225,162 @@ def bank_close_point(box: tuple[int, int, int, int]) -> tuple[int, int]:
     x, y, _width, _height = box
     dx, dy = _BANK_CLOSE_OFFSET
     return x + dx, y + dy
+
+
+def bank_quantity_point(box: tuple[int, int, int, int], mode: str) -> tuple[int, int]:
+    """Frame-pixel centre of a bank withdraw-quantity button (1/5/10/X/All)."""
+    key = str(mode).strip().lower()
+    if key not in _BANK_QUANTITY_OFFSETS:
+        raise ValueError(f"unknown quantity mode {mode!r}")
+    x, y, _width, height = box
+    dx, dy = _BANK_QUANTITY_OFFSETS[key]
+    return x + dx, y + height + dy
+
+
+def bank_scroll_point(
+    box: tuple[int, int, int, int], direction: str
+) -> tuple[int, int]:
+    """Frame-pixel centre of the bank scrollbar up/down arrow button."""
+    key = str(direction).strip().lower()
+    x, y, _width, height = box
+    if key == "up":
+        dx, dy = _BANK_SCROLL_UP_OFFSET
+        return x + dx, y + dy
+    if key == "down":
+        dx, dy = _BANK_SCROLL_DOWN_OFFSET
+        return x + dx, y + height + dy
+    raise ValueError(f"unknown scroll direction {direction!r}")
+
+
+def bank_visible_rows(box: tuple[int, int, int, int]) -> int:
+    """Number of full bank grid rows visible in the detected interior box."""
+    rows = (int(box[3]) - 108) // _BANK_SLOT_PITCH[1] + 1
+    return max(1, rows)
+
+
+def bank_icon_template(
+    frame: np.ndarray | None, center: tuple[int, int]
+) -> np.ndarray | None:
+    """Crop a 31x27 BGR icon template centred on an inventory cell.
+
+    Returns ``None`` when the patch is outside the frame or looks blank (no
+    item drawn), so a deposit is not attempted without a usable template.
+    """
+    if frame is None or getattr(frame, "ndim", 0) != 3 or frame.shape[2] < 3:
+        return None
+    cx, cy = int(center[0]), int(center[1])
+    x0 = cx - _BANK_ICON_HALF_W
+    x1 = cx + _BANK_ICON_HALF_W + 1
+    y0 = cy - _BANK_ICON_HALF_H
+    y1 = cy + _BANK_ICON_HALF_H + 1
+    frame_h, frame_w = frame.shape[:2]
+    if x0 < 0 or y0 < 0 or x1 > frame_w or y1 > frame_h:
+        return None
+    patch = np.ascontiguousarray(frame[y0:y1, x0:x1, :3]).copy()
+    masked = patch[_BANK_ICON_MASK].astype(np.float32)
+    # Spatial variation per channel: a flat cell background (no item icon)
+    # has a constant BGR colour even though its channel values differ.
+    if float(masked.std(axis=0).mean()) < 6.0:
+        return None
+    return patch
+
+
+def match_bank_icon(
+    frame: np.ndarray | None,
+    box: tuple[int, int, int, int],
+    template: np.ndarray | None,
+    *,
+    rows: int | None = None,
+    search_px: int = _BANK_ICON_SEARCH_PX,
+    threshold: float = BANK_ICON_MATCH_THRESHOLD,
+) -> tuple[float, tuple[int, int] | None]:
+    """Find ``template`` among the visible bank cells via masked NCC.
+
+    Returns ``(best_score, cell_centre_frame)`` where ``cell_centre_frame`` is
+    the centre of the best-matching bank cell when the score reaches
+    ``threshold``, otherwise ``None``.
+    """
+    if (
+        frame is None
+        or template is None
+        or getattr(frame, "ndim", 0) != 3
+        or getattr(template, "ndim", 0) != 3
+    ):
+        return 0.0, None
+    if template.shape[:2] != _BANK_ICON_MASK.shape:
+        return 0.0, None
+    bx, by, _bw, _bh = (int(value) for value in box)
+    visible_rows = bank_visible_rows(box) if rows is None else max(1, int(rows))
+    mask = _BANK_ICON_MASK
+    wanted = template[:, :, :3][mask].astype(np.float32).reshape(-1)
+    wanted = wanted - float(wanted.mean())
+    wanted_norm = float(np.linalg.norm(wanted))
+    if wanted_norm < 1e-3:
+        return 0.0, None
+    search = max(0, int(search_px))
+    half_w, half_h = _BANK_ICON_HALF_W, _BANK_ICON_HALF_H
+    patch_h = 2 * half_h + 1
+    patch_w = 2 * half_w + 1
+    frame_h, frame_w = frame.shape[:2]
+    best_score = 0.0
+    best_center: tuple[int, int] | None = None
+    for row in range(visible_rows):
+        for column in range(_BANK_COLUMNS):
+            cx = bx + _BANK_FIRST_SLOT_OFFSET[0] + column * _BANK_SLOT_PITCH[0]
+            cy = by + _BANK_FIRST_SLOT_OFFSET[1] + row * _BANK_SLOT_PITCH[1]
+            x0 = cx - half_w - search
+            x1 = cx + half_w + search + 1
+            y0 = cy - half_h - search
+            y1 = cy + half_h + search + 1
+            if x0 < 0 or y0 < 0 or x1 > frame_w or y1 > frame_h:
+                continue
+            region = np.asarray(frame[y0:y1, x0:x1, :3], dtype=np.float32)
+            windows = np.lib.stride_tricks.sliding_window_view(
+                region, (patch_h, patch_w), axis=(0, 1)
+            )
+            # (dy, dx, 3, patch_h, patch_w) -> masked patch vectors.
+            patches = windows.transpose(0, 1, 3, 4, 2)[:, :, mask, :]
+            vectors = patches.reshape(-1, wanted.size)
+            vectors = vectors - vectors.mean(axis=1, keepdims=True)
+            norms = np.linalg.norm(vectors, axis=1)
+            scores = np.zeros(vectors.shape[0], dtype=np.float32)
+            valid = norms > 1e-3
+            scores[valid] = (vectors[valid] @ wanted) / (norms[valid] * wanted_norm)
+            score = float(scores.max())
+            if score > best_score:
+                best_score = score
+                best_center = (cx, cy)
+    if best_center is not None and best_score >= float(threshold):
+        return best_score, best_center
+    return best_score, None
+
+
+def bank_grid_image(
+    frame: np.ndarray | None, box: tuple[int, int, int, int]
+) -> np.ndarray | None:
+    """Crop the visible item grid area (used to detect scroll changes)."""
+    if frame is None or getattr(frame, "ndim", 0) != 3:
+        return None
+    bx, by, bw, bh = (int(value) for value in box)
+    rows = bank_visible_rows(box)
+    x0 = max(0, bx + 40)
+    x1 = min(frame.shape[1], bx + min(bw, 446))
+    y0 = max(0, by + 36)
+    y1 = min(frame.shape[0], by + 36 + rows * _BANK_SLOT_PITCH[1], by + max(1, bh) - 36)
+    if x1 <= x0 or y1 <= y0:
+        return None
+    return np.ascontiguousarray(frame[y0:y1, x0:x1, :3]).astype(np.int16)
+
+
+def bank_grid_changed(
+    previous: np.ndarray | None, current: np.ndarray | None, threshold: float = 0.12
+) -> bool:
+    """True when two visible bank-grid crops differ (scrolling moved)."""
+    if previous is None or current is None:
+        return True
+    if previous.shape != current.shape:
+        return True
+    return float(np.abs(current - previous).mean()) >= float(threshold)
 
 
 def bank_interface_open(

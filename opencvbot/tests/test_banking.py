@@ -18,9 +18,16 @@ from opencvbot.banking import (
     GRAND_EXCHANGE_BANK,
     bank_close_point,
     bank_deposit_point,
+    bank_grid_changed,
+    bank_grid_image,
+    bank_icon_template,
     bank_interface_open,
+    bank_quantity_point,
+    bank_scroll_point,
+    bank_visible_rows,
     find_bank_booth,
     find_bank_interior_box,
+    match_bank_icon,
     nearest_bank,
 )
 from opencvbot.bot import BotStats, GoblinBot
@@ -2070,3 +2077,57 @@ def test_loot_pickup_must_disappear_from_fresh_feed() -> None:
 
     bot.feed = StuckFeed()
     assert bot._verify_loot_picked(item, timeout=0.05) is False
+
+
+def test_bank_controls_scroll_and_icon_matching_helpers() -> None:
+    # Both boxes measured from real fixed 765x503 and resizable bank captures;
+    # bank controls stay anchored to the detected interior rectangle.
+    fixed = (31, 66, 476, 292)
+    resizable = (229, 66, 476, 510)
+    assert bank_quantity_point(fixed, "1") == (129, 339)
+    assert bank_quantity_point(fixed, "all") == (277, 339)
+    assert bank_scroll_point(fixed, "up") == (493, 109)
+    assert bank_scroll_point(fixed, "down") == (493, 307)
+    assert bank_quantity_point(resizable, "all") == (475, 557)
+    assert bank_scroll_point(resizable, "down") == (691, 66 + 510 - 51)
+    assert bank_visible_rows(fixed) == 6
+    assert bank_visible_rows(resizable) == 12
+    with pytest.raises(ValueError):
+        bank_quantity_point(fixed, "all-in")
+    with pytest.raises(ValueError):
+        bank_scroll_point(fixed, "left")
+
+    # Synthetic bank view: brown interior box with one random icon pasted in
+    # the bank grid cell (row 5, col 7) plus the same icon 3 px lower (the
+    # live bank icons render a few px below inventory icons).
+    frame = np.zeros((400, 600, 3), dtype=np.uint8)
+    frame[20 : 20 + 288, 20 : 20 + 476] = (52, 62, 72)
+    rng = np.random.default_rng(3)
+    template = rng.integers(0, 255, (27, 31, 3), dtype=np.uint8)
+    cell_center = (
+        20 + 66 + 7 * 48,
+        20 + 54 + 5 * 36,
+    )
+    y0 = cell_center[1] + 3 - 13
+    x0 = cell_center[0] - 15
+    frame[y0 : y0 + 27, x0 : x0 + 31] = template
+    detected = find_bank_interior_box(frame)
+    assert detected is not None
+    score, found = match_bank_icon(frame, detected, template)
+    assert found == cell_center
+    assert score > 0.95
+    # A different item icon does not match anywhere.
+    other = rng.integers(0, 255, (27, 31, 3), dtype=np.uint8)
+    score, found = match_bank_icon(frame, detected, other)
+    assert found is None and score < 0.72
+    # Blank inventory cells cannot produce a template (deposit is skipped).
+    blank = np.full_like(frame, (52, 62, 72))
+    assert bank_icon_template(blank, (100, 100)) is None
+    template_ok = bank_icon_template(frame, (cell_center[0], y0 + 13))
+    assert template_ok is not None
+    # Scroll-change detection on cropped visible grid images.
+    grid_a = bank_grid_image(frame, detected)
+    grid_b = bank_grid_image(frame.copy(), detected)
+    assert not bank_grid_changed(grid_a, grid_b)
+    shifted = np.roll(frame, 36, axis=0)
+    assert bank_grid_changed(grid_a, bank_grid_image(shifted, detected))

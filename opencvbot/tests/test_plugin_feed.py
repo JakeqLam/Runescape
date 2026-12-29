@@ -10,6 +10,7 @@ from opencvbot.antiban import AntibanPolicy
 from opencvbot.bot import BotStats, GoblinBot
 from opencvbot.hover import ATTACK_LABEL
 from opencvbot.plugin_feed import (
+    FeedInventoryItem,
     FeedNpc,
     FeedPlayer,
     FeedSnapshot,
@@ -198,6 +199,37 @@ def test_parse_snapshot_reads_plugin_json(tmp_path: Path) -> None:
     item = snapshot.items[0]
     assert item.item_id == 995 and item.name == "Coins" and item.quantity == 12
     assert item.owner == 1 and item.screen_hit == (1312, 654)
+
+
+def test_parse_snapshot_reads_inventory_item_slots() -> None:
+    payload = {
+        "plugin": "target-lens",
+        "version": 1,
+        "ts": time.time() * 1000.0,
+        "game_state": "LOGGED_IN",
+        "canvas": {
+            "w": 765,
+            "h": 503,
+            "resized": False,
+            "screen_x": 731,
+            "screen_y": 38,
+        },
+        "inventory": {
+            "used": 2,
+            "slots": 28,
+            "items": [
+                {"slot": 0, "id": 303, "qty": 1, "name": "Small fishing net"},
+                {"slot": 1, "id": 317, "qty": 5, "name": "Raw shrimps"},
+            ],
+        },
+    }
+    snapshot = parse_snapshot(payload)
+    assert snapshot is not None and snapshot.inventory is not None
+    assert snapshot.inventory.used == 2 and snapshot.inventory.slots == 28
+    assert snapshot.inventory.items == (
+        FeedInventoryItem(0, 303, "Small fishing net", 1),
+        FeedInventoryItem(1, 317, "Raw shrimps", 5),
+    )
 
 
 def test_parse_snapshot_accepts_negative_secondary_monitor_canvas_screen() -> None:

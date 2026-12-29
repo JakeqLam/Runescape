@@ -114,9 +114,10 @@ ticks, including when the window is covered.
   Existing categories stay in `npcs`/`objects`. Missing fields mean disabled
   or unsupported; empty arrays mean no generic entries exported. The fields do
   not change overlay or combat selection.
-- `npcs` (max 64, nearest first): only categories enabled in the plugin
+- `npcs` (max 64, nearest first): categories enabled in the plugin
   settings are exported — `enemy` (has an `Attack` op), `fishing` (fishing spot
-  NPCs), `bank` (bankers). Other NPCs are filtered out. Enemy NPCs that another
+  NPCs, always exported for the fishing bot even when the overlay checkbox is
+  off), `bank` (bankers). Other NPCs are filtered out. Enemy NPCs that another
   player is interacting with, or that are interacting with another player, are
   omitted entirely so the bot never attacks someone else's monster.
 - `objects` (nearest first): interactable objects; exported categories are
@@ -160,8 +161,10 @@ ticks, including when the window is covered.
   orthogonal neighbour checks for diagonals — matching `WorldArea` movement
   rules). An NPC needs any reachable tile in its footprint, an object needs a
   reachable tile on or adjacent to its footprint, and an item needs its own
-  tile reachable. If the collision map is unavailable every entry defaults to
-  `true`.
+  tile reachable. **Fishing spots** sit on water (normally unreachable): they
+  are marked reachable when any tile within 2 tiles (Chebyshev) around the spot
+  is reachable, i.e. a shore/dock tile from which the player can fish. If the
+  collision map is unavailable every entry defaults to `true`.
 - **Overlay colors:**
   - reachable enemies: cyan box + `+`, orange when targeting you; fishing blue;
     banks gold; choppable trees green; ground items yellow; self-owned items
@@ -180,7 +183,7 @@ Only six checkboxes are visible; everything else stays hidden with defaults:
 | --- | --- | --- |
 | Show enemies (Attack) | on | Attackable NPCs — cyan boxes (orange when targeting you) |
 | Show choppable trees | on | Only `Chop down` trees whose name is not Dead tree/stump — green boxes |
-| Show fishing spots | on | Fishing spot NPCs (`Net`/`Lure`/`Bait`/`Cage`/`Harpoon`) — blue boxes |
+| Show fishing spots | on | Fishing spot NPCs (`Small net`/`Big net`/`Lure`/`Bait`/`Cage`/`Harpoon`) — blue boxes (export stays enabled for the fishing bot; checkbox hides overlay boxes) |
 | Show bankers / banks | on | Banker NPCs and bank booths/chests (`Bank`) — gold boxes |
 | Show ground items / drops | on | Drops/ground items — yellow boxes |
 | Draw target boxes | on | Master overlay toggle (keep on for lens-box vision) |

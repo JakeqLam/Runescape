@@ -53,6 +53,10 @@ final class TargetLensOverlay extends Overlay
 		graphics.setStroke(new BasicStroke(1.4f));
 		for (TargetLensPlugin.Target target : snapshot.targets)
 		{
+			if ("fishing".equals(target.category) && !config.showFishingSpots())
+			{
+				continue;
+			}
 			if (target.hullW <= 0 || target.hullH <= 0)
 			{
 				continue;
