@@ -58,7 +58,7 @@ def test_bundled_goblin_hover_template_and_mask_exist() -> None:
 
 def test_verifier_accepts_goblin_tooltip_strip() -> None:
     verifier = HoverVerifier(band=STRIP_BAND)
-    assert verifier.labels() == ["attack", "goblin", "oak", "tree"]
+    assert verifier.labels() == ["attack", "chop", "goblin", "oak", "tree"]
     strip = _strip("hover_goblin_strip.jpg")
     result = verifier.verify(strip, labels=("goblin",))
     assert isinstance(result, HoverResult)
@@ -573,6 +573,12 @@ def test_tree_hover_words_accept_tree_and_oak_but_not_dead_tree() -> None:
     assert r_oak.matched and r_oak.label == "oak" and r_oak.score > 0.95
     r_tree = verifier.verify(tree, labels=("oak", "tree"))
     assert r_tree.matched and r_tree.label == "tree" and r_tree.score > 0.95
+    # The generic "Chop down" prefix template accepts every species tooltip
+    # (Oak, Willow, Maple, Yew, Magic, ...).
+    generic = HoverVerifier(band=band, word_thresholds={"chop": 0.66})
+    for image in (oak, tree):
+        r_chop = generic.verify(image, labels=("chop",))
+        assert r_chop.matched and r_chop.label == "chop" and r_chop.score > 0.95
     # "Chop down Dead tree" is close to "Chop down Tree" - the stricter tree
     # threshold must reject it.
     dead = cv2.imread(str(FIXTURES / "hover_dead_tree.jpg"), cv2.IMREAD_COLOR)

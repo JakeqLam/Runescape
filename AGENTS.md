@@ -91,7 +91,10 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   exports choppable trees up to 40 tiles regardless of the overlay checkbox),
   clicks Target Lens tree objects **directly at their fresh exported hit points**
   (filtered by `tree_word`: `tree` = plain "Tree" only, `oak` = "Oak tree",
-  `any` = all choppable trees; sticky target until depleted; no tooltip
+  `any` = all choppable tree types/species (Oak, Willow, Maple, Yew, Magic,
+  Redwood, Teak, Mahogany, Arctic pine, Blisterwood, Jungle); dropdown lists
+  each specific type too (`tree` = plain Tree only); sticky target until
+  depleted; no tooltip
   verification needed on the feed
   fast path, which also fixes background mode where posted moves do not show
   RuneLite hover tooltips; screen-CV fallback still hover-verifies), and

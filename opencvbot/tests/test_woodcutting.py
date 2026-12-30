@@ -13,6 +13,7 @@ from opencvbot.banking import AutoBank, bank_deposit_point
 from opencvbot.bots import get_spec
 from opencvbot.bots.base import BotRunContext
 from opencvbot.bots.woodcutting import (
+    _tree_labels,
     _WoodcuttingRunner,
     feed_tree_candidates,
     is_woodcutting_tool_item,
@@ -411,14 +412,37 @@ def test_woodcutting_tree_word_filters_target_lens_tree_objects() -> None:
         objects=(
             tree(1276, "Tree", (3094, 3243), (300, 200)),
             tree(10820, "Oak tree", (3093, 3242), (100, 100)),
+            tree(10819, "Willow tree", (3091, 3242), (110, 110)),
+            tree(10832, "Maple tree", (3090, 3242), (120, 120)),
+            tree(10821, "Yew tree", (3089, 3242), (130, 130)),
+            tree(10834, "Magic tree", (3088, 3242), (140, 140)),
+            tree(10833, "Redwood tree", (3092, 3243), (150, 150)),
+            tree(9036, "Teak tree", (3092, 3241), (160, 160)),
+            tree(9037, "Mahogany tree", (3092, 3240), (170, 170)),
+            tree(3037, "Arctic pine tree", (3092, 3239), (180, 180)),
+            tree(31547, "Blisterwood tree", (3092, 3238), (190, 190)),
+            tree(12995, "Jungle tree", (3092, 3237), (210, 210)),
         ),
     )
     anchor = (3092.0, 3242.0)
-    for word, expected in (
-        ("tree", ["Tree"]),
-        ("oak", ["Oak tree"]),
-        ("any", ["Oak tree", "Tree"]),
-    ):
+    all_names = sorted(obj.name for obj in snapshot.objects)
+    expectations = {
+        "tree": ["Tree"],
+        "oak": ["Oak tree"],
+        "willow": ["Willow tree"],
+        "maple": ["Maple tree"],
+        "yew": ["Yew tree"],
+        "magic": ["Magic tree"],
+        "redwood": ["Redwood tree"],
+        "teak": ["Teak tree"],
+        "mahogany": ["Mahogany tree"],
+        "arctic pine": ["Arctic pine tree"],
+        "blisterwood": ["Blisterwood tree"],
+        "jungle": ["Jungle tree"],
+        "any": all_names,
+        "all": all_names,
+    }
+    for word, expected in expectations.items():
         runner, _ctx, _mouse, _logs, _feed = _runner(
             snapshot,
             capture=_FakeCapture(np.zeros((503, 765, 3), dtype=np.uint8)),
@@ -443,6 +467,36 @@ def test_woodcutting_tree_word_filters_target_lens_tree_objects() -> None:
     x, y, button = mouse.clicks[0]
     assert button == "left"
     assert abs(x - 300) <= 2 and abs(y - 200) <= 2
+    # A specific species without its own hover template (willow) still runs
+    # through the Target Lens path and clicks only that species.
+    runner, ctx, mouse, _logs, _feed = _runner(
+        snapshot,
+        capture=_FakeCapture(np.zeros((503, 765, 3), dtype=np.uint8)),
+        window_rect=(0, 0, 765, 503),
+        tree_word="willow",
+    )
+    runner.rotate_camera_start = False
+    runner._startup_camera_done = True
+    mouse.on_click = ctx.stop_event.set
+    runner.run()
+    assert len(mouse.clicks) == 1
+    x, y, button = mouse.clicks[0]
+    assert button == "left"
+    assert abs(x - 110) <= 2 and abs(y - 110) <= 2
+
+
+def test_any_tree_word_uses_generic_chop_template_for_all_species() -> None:
+    from opencvbot.hover import DEFAULT_HOVER_DIR, HoverVerifier
+
+    verifier = HoverVerifier(DEFAULT_HOVER_DIR)
+    assert "chop" in _tree_labels(verifier, "any")
+    assert "chop" in _tree_labels(verifier, "all")
+    assert _tree_labels(verifier, "oak") == ["oak"]
+    assert _tree_labels(verifier, "tree") == ["tree"]
+    # Species without a dedicated tooltip template use the generic "Chop
+    # down" prefix on the screen-CV fallback instead of aborting the run.
+    for word in ("willow", "maple", "yew", "magic", "redwood", "arctic pine"):
+        assert _tree_labels(verifier, word) == ["chop"]
 
 
 def test_woodcutting_warns_when_target_lens_feed_is_inactive() -> None:
