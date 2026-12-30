@@ -39,10 +39,12 @@ DEFAULT_HOVER_DIR = Path(__file__).resolve().parent / "assets" / "hover"
 DEFAULT_BAND = (0.0, 0.022, 0.42, 0.060)
 
 #: Default search band in **client pixels** for full frames: (x1, y1, x2, y2).
-#: RuneLite's tooltip text is fixed-size interface UI just below the 22 px
-#: toolbar strip, so a pixel band works at every window size.  The extra
-#: height/width headroom covers high-DPI/stretched interface scales.
-DEFAULT_BAND_PX = (0, 22, 840, 84)
+#: Captured frames are the RuneLite window's client area, so the tooltip is
+#: rendered at the very top-left of the canvas (around rows 2-25), not below a
+#: title/toolbar strip.  Starting at y=0 keeps cropped-client captures working;
+#: the height/width headroom covers high-DPI/stretched interface scales and
+#: legacy captures that include a frame header.
+DEFAULT_BAND_PX = (0, 0, 840, 84)
 
 #: Masked NCC score needed to accept a match.  With the glyph+shadow mask,
 #: live "Attack Goblin" tooltips scored 0.64-0.86 (zoomed-out through default

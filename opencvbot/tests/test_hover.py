@@ -71,6 +71,20 @@ def test_verifier_accepts_goblin_tooltip_strip() -> None:
     assert generic.matched and generic.label in {"attack", "goblin"}
 
 
+def test_default_band_matches_client_cropped_tooltip_at_top() -> None:
+    # WindowCapture now crops to the RuneLite client area, so the canvas (and
+    # its top-left tooltip) start at frame row 0 rather than below a title bar.
+    strip = _strip("hover_goblin_strip.jpg")
+    frame = np.zeros_like(strip)
+    shift = 27
+    frame[: strip.shape[0] - shift] = strip[shift:]
+    verifier = HoverVerifier()
+    attack = verifier.verify(frame, labels=("attack",))
+    assert attack.matched and attack.label == "attack"
+    assert attack.score >= 0.70
+    assert attack.location is not None and attack.location[1] < 22
+
+
 def test_scaled_ui_live_goblin_tooltip_matches_in_both_axes() -> None:
     # Real capture at 137% display/stretched interface scaling: the tooltip is
     # ~1.4x larger than the reference template in BOTH width and height.
