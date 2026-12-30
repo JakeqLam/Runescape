@@ -1,0 +1,8 @@
+[
+ {"source":"RM-001","symptom":"Draynor bridge Varrock backtracking","check":"Compare complete path costs across locally reachable starts. Separate input blockage from route estimation."},
+ {"source":"RM-001","symptom":"Empty dialogue item sprite handoff","check":"Inspect group 193 and inventory changes. Empty dialogue is inconclusive."},
+ {"source":"RM-001","symptom":"Door changes ID and tile","check":"Look for inverse actions and correlated collision changes. Preserve ambiguous matches."},
+ {"source":"RM-001","symptom":"World map blocks movement","check":"Check interface.world_map, menu and dialogue before interpreting movement failure."},
+ {"source":"QE-003","symptom":"Basement lever absent from quest objects","check":"Query object ID and tile without requiring a projection. Check local scene coverage."},
+ {"source":"TI-005","symptom":"NPC not found with combat filter","check":"Check generic NPC coverage and the selected producer."}
+]

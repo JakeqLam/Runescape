@@ -322,3 +322,47 @@ def test_java_ownership():
         )
     )
     assert "TargetLens" not in src and "invokeMenuAction" not in src
+
+
+def test_read_json_transient_permission_error(tmp_path, monkeypatch):
+    from questlens.observation import read_json
+
+    path = tmp_path / "42.json"
+    path.write_text('{"ok": true}')
+    original = Path.open
+    attempts = []
+
+    def flaky(self, *args, **kwargs):
+        if self == path:
+            attempts.append(1)
+            if len(attempts) < 3:
+                raise PermissionError("sharing violation")
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", flaky)
+    assert read_json(path) == {"ok": True}
+    assert len(attempts) == 3
+
+
+def test_wait_for_newer_rejects_session_change(tmp_path, monkeypatch):
+    from questlens import observation
+
+    before = snap()
+    after = copy.deepcopy(before)
+    after["session"] = "new"
+    monkeypatch.setattr(observation, "read_live", lambda *a, **k: after)
+    with pytest.raises(ObservationError, match="session or world changed"):
+        observation.wait_for_newer(before, directory=tmp_path)
+
+
+def test_wait_for_newer_accepts_nonoverlapping_capture(tmp_path, monkeypatch):
+    from questlens import observation
+
+    before = snap()
+    after = copy.deepcopy(before)
+    after["sequence"] += 1
+    after["ts"] = before["capture_finished_ts"]
+    after["capture_finished_ts"] = after["ts"] + 1
+    samples = iter([before, after])
+    monkeypatch.setattr(observation, "read_live", lambda *a, **k: next(samples))
+    assert observation.wait_for_newer(before, directory=tmp_path) == after

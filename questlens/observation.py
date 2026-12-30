@@ -30,8 +30,15 @@ def world(value):
 
 def read_json(path: Path):
     try:
-        with path.open("rb") as source:
-            raw = source.read(MAX_BYTES + 1)
+        for attempt in range(4):
+            try:
+                with path.open("rb") as source:
+                    raw = source.read(MAX_BYTES + 1)
+                break
+            except PermissionError:
+                if attempt == 3:
+                    raise
+                time.sleep(0.025 * (attempt + 1))
         if len(raw) > MAX_BYTES:
             raise ObservationError("snapshot exceeds transport limit")
         value = json.loads(raw)
@@ -60,63 +67,149 @@ def validate(data, *, pid=None, character=None, now_ms=None, max_age_ms=1000):
         raise ObservationError("stale or future-dated snapshot")
     if now_ms is not None and now_ms - ts > max_age_ms:
         raise ObservationError("capture started too long ago")
+    player = data.get("player")
+    if (
+        character is not None
+        and isinstance(player, dict)
+        and isinstance(player.get("name"), str)
+        and player["name"].strip()
+        and player["name"].casefold() != character.strip().casefold()
+    ):
+        raise ObservationError("wrong character")
     if data.get("game_state") != "LOGGED_IN" or data.get("status") not in (
         "ok",
         "partial",
     ):
         raise ObservationError("world observation unavailable")
-    player = data.get("player")
     if not isinstance(player, dict) or not world(player.get("world")):
         raise ObservationError("invalid player location")
     if not isinstance(player.get("name"), str) or not player["name"].strip():
         raise ObservationError("missing character identity")
-    if (
-        character is not None
-        and player["name"].casefold() != character.strip().casefold()
-    ):
-        raise ObservationError("wrong character")
     for section in ("npcs", "objects", "ground_items"):
         rows = data.get(section)
         if not isinstance(rows, list) or any(not isinstance(r, dict) for r in rows):
             raise ObservationError(f"missing or invalid {section}")
+    for key in ("scene", "interface", "menu", "dialogue", "inventory", "varbits"):
+        if data.get(key) is not None and not isinstance(data[key], dict):
+            raise ObservationError(f"invalid {key}")
+    dialogue = data.get("dialogue") or {}
+    if dialogue.get("status") == "ok":
+        widgets = dialogue.get("widgets")
+        if not isinstance(widgets, list) or any(
+            not isinstance(w, dict)
+            or not integer(w.get("id"))
+            or not integer(w.get("index"))
+            or not isinstance(w.get("text"), str)
+            for w in widgets
+        ):
+            raise ObservationError("invalid dialogue widgets")
     if not isinstance(data.get("coverage"), dict):
         raise ObservationError("missing coverage diagnostics")
     return data
 
 
-def read_live(directory=DEFAULT_DIR, *, pid=None, character=None, max_age_ms=1000):
+def coherent(data):
+    scene = data.get("scene") or {}
+    player = data["player"]
+    if scene.get("instance") is not False:
+        return None
+    base = scene.get("base")
+    xy = player.get("scene")
+    if not all(
+        isinstance(a, list) and len(a) == 2 and all(type(i) is int for i in a)
+        for a in (base, xy)
+    ):
+        return False
+    return [base[0] + xy[0], base[1] + xy[1], scene.get("plane")] == player["world"]
+
+
+def _transient_observation(error):
+    """True for a producer's expected mid-transition snapshot, not bad identity."""
+    return error in (
+        "world observation unavailable",
+        "inconsistent world/scene coordinates",
+    ) or "cannot read " in error and "PermissionError" in error
+
+
+def read_live(
+    directory=DEFAULT_DIR, *, pid=None, character=None, max_age_ms=1000, retry_ms=750
+):
     """Require exactly one fresh and matching producer; never select a random client."""
     if not character or not character.strip() or character.strip() == "?":
         raise ObservationError("a named character is required")
+    if not integer(retry_ms) or not 0 <= retry_ms <= 5000:
+        raise ObservationError("retry-ms must be 0..5000")
     directory = Path(directory)
     candidates = (
         [directory / f"{pid}.json"]
         if pid is not None
         else sorted(directory.glob("*.json"))
     )
-    matches, errors = [], []
-    for path in candidates:
+    deadline = time.monotonic() + retry_ms / 1000.0
+    while True:
+        matches, errors = [], []
+        for path in candidates:
+            try:
+                if not path.stem.isdigit():
+                    continue
+                value = validate(
+                    read_json(path),
+                    pid=int(path.stem),
+                    character=character,
+                    now_ms=int(time.time() * 1000),
+                    max_age_ms=max_age_ms,
+                )
+                if coherent(value) is False:
+                    raise ObservationError("inconsistent world/scene coordinates")
+                matches.append(value)
+            except ObservationError as exc:
+                errors.append((path.name, str(exc)))
+        if len(matches) == 1:
+            return matches[0]
+        if len(matches) > 1:
+            raise ObservationError("multiple matching clients; specify --pid")
+        if (
+            errors
+            and any(_transient_observation(message) for _, message in errors)
+            and time.monotonic() < deadline
+        ):
+            time.sleep(min(0.05, max(0.0, deadline - time.monotonic())))
+            continue
+        messages = [f"{name}: {message}" for name, message in errors]
+        raise ObservationError(
+            "no fresh matching producer"
+            + (": " + "; ".join(messages[:4]) if messages else "")
+        )
+
+
+def wait_for_newer(before, *, directory=DEFAULT_DIR, timeout=2.0, max_age_ms=1000):
+    """Wait for a nonoverlapping observation from the same producer and world."""
+    validate(before)
+    if not 0 < timeout <= 10:
+        raise ObservationError("timeout must be in (0, 10] seconds")
+    deadline = time.monotonic() + timeout
+    while True:
         try:
-            if not path.stem.isdigit():
-                continue
-            value = validate(
-                read_json(path),
-                pid=int(path.stem),
-                character=character,
-                now_ms=int(time.time() * 1000),
+            current = read_live(
+                directory,
+                pid=before["pid"],
+                character=before["player"]["name"],
                 max_age_ms=max_age_ms,
             )
-            matches.append(value)
-        except ObservationError as exc:
-            errors.append(f"{path.name}: {exc}")
-    if len(matches) != 1:
-        raise ObservationError(
-            "multiple matching clients; specify --pid"
-            if len(matches) > 1
-            else "no fresh matching producer"
-            + (": " + "; ".join(errors[:4]) if errors else "")
-        )
-    return matches[0]
+        except ObservationError:
+            current = None
+        if current is not None:
+            if any(current.get(k) != before.get(k) for k in ("session", "world_id")):
+                raise ObservationError("producer session or world changed")
+            if (
+                current["sequence"] > before["sequence"]
+                and current["ts"] >= before["capture_finished_ts"]
+            ):
+                return current
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise ObservationError("no newer nonoverlapping observation before timeout")
+        time.sleep(min(0.05, remaining))
 
 
 def source_ref(data):

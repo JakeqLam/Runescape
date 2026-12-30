@@ -6,6 +6,7 @@ import sys
 import time
 from pathlib import Path
 
+from . import tools
 from .observation import (
     DEFAULT_DIR,
     ObservationError,
@@ -56,17 +57,20 @@ def main(argv=None):
     p.add_argument("after", type=Path)
     p = sub.add_parser("audit-legacy")
     p.add_argument("path", type=Path)
+    tools.register(sub)
     args = cli.parse_args(argv)
     try:
+        if not 1 <= args.max_age_ms <= 5000:
+            raise ObservationError("max-age-ms must be 1..5000")
         if args.command == "audit-legacy":
             output = legacy_audit(read_json(args.path))
         elif args.command == "compare":
             output = compare(
                 validate(read_json(args.before)), validate(read_json(args.after))
             )
+        elif args.command in tools.INDEPENDENT:
+            output = tools.dispatch(args)
         else:
-            if not 1 <= args.max_age_ms <= 5000:
-                raise ObservationError("max-age-ms must be 1..5000")
             data = (
                 validate(
                     read_json(args.snapshot), pid=args.pid, character=args.character
@@ -79,7 +83,9 @@ def main(argv=None):
                     max_age_ms=args.max_age_ms,
                 )
             )
-            if args.command == "observe":
+            if args.command in ("state", "interface", "plan"):
+                output = tools.scene(args, data)
+            elif args.command == "observe":
                 output = summary(data)
             elif args.command == "locate":
                 output = locate(
@@ -115,7 +121,7 @@ def main(argv=None):
                 output["age_ms"] = int(time.time() * 1000) - data["ts"]
         print(json.dumps(output, ensure_ascii=False, allow_nan=False, indent=2))
         return 0
-    except (ObservationError, OSError) as exc:
+    except (ValueError, OSError, ImportError) as exc:
         print(
             json.dumps({"status": "unavailable", "reason": str(exc)}), file=sys.stderr
         )

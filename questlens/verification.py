@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections import Counter
 
 from .observation import ObservationError, integer, source_ref, world
+from .outcomes import door_candidates
+from .planning import transition_record
 from .spatial import CollisionGrid
 
 
@@ -137,6 +139,7 @@ def compare(before, after):
         return sorted((w["id"], w["index"], w["text"]) for w in dialog["widgets"])
 
     old, new = texts(before), texts(after)
+    collision = collision_delta(before, after)
     return {
         **refs,
         "status": "compared",
@@ -146,7 +149,9 @@ def compare(before, after):
         },
         "inventory_quantity_delta": delta,
         "varbit_changes": changes,
-        "collision_delta": collision_delta(before, after),
+        "collision_delta": collision,
+        "door_candidates": door_candidates(before, after, collision),
+        "transition": transition_record(before, after),
         "object_definition_delta": object_delta(before, after),
         "dialogue_changed": None if old is None or new is None else old != new,
         "dialogue_after": new,

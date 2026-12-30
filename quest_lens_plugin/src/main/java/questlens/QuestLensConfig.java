@@ -20,7 +20,7 @@ public interface QuestLensConfig extends Config
 
     @ConfigItem(keyName = "dialogueGroups", name = "Dialogue widget groups",
         description = "Comma-separated visible dialogue group IDs. Empty disables text export.", position = 3)
-    default String dialogueGroups() { return "231,217,219"; }
+    default String dialogueGroups() { return "231,217,219,193"; }
 
     @ConfigItem(keyName = "varbitIds", name = "Observed varbit IDs",
         description = "Optional comma-separated quest state IDs from a reviewed reference", position = 4)

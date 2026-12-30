@@ -100,21 +100,41 @@ public final class QuestLensPlugin extends Plugin
     {
         Map<String, Object> snapshot = pending.getAndSet(null);
         if (snapshot == null || !running) return;
+        Path temp = null;
         try
         {
-            Path temp = output.resolveSibling(output.getFileName() + ".tmp");
-            Files.write(temp, JSON.toJson(snapshot).getBytes(StandardCharsets.UTF_8));
-            if (!running) { Files.deleteIfExists(temp); return; }
-            try
+            byte[] bytes = JSON.toJson(snapshot).getBytes(StandardCharsets.UTF_8);
+            temp = Files.createTempFile(output.getParent(), PID + "-", ".tmp");
+            for (int attempt = 0; running && attempt < 4; attempt++)
             {
-                Files.move(temp, output, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            }
-            catch (AtomicMoveNotSupportedException e)
-            {
-                Files.move(temp, output, StandardCopyOption.REPLACE_EXISTING);
+                try
+                {
+                    Files.write(temp, bytes);
+                    if (!running || pending.get() != null && attempt > 0) return;
+                    try
+                    {
+                        Files.move(temp, output, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                    }
+                    catch (AtomicMoveNotSupportedException e)
+                    {
+                        Files.move(temp, output, StandardCopyOption.REPLACE_EXISTING);
+                    }
+                    return;
+                }
+                catch (java.io.IOException e)
+                {
+                    if (attempt == 3 || pending.get() != null) throw e;
+                    Thread.sleep(10L << attempt);
+                }
             }
         }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         catch (Exception e) { report(e); }
+        finally
+        {
+            if (temp != null) try { Files.deleteIfExists(temp); }
+            catch (java.io.IOException e) { report(e); }
+        }
     }
 
     private synchronized void report(Throwable t)
@@ -166,6 +186,13 @@ public final class QuestLensPlugin extends Plugin
         WorldPoint wp = player.getWorldLocation();
         LocalPoint lp = player.getLocalLocation();
         int plane = wp.getPlane(), radius = Math.max(6, Math.min(40, config.radius()));
+        if (!view.isInstance() && (view.getBaseX() + lp.getSceneX() != wp.getX()
+            || view.getBaseY() + lp.getSceneY() != wp.getY()))
+        {
+            root.put("error", "inconsistent_coordinates");
+            root.put("status", "unavailable");
+            return;
+        }
         int width = client.getCanvasWidth(), height = client.getCanvasHeight();
         int[] viewport = {client.getViewportXOffset(), client.getViewportYOffset(),
             client.getViewportWidth(), client.getViewportHeight()};
@@ -184,6 +211,12 @@ public final class QuestLensPlugin extends Plugin
             "physical_canvas", canvasScreen, "camera_yaw", client.getCameraYaw(), "camera_pitch", client.getCameraPitch()));
         root.put("player", row("name", clean(player.getName()), "world", point(wp), "scene",
             new int[]{lp.getSceneX(), lp.getSceneY()}, "animation", player.getAnimation()));
+        root.put("target", optional(() -> {
+            Object actor = player.getInteracting();
+            if (!(actor instanceof NPC)) return row("npc_index", null);
+            NPC npc = (NPC)actor;
+            return row("npc_index", npc.getIndex(), "id", npc.getId(), "name", clean(npc.getName()));
+        }));
         root.put("scene", row("base", new int[]{view.getBaseX(), view.getBaseY()}, "plane", plane,
             "instance", view.isInstance(), "radius", radius, "top_level", true, "world_view_id", view.getId()));
 
@@ -289,7 +322,15 @@ public final class QuestLensPlugin extends Plugin
         root.put("collision", optional(() -> collision(view, plane, level)));
         root.put("inventory", optional(this::inventory));
         root.put("menu", optional(this::menu));
-        root.put("dialogue", optional(this::dialogue));
+        Map<String,Object> ui = row("top_level", optional(() -> client.getTopLevelInterfaceId()),
+            "selection", optional(() -> {
+                Widget selected = client.getSelectedWidget();
+                if (selected == null) return row("active", false);
+                return row("active", true, "id", selected.getId(), "index", selected.getIndex(),
+                    "item_id", selected.getItemId());
+            }));
+        root.put("interface", ui);
+        root.put("dialogue", optional(() -> dialogue(ui)));
         root.put("varbits", optional(this::varbits));
         root.put("status", actors != null && level != null && counts.npcErrors == 0 && counts.objectErrors == 0
             && counts.tileErrors == 0 ? "ok" : "partial");
@@ -448,32 +489,48 @@ public final class QuestLensPlugin extends Plugin
         return row("values", values, "requested_count", requested.size(), "truncated", requested.size() > 64);
     }
 
-    private Object dialogue()
+    private Object dialogue(Map<String,Object> ui)
     {
         Set<Integer> groups = new HashSet<>();
         for (String part : config.dialogueGroups().split(","))
         {
             try { groups.add(Integer.parseInt(part.trim())); } catch (NumberFormatException ignored) { }
         }
-        if (groups.isEmpty()) return row("status", "disabled");
+
         Widget[] roots = client.getWidgetRoots();
         if (roots == null) return row("status", "unavailable");
         List<Map<String,Object>> rows = new ArrayList<>();
         Set<Widget> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-        for (Widget root : roots) walkWidgets(root, groups, seen, rows);
+        Set<Integer> visible = new TreeSet<>();
+        List<Map<String,Object>> notices = new ArrayList<>();
+        for (Widget root : roots) walkWidgets(root, groups, seen, rows, visible, notices);
+        ui.put("visible_groups", visible);
+        ui.put("world_map", visible.contains(595));
+        ui.put("quest_reward", visible.contains(153));
+        ui.put("level_up", visible.contains(233));
+        ui.put("notices", notices);
+        if (groups.isEmpty()) return row("status", "disabled");
         return row("status", "ok", "groups", new TreeSet<>(groups), "widgets", rows);
     }
 
-    private void walkWidgets(Widget w, Set<Integer> groups, Set<Widget> seen, List<Map<String,Object>> rows)
+    private void walkWidgets(Widget w, Set<Integer> groups, Set<Widget> seen, List<Map<String,Object>> rows,
+        Set<Integer> visible, List<Map<String,Object>> notices)
     {
         if (w == null || !seen.add(w) || w.isHidden()) return;
-        if (groups.contains(w.getId() >>> 16))
+        int group = w.getId() >>> 16;
+        visible.add(group);
+        if (!groups.isEmpty() && (group == 153 || group == 233) && notices.size() < 24)
+        {
+            String text = clean(w.getText());
+            if (text != null) notices.add(row("id", w.getId(), "text", text.substring(0, Math.min(300, text.length()))));
+        }
+        if (groups.contains(group))
         {
             String text = clean(w.getText());
             if (text != null) rows.add(row("id", w.getId(), "index", w.getIndex(), "text", text, "bounds", rect(w.getBounds())));
         }
         Widget[][] children = {w.getDynamicChildren(),w.getStaticChildren(),w.getNestedChildren()};
-        for (Widget[] list : children) if (list != null) for (Widget child : list) walkWidgets(child, groups, seen, rows);
+        for (Widget[] list : children) if (list != null) for (Widget child : list) walkWidgets(child, groups, seen, rows, visible, notices);
     }
 
     private static Object projection(Shape shape, Shape tile, int[] viewport)

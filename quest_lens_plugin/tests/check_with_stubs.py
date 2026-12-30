@@ -146,7 +146,7 @@ def run():
             p,
             "Player",
             """import net.runelite.api.coords.*;
-            public class Player { public WorldView getWorldView(){return new WorldView();}
+            public class Player { public NPC getInteracting(){return new NPC();} public WorldView getWorldView(){return new WorldView();}
             public WorldPoint getWorldLocation(){return new WorldPoint();}
             public LocalPoint getLocalLocation(){return new LocalPoint();}
             public String getName(){return "Test";} public int getAnimation(){return -1;} }""",
@@ -222,8 +222,8 @@ def run():
         put(
             "net.runelite.api.widgets",
             "Widget",
-            """public class Widget {public boolean isHidden(){return false;}
-            public int getId(){return 231<<16;} public int getIndex(){return 0;} public String getText(){return "Hello";}
+            """public class Widget { public int getItemId(){return 7;}public boolean isHidden(){return false;}
+            public int getId(){return 193<<16;} public int getIndex(){return 0;} public String getText(){return "Hello";}
             public java.awt.Rectangle getBounds(){return new java.awt.Rectangle(0,0,10,10);}
             public Widget[] getDynamicChildren(){return null;} public Widget[] getStaticChildren(){return null;}
             public Widget[] getNestedChildren(){return null;}}""",
@@ -232,7 +232,7 @@ def run():
             p,
             "Client",
             """import java.awt.Canvas; import net.runelite.api.widgets.Widget;
-            public class Client {public GameState getGameState(){return GameState.LOGGED_IN;} public int getTickCount(){return 1;}
+            public class Client {public int getTopLevelInterfaceId(){return 548;} public Widget getSelectedWidget(){return new Widget();}public GameState getGameState(){return GameState.LOGGED_IN;} public int getTickCount(){return 1;}
             public int getWorld(){return 1;} public Player getLocalPlayer(){return new Player();}
             public int getCanvasWidth(){return 765;} public int getCanvasHeight(){return 503;} public Canvas getCanvas(){return null;}
             public int getViewportXOffset(){return 0;} public int getViewportYOffset(){return 0;}
@@ -242,7 +242,7 @@ def run():
             public ItemContainer getItemContainer(InventoryID i){return new ItemContainer();}
             public ItemComposition getItemDefinition(int i){return new ItemComposition();}
             public boolean isMenuOpen(){return true;} public Menu getMenu(){return new Menu();}
-            public Widget[] getWidgetRoots(){return new Widget[]{new Widget()};} public int getVarbitValue(int i){return 1;} }""",
+            public Widget[] getWidgetRoots(){return new Widget[]{new Widget(),new Widget(){public int getId(){return 595<<16;}}, new Widget(){public int getId(){return 153<<16;}}};} public int getVarbitValue(int i){return 1;} }""",
         )
         put(
             "questlens",
@@ -257,6 +257,11 @@ def run():
                     put(p,"client",new Client()); put(p,"config",new QuestLensConfig(){});
                     Method m=QuestLensPlugin.class.getDeclaredMethod("capture",Map.class); m.setAccessible(true);
                     Map<String,Object> s=new HashMap<>(); m.invoke(p,s);
+                    Map<?,?> ui=(Map<?,?>)s.get("interface");
+                    if(!Boolean.TRUE.equals(ui.get("world_map")) || !Boolean.TRUE.equals(ui.get("quest_reward"))
+                        || !Integer.valueOf(7).equals(((Map<?,?>)ui.get("selection")).get("item_id"))
+                        || !Integer.valueOf(2).equals(((Map<?,?>)s.get("target")).get("npc_index"))
+                        || ((List<?>)((Map<?,?>)s.get("dialogue")).get("widgets")).size()!=1) throw new AssertionError(s);
                     List<?> rows=(List<?>)s.get("objects");
                     if(rows.size()!=4||!"ok".equals(s.get("status"))) throw new AssertionError(s);
                     for(Object o:rows) {
