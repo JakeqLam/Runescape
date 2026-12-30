@@ -459,7 +459,7 @@ def test_deposit_all_raises_when_gear_withdraw_fails() -> None:
             fake_feed.snapshot = _snapshot(used=0, items=())
 
     mouse.on_click = on_click
-    runner._withdraw_fishing_tools = lambda tools: False  # type: ignore[method-assign]
+    runner._withdraw_tools = lambda tools: False  # type: ignore[method-assign]
     with pytest.raises(RuntimeError, match="could not withdraw the fishing gear"):
         runner._auto_deposit_inventory()
     assert any("deposited all 2 item(s)" in line for line in logs)
@@ -609,6 +609,60 @@ def test_fishing_runner_main_loop_casts_then_stops() -> None:
     assert len(mouse.clicks) == 1
     assert any("fishing cast #1" in line for line in logs)
     assert any("fishing stopped:" in line for line in logs)
+
+
+def test_fishing_long_break_branch_calls_long_break_and_resumes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import opencvbot.bots.fishing as fishing_module
+
+    class DueOnce:
+        def __init__(self, *args, **kwargs) -> None:
+            self.fired = False
+            self.after_range = (30.0, 60.0)
+            self.for_range = (5.0, 15.0)
+
+        def due(self, now=None) -> bool:
+            return not self.fired
+
+        def take(self, now=None) -> float:
+            self.fired = True
+            return 10 * 60.0
+
+    monkeypatch.setattr(fishing_module, "LongBreakScheduler", DueOnce)
+    spot = _npc(4, screen_hit=(200, 220))
+    snapshot = _snapshot(npcs=(spot,))
+    runner, ctx, mouse, logs, _feed = _runner(snapshot)
+    calls: list[tuple[float, object]] = []
+
+    def fake_long_break(seconds: float, *, feed=None) -> bool:
+        calls.append((seconds, feed))
+        return True
+
+    ctx.long_break = fake_long_break  # type: ignore[method-assign]
+    mouse.on_click = ctx.stop_event.set
+    tally = runner.run()
+    assert calls and calls[0][0] == 600.0
+    assert any(
+        "taking a scheduled break for 10.0 min" in line
+        and "configured 5-15 min" in line
+        for line in logs
+    )
+    assert any("break finished - resuming" in line for line in logs)
+    assert tally.items.get("breaks") == 1
+    assert tally.actions == 1
+
+
+def test_fishing_warns_when_target_lens_feed_is_inactive() -> None:
+    class _NoFeed:
+        def read(self):
+            return None
+
+    runner, ctx, _mouse, logs, _feed = _runner(_snapshot(npcs=()))
+    runner.feed = _NoFeed()
+    ctx.sleep = lambda _seconds: ctx.stop_event.set() or True  # type: ignore[method-assign]
+    runner.run()
+    assert any("WARNING: Target Lens plugin is not active" in line for line in logs)
 
 
 def test_fishing_startup_camera_sets_mid_angle_pitch_like_combat() -> None:

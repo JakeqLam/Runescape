@@ -24,6 +24,7 @@ from opencvbot.bots.base import (
     make_input,
 )
 from opencvbot.macro import play_macro
+from opencvbot.plugin_feed import target_lens_inactive_warning
 from opencvbot.storage import get_macro, list_macros
 
 
@@ -69,14 +70,22 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> Tally:
     deadline = time.monotonic() + ctx.duration if ctx.duration else 0.0
     long_breaks = LongBreakScheduler(
         ctx.rng,
-        break_after_minutes=ctx.break_after_minutes,
-        break_for_minutes=ctx.break_for_minutes,
+        break_after_range=ctx.break_after_range,
+        break_for_range=ctx.break_for_range,
     )
     short_breaks = BreakScheduler(ctx.rng, ctx.policy)
     ctx.log(
         f"travelling: route {name!r} ({len(events)} clicks), repeat {repeat}, "
         f"{'cursor' if require_foreground else 'background'} input"
     )
+    if ctx.feed is not None and ctx.feed.read() is None:
+        ctx.log(
+            target_lens_inactive_warning(
+                "travel replays recorded clicks and does not need Target Lens "
+                "targets, but breaks/telemetry helpers are limited until the "
+                "plugin feed is active"
+            )
+        )
     for index in range(repeat):
         if ctx.stopping():
             break
@@ -85,9 +94,12 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> Tally:
         if long_breaks.due():
             length = long_breaks.take()
             tally.bump("breaks")
+            after_lo, after_hi = long_breaks.after_range
+            for_lo, for_hi = long_breaks.for_range
             ctx.log(
                 f"taking a scheduled break for {length / 60.0:.1f} min "
-                f"(configured {ctx.break_for_minutes:g} min, random +/- 1-30)"
+                f"(configured {for_lo:g}-{for_hi:g} min; "
+                f"next after {after_lo:g}-{after_hi:g} min)"
             )
             if not ctx.long_break(length, feed=ctx.feed):
                 break
@@ -113,6 +125,7 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> Tally:
             layout=ctx.layout,
             log=ctx.log,
             name=name,
+            pause_fn=lambda: ctx.policy.action_pause_delay(ctx.rng),
         )
         tally.actions += 1
         tally.bump("clicks", played)
@@ -122,8 +135,14 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> Tally:
         )
         if ctx.max_actions and tally.actions >= ctx.max_actions:
             break
-        if index + 1 < repeat and not ctx.sleep(ctx.rng.uniform(0.4, 0.9)):
-            break
+        if index + 1 < repeat:
+            extra_pause = ctx.policy.action_pause_delay(ctx.rng)
+            if extra_pause > 0.0:
+                ctx.log(
+                    f"human pause: waiting {extra_pause:.1f}s before the next route"
+                )
+            if not ctx.sleep(ctx.rng.uniform(0.4, 0.9) + extra_pause):
+                break
     ctx.log("travel finished: " + tally.summary())
     return tally
 
@@ -161,6 +180,6 @@ SPEC = BotSpec(
         "Humanised mouse movement via human_path/WindMouse timing with curved trajectories, hand tremor, overshoot/correction and jittered settle/dwell/hold.",
         "PlayerSense per-account profile is loaded on START and tunes reaction, pause and mouse-speed traits consistently across sessions.",
         "Recorded clicks replay with jittered delays (+/-12%); the bot follows only your recorded route rather than generating live movement paths.",
-        "Short pauses between routes, short idle breaks, and scheduled long breaks between routes with +/-1-30 minute jitter.",
+        "Short pauses between routes (occasionally longer human pauses before clicks/routes), short idle breaks, and scheduled long breaks between routes inside the configured after/for minute ranges.",
     ),
 )

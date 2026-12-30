@@ -75,7 +75,10 @@ def test_gui_can_switch_between_bots_and_back(tmp_path, monkeypatch) -> None:
         assert app.bot_tabs.tab(0, "text") == "Bot"
         assert app.bot_tabs.tab(1, "text") == "Antiban"
         assert app.specs[0].antiban_details
-        assert app.break_after_var.get()
+        assert app.break_after_min_var.get()
+        assert app.break_after_max_var.get()
+        assert app.break_for_min_var.get()
+        assert app.break_for_max_var.get()
         assert app.idle_after_var.get() == "4"
         assert app.idle_for_var.get() == "15"
         assert bool(app.camera_rotation_var.get()) is True
@@ -103,7 +106,12 @@ def test_gui_can_switch_between_bots_and_back(tmp_path, monkeypatch) -> None:
         app._select_bot(app.specs[1])
         assert app.bot_tabs.tab(1, "text") == "Antiban"
         assert app.specs[1].antiban_details
-        assert {"tree_word", "chop_seconds", "bank_macro"} <= set(app.option_vars)
+        assert {
+            "tree_word",
+            "search_radius",
+            "bank_when_full",
+            "rotate_camera_start",
+        } <= set(app.option_vars)
         app._back_to_main()
         app._select_bot(app.specs[2])
         assert app.bot_tabs.tab(1, "text") == "Antiban"
@@ -185,8 +193,11 @@ def test_client_selection_preserves_saved_break_settings(tmp_path, monkeypatch) 
         # preserved scheduled break values.
         app._select_bot(app.specs[0])
         assert app.mode_var.get() == "background"
-        assert app.break_after_var.get() == "33"
-        assert app.break_for_var.get() == "7"
+        # Legacy single values were centered with a +/-1-30 minute window.
+        assert app.break_after_min_var.get() == "3"
+        assert app.break_after_max_var.get() == "63"
+        assert app.break_for_min_var.get() == "1"
+        assert app.break_for_max_var.get() == "37"
         assert app.idle_after_var.get() == "2"
         assert app.idle_for_var.get() == "11"
         assert bool(app.camera_rotation_var.get()) is False

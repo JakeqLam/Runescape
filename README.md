@@ -124,9 +124,9 @@ The project is deliberately split so most additions are local and testable.
 4. **New loot table**
    - Run `python -m opencvbot.tools.update_loot_db --monster "<Wiki page>"`
      or edit `opencvbot/assets/loot_tables.json` in the existing schema.
-5. **New recorded route / bank macro**
-   - Record in the GUI (real mouse) and replay from the Travel or Woodcutting
-     pages; saved in `opencvbot_data/macros.json`.
+5. **New recorded route**
+   - Record in the GUI (real mouse) and replay from the Travel page; saved in
+     `opencvbot_data/macros.json`.
 
 ### Validation checklist
 

@@ -74,6 +74,25 @@ def test_antiban_policy_produces_values_inside_configured_ranges() -> None:
     )
 
 
+def test_action_pause_delay_is_occasional_and_configurable() -> None:
+    rng = random.Random(4)
+    never = AntibanPolicy(long_pause_chance=0.0)
+    assert all(never.action_pause_delay(rng) == 0.0 for _ in range(20))
+    always = AntibanPolicy(long_pause_chance=1.0, long_pause=(2.0, 6.5))
+    values = [always.action_pause_delay(rng) for _ in range(20)]
+    assert all(2.0 <= value <= 6.5 for value in values)
+    default = AntibanPolicy()
+    hits = [default.action_pause_delay(rng) for _ in range(300)]
+    pauses = [value for value in hits if value > 0.0]
+    assert 0 < len(pauses) < len(hits)
+    assert all(
+        default.long_pause[0] <= value <= default.long_pause[1] for value in pauses
+    )
+    assert default.long_pause[0] >= 2.0
+    zero_range = AntibanPolicy(long_pause_chance=1.0, long_pause=(0.0, 0.0))
+    assert zero_range.action_pause_delay(rng) == 0.0
+
+
 def test_break_scheduler_turns_due_and_reschedules() -> None:
     rng = random.Random(5)
     policy = AntibanPolicy(break_after=(100.0, 100.0), break_length=(10.0, 10.0))

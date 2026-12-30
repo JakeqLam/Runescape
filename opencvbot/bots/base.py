@@ -83,8 +83,8 @@ class BotRunContext:
     max_candidates: int = 20
     probe_speed: float = 1.35
     layout: str = "auto"
-    break_after_minutes: float = 0.0
-    break_for_minutes: float = 0.0
+    break_after_range: tuple[float, float] = (0.0, 0.0)
+    break_for_range: tuple[float, float] = (0.0, 0.0)
     occasional_camera_rotation: bool = True
     mouse_speed: float = 1.0
     timer: RunTimer = field(default_factory=RunTimer)
