@@ -83,6 +83,10 @@ public class TargetLensPlugin extends Plugin
 	private static final int MAX_OBJECTS = 160;
 	private static final int MAX_ITEMS = 128;
 	private static final int MAX_SCAN_RADIUS = 22;
+	// Choppable trees are always exported for the woodcutting bot up to this
+	// radius (the overlay checkbox only hides their boxes); the bot applies
+	// its own user-configured search radius.
+	private static final int TREE_OBJECT_RADIUS = 40;
 	// Gates/doors are navigation metadata for the walker; export them further
 	// than regular objects so a closed gate is known before the player is
 	// already pressed against the fence.
@@ -541,7 +545,7 @@ public class TargetLensPlugin extends Plugin
 			}
 			snap.targets = nearestTargets(targets);
 		}
-		boolean scanRegular = config.showTrees() || config.showBanks();
+		boolean scanRegular = true;
 		if (scanRegular)
 		{
 			if (lastObjectsNs == 0L || nowNs - lastObjectsNs >= OBJECT_REFRESH_NS)
@@ -1093,7 +1097,10 @@ public class TargetLensPlugin extends Plugin
 				return;
 			}
 			int distance = wp.distanceTo(playerWp);
-			if (distance > (navigationObject ? NAV_OBJECT_RADIUS : maxDistance))
+			boolean treeObject = "tree".equals(category);
+			int objectRadius = navigationObject ? NAV_OBJECT_RADIUS
+				: (treeObject ? TREE_OBJECT_RADIUS : maxDistance);
+			if (distance > objectRadius)
 			{
 				return;
 			}
@@ -1481,7 +1488,9 @@ public class TargetLensPlugin extends Plugin
 		switch (category)
 		{
 			case "tree":
-				return config.showTrees();
+				// Choppable trees are always exported for the woodcutting bot
+				// (the Show choppable trees checkbox only hides overlay boxes).
+				return true;
 			case "bank":
 				return config.showBanks();
 			case "gate":

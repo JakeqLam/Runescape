@@ -115,15 +115,16 @@ ticks, including when the window is covered.
   player is interacting with, or that are interacting with another player, are
   omitted entirely so the bot never attacks someone else's monster.
 - `objects` (nearest first): interactable objects; exported categories are
-  `tree` (`Chop down`), `bank` (`Bank`), and **`gate`/`door`** objects carrying an
-  `Open` action (always exported so the bot can open them to reach blocked
-  monsters). Gates/doors are exported within ~40 tiles, even when off-screen,
-  with `hull`/`hit`/`screen_hit` as `null`, so the walker can route to the
-  correct entrance; the click point appears once the object is visible. Regular
-  objects use the configured max distance and a 160-entry quota, while all
-  in-range navigation gates/doors are always kept (never truncated by nearby
-  trees/regular objects). Dead trees and stumps are always rejected, even if
-  named in filters.
+  `tree` (`Chop down`, always exported up to 40 tiles for the woodcutting bot
+  even when the overlay checkbox is off), `bank` (`Bank`), and **`gate`/`door`**
+  objects carrying an `Open` action (always exported so the bot can open them
+  to reach blocked monsters). Gates/doors are exported within ~40 tiles, even
+  when off-screen, with `hull`/`hit`/`screen_hit` as `null`, so the walker can
+  route to the correct entrance; the click point appears once the object is
+  visible. Regular objects use the configured max distance (trees 40 tiles)
+  and a 160-entry quota, while all in-range navigation gates/doors are always
+  kept (never truncated by nearby trees/regular objects). Dead trees and
+  stumps are always rejected, even if named in filters.
 - `items` (max 128, nearest first): every ground item/drop on tiles around the
   player; `owner` is the RuneLite ownership value (`0` none, `1` self, `2`
   other player, `3` group). The bot skips `owner=2` drops.
@@ -176,7 +177,7 @@ Only six checkboxes are visible; everything else stays hidden with defaults:
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | Show enemies (Attack) | on | Attackable NPCs — cyan boxes (orange when targeting you) |
-| Show choppable trees | on | Only `Chop down` trees whose name is not Dead tree/stump — green boxes |
+| Show choppable trees | on | Only `Chop down` trees whose name is not Dead tree/stump — green boxes (export stays enabled up to 40 tiles for the woodcutting bot; checkbox hides overlay boxes) |
 | Show fishing spots | on | Fishing spot NPCs (`Small net`/`Big net`/`Lure`/`Bait`/`Cage`/`Harpoon`) — blue boxes (export stays enabled for the fishing bot; checkbox hides overlay boxes) |
 | Show bankers / banks | on | Banker NPCs and bank booths/chests (`Bank`) — gold boxes |
 | Show ground items / drops | on | Drops/ground items — yellow boxes |

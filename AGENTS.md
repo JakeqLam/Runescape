@@ -63,7 +63,11 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
 - `opencvbot/assets/waspweb.graph` — bundled WaspLib/Simba world web graph used
   by `webwalk.py`.
 - `opencvbot/bots/` - registry (`__init__.py`), shared `BotSpec`/`BotRunContext`
-  (`base.py`), runners `combat.py`, `woodcutting.py`, `fishing.py`, `travel.py`.
+  (`base.py`), `WorldToolRunner` (`world_runner.py`: shared startup mid-angle
+  camera, occasional camera rotation, web-walk nearest-bank trips, click-only
+  "Deposit inventory then withdraw the tool icon from the bank grid" banking
+  with scrollbar sweeps), runners `combat.py`, `woodcutting.py`, `fishing.py`,
+  `travel.py`.
   Fishing uses Target Lens `category="fishing"` NPCs (all spot/action types,
   optional action filter; spots on water count as reachable via a reachable
   shore tile within 2 tiles), confirms casts via `player.targeting`/fishing
@@ -80,7 +84,28 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   two misses ignore that spot briefly instead of clicking it forever, and
   startup uses the combat bot's mid-angle camera pitch (~57 deg +/-5, toggle
   `rotate_camera_start`, default on) for a clearer view of the water; with the
-  shared antiban/breaks/camera-rotation support.
+  shared antiban/breaks/camera-rotation support.  Woodcutting shares
+  `WorldToolRunner`: startup mid-angle camera (`rotate_camera_start`), opt-in
+  occasional camera rotation when no tree is visible, a `search_radius` UI
+  option (tiles from the start position, default 30, 0 = no limit; Target Lens
+  exports choppable trees up to 40 tiles regardless of the overlay checkbox),
+  clicks Target Lens tree objects **directly at their fresh exported hit points**
+  (filtered by `tree_word`: `tree` = plain "Tree" only, `oak` = "Oak tree",
+  `any` = all choppable trees; sticky target until depleted; no tooltip
+  verification needed on the feed
+  fast path, which also fixes background mode where posted moves do not show
+  RuneLite hover tooltips; screen-CV fallback still hover-verifies), and
+  automatic banking
+  when the Target Lens inventory is full (`bank_when_full`, default on) -
+  nearest-bank web-walk, "Deposit inventory" once, withdraw axes (protected by
+  id and word-boundary `axe` name so pickaxes/battleaxes are not treated as
+  axes) by clicking the matched bank icon, walk back to the chopping spot; no
+  `chop_seconds`, no `bank_macro` option/recorder, and no recorded bank macros.
+  Its Antiban tab uses the same shared controls/details as fishing.
+  All Target Lens-based bots (combat, woodcutting, fishing; plus GUI Start)
+  log `target_lens_inactive_warning(...)` from `plugin_feed.py` when the live
+  feed is missing/stale: fishing waits for it, combat/woodcutting warn and use
+  their screen-CV fallback until it returns; travel still warns at start.
 - `opencvbot/gui.py` — Tkinter control panel, recording dialogs, saved
   settings, persistent `PlayerSense` profile wiring.
 - `opencvbot/antiban.py`, `playersense.py`, `pathing.py` — human-like mouse
@@ -149,7 +174,10 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
 - Plugin UI stays clean: only the six category/overlay checkboxes in
   `TargetLensConfig` (enemies, choppable trees, fishing spots, bankers/banks,
   ground items/drops, draw target boxes); advanced fields stay hidden with
-  defaults. Dead trees/stumps must never be exported or highlighted.
+  defaults. Dead trees/stumps must never be exported or highlighted. Fishing
+  spots and choppable trees are always exported for the bots even when their
+  overlay checkbox is off (up to 40 tiles for trees; the checkboxes only hide
+  their overlay boxes).
 - Plugin runtime compiles against the stripped RuneLite runtime API jar, which
   omits `net.runelite.api.CollisionDataFlag`; collision bit constants live in
   `ReachabilityMap` as literals. Keep it Java 11 compatible.
@@ -224,9 +252,10 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   fence/pen gate, resets the counter on success and retries failed trips after
   a 30 s cooldown. While the inventory is full, loot pickup/waits are skipped
   instead of repeatedly clicking Take. It must never interrupt an active
-  fight. Woodcutting keeps its recorded `bank_macro`
-  dropdown and the **Record bank macro** button; the combat page has no
-  recorder button.
+  fight. Woodcutting and fishing have no bank macro dropdown or recorder: they
+  bank automatically when the inventory is full via the shared web-walk trip
+  (deposit everything in one click, then withdraw the axe/fishing gear by
+  clicking its icon in the bank grid). Only Travel has a route recorder button.
 - **Any layout/resolution including RuneLite Stretched Mode:** do not force a
   fixed game layout; Target Lens `canvas.resized` is informational and the bot
   works in resized layouts at any resolution. RuneLite's Stretched Mode (Fixed -
@@ -301,11 +330,12 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   walks back to `_start_world`. Only ground-floor areas; otherwise logs and
   aborts. Do not force a fixed game layout; Target Lens `canvas.resized` is
   informational and the bot works in resized layouts at any resolution.
-- Recorded bank macros (woodcutting): `MacroRecorder(feed=...)` records a click
-  on a closed Target Lens gate/door as semantic `kind:"gate"` (name/obj_id/
-  world/plane + raw `u,v` fallback); `play_macro`/`play_named_macro` accept
-  `gate_opener` and `before_event`. Re-record old macros once and restart
-  RuneLite after plugin updates.
+- Recorded macros (travel routes / legacy support): `MacroRecorder(feed=...)`
+  records a click on a closed Target Lens gate/door as semantic `kind:"gate"`
+  (name/obj_id/world/plane + raw `u,v` fallback); `play_macro`/
+  `play_named_macro` accept `gate_opener` and `before_event`. Re-record old
+  routes once and restart RuneLite after plugin updates. Legacy `bank` macro
+  files may still be replayed by the macro module but no bot uses them.
 - Combat loot wait/pickup: options `wait_for_loot` (default true) and
   `loot_wait_seconds` (default 5; 0 = check once). Target Lens items owned by
   another player (`owner == 2`) are skipped; only our/neutral drops are
@@ -336,20 +366,23 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   has not moved for 2.6 s and the item is unchanged, verification fails fast
   so the wait loop can retry. It must finish loot/wait before acquiring the
   next monster and must not loop forever if a drop stays in the feed.
-- Break UI wording/grouping: `Scheduled break: after [min] minutes, for a
-  duration of [min] minutes (0 = off)`, both fields persisted. Each long break
-  randomises ±1–30 minutes around configured after/duration. Scheduled long
-  breaks log out before the pause and log back in afterwards across combat,
-  woodcutting and travel; combat waits for the active fight and post-combat
-  logout delay to clear first, a failed logout aborts the run (never idles
-  online), and stopping during the break leaves the character logged out and
-  aborts the run. `RunTimer` (`antiban.py`) tracks total elapsed, active time
-  and **antiban time** (breaks, idle breaks and explicit sleep/pause waits);
-  the GUI shows a live ticking `Active / Antiban time / Elapsed` readout and
-  final `BotStats`/`Tally` summaries include all three. Idle breaks have
-  `Idle break: after [min] minutes, for [sec] seconds (0 = off)` fields in the
-  same Antiban tab (short breaks ±25% around them; both 0 disables them; use
-  the same fields on combat, woodcutting and travel).
+- Break UI wording/grouping: `Scheduled break: after [min] to [max] minutes,
+  for [min] to [max] minutes (both 0 = off)`, both ranges persisted as
+  `"min-max"` in `break_after`/`break_for` (legacy single values load as
+  `value-30`..`value+30`, min 1). Each long break picks a random interval
+  inside the after range and a random duration inside the for range. Scheduled
+  long breaks log out before the pause and log back in afterwards across
+  combat, woodcutting, fishing and travel; combat waits for the active fight
+  and post-combat logout delay to clear first, a failed logout aborts the run
+  (never idles online), and stopping during the break leaves the character
+  logged out and aborts the run. `RunTimer` (`antiban.py`) tracks total
+  elapsed, active time and **antiban time** (breaks, idle breaks and explicit
+  sleep/pause waits); the GUI shows a live ticking `Active / Antiban time /
+  Elapsed` readout and final `BotStats`/`Tally` summaries include all three.
+  Idle breaks have `Idle break: after [min] minutes, for [sec] seconds (0 =
+  off)` fields in the same Antiban tab (short breaks ±25% around them; both 0
+  disables them; use the same fields on combat, woodcutting, fishing and
+  travel).
 - **One kill at a time:** `_fight_and_loot` must not time out / move on while
   the tracked NPC is alive or aggroed; if `player.targeting` points at another
   live enemy (overlapping click / auto-retaliate) adopt that NPC and finish it
@@ -372,7 +405,11 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   option fields save on FocusOut/Return (monster and loot list text included).
 - Keep humanisation and anti-pattern measures intact (PlayerSense profile
   incl. editable traits/re-roll, `mouse_speed_bias` input speed,
-  WindMouse/`human_path`, randomised timing, no random camera sweeping while
+  WindMouse/`human_path`, randomised timing, occasional longer human action
+  pauses (`AntibanPolicy.action_pause_delay`: ~12% of actions add
+  `long_pause` 2.0-6.5 s before the next tree/cast/fight/travel click, logged
+  as `human pause`, scaled by PlayerSense `long_pause_bias`; no pauses during
+  an active fight or mid-chop), no random camera sweeping while
   idle under Target Lens feed except the opt-in occasional camera rotation
   (left/right arrow keys, random angle up to 180?, no pitch tilt), idle breaks,
   long breaks).

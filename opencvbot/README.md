@@ -6,7 +6,7 @@ humanised mouse input and optional hover-tooltip verification from RuneLite.
 | Bot | What it does |
 | --- | --- |
 | **Combat Fighter** | Picks monsters from the Target Lens feed/lens boxes (or screen CV fallback), hover-verifies the tooltip, confirms the attack, tracks the kill by NPC index, and loots drops from the OSRS Wiki loot database via the Target Lens item lens. |
-| **Woodcutting** | Uses Target Lens tree objects when available (or foliage colour detection), verifies `Chop down Oak tree` / `Chop down Tree`, chops, and after a configurable time replays a recorded **bank macro** (walk to bank, open, deposit, walk back). |
+| **Woodcutting** | Uses Target Lens tree objects when available and clicks each tree's exported hit point directly (sticky target until depleted, fresh feed re-check before every click), or falls back to foliage colour detection + `Chop down Oak tree` / `Chop down Tree` tooltip verification. When the inventory is full it banks at the nearest walkable bank like the fishing bot (deposits everything, finds and clicks the axe icon in the bank grid to withdraw it, walks back). Startup mid-angle camera like combat/fishing. |
 | **Fishing** | Fishes any reachable visible Target Lens fishing spot (all spot/action types, optional action filter), confirms casts, follows moved spots, and banks at the nearest walkable bank when the inventory fills — including gate/door pathing, deposit and the return walk. |
 | **Travel** | Replays a recorded **route** between cities: minimap clicks stored relative to the minimap centre + screen clicks for doors/obstacles, with humanised timing. |
 
@@ -157,9 +157,10 @@ are ignored by the bot.
   units, a full inventory is the standard 28-slot backpack) and once not in combat, the bot automatically walks to the nearest
   supported ground-floor bank, deposits, returns to its farming spot, resets
   the counter and resumes combat. Banking never interrupts an active fight.
-  Recorded bank macros remain available for woodcutting (its **Bank macro**
-  dropdown and **Record bank macro** button); combat no longer has a bank
-  macro selector.
+  Woodcutting and fishing have no bank macro selector or recorder; they bank
+  automatically when the inventory is full using the shared nearest-bank
+  web-walk trip (deposit everything in one click, then find and click the
+  tool/axe icon in the bank grid to withdraw it again).
   - **Automatic nearest-bank trip:** measures the bundled WaspLib web graph
     (`assets/waspweb.graph`, A* over 10,810 world nodes) route length from the
     current position to each supported ground-floor bank — Draynor, Falador
@@ -210,13 +211,6 @@ are ignored by the bot.
     humanlike reaction delays and deposit confirmation polling. Disabled on
     upper floors (logs why and retries after a 30 s cooldown). Failed trips
     retry after 30 s.
-  - **Recorded bank macros (woodcutting):** replay the click sequence with its
-    human-paced jittered delays. Bank recording with the Target Lens feed
-    stores clicks on closed gates/doors as semantic `gate` events (world
-    position/object id + raw fallback click); `play_named_macro` supports a
-    gate opener/before-event hook. Missing/empty macros disable banking for
-    the run. Re-record an old bank macro if the camera rotated or the UI
-    changed; restart RuneLite so the menu/reachability-exporting jar loads.
 - **Gates / doors:** Target Lens exports closed gate/door objects with an `Open`
   action; within ~40 tiles they are exported even off-screen as
   world-coordinate navigation metadata (the screen click point is included only
@@ -265,19 +259,24 @@ are ignored by the bot.
   PlayerSense's `mouse_speed_bias` scales the input speed. Loot pickup uses
   slower hover movement (`loot_hover_speed`), longer post-hover settle/dwell
   and post-pickup pauses with occasional longer pauses between drops so
-  chain-looting is not robotic.
+  chain-looting is not robotic. All bots also occasionally add a longer
+  human pause before the next action (next tree/chop, fishing cast, fight
+  target or recorded travel click): by default ~12% chance of
+  `long_pause` = 2.0-6.5 s (scaled by PlayerSense `long_pause_bias`), logged
+  as `human pause: waiting Xs before the next ...` and counted as antiban time.
 - **Idle breaks:** the Antiban tab exposes `Idle break: after [min] minutes,
   for [sec] seconds (0 = off)` (defaults 4 min / 15 s). Short idle breaks are
   randomly **?25%** around those values and honoured by combat, woodcutting
   and travel; setting both to 0 disables them.
-- **Scheduled breaks:** GUI row `Scheduled break: after [min] minutes, for a
-  duration of [min] minutes (0 = off)`. Each break interval and duration is
-  randomized ±1–30 minutes around the configured values (minimum 1 minute);
-  combat, woodcutting and travel log out for each scheduled long break, wait
-  with the character offline, log back in when the break finishes, and then
-  resume. In combat the break waits for the active fight and logout delay to
-  clear first; a failed logout aborts instead of idling online. Short idle
-  breaks stay in game.
+- **Scheduled breaks:** GUI row `Scheduled break: after [min] to [max]
+  minutes, for [min] to [max] minutes (both 0 = off)`. Each break waits a
+  random time inside the after range and lasts a random time inside the for
+  range (minimum 1 minute); ranges are persisted as `min-max`. Legacy single
+  values load as `value-30`..`value+30`. Combat, woodcutting, fishing and
+  travel log out for each scheduled long break, wait with the character
+  offline, log back in when the break finishes, and then resume. In combat the
+  break waits for the active fight and logout delay to clear first; a failed
+  logout aborts instead of idling online. Short idle breaks stay in game.
 - **Run timer:** the GUI shows a live ticking `Active / Antiban time / Elapsed`
   readout, plus a live `Break MM:SS left` countdown while a scheduled long
   break is active. `RunTimer` (`antiban.py`) accumulates breaks, idle breaks and
@@ -331,7 +330,7 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
 ## Control panel (`gui.py`)
 
 - **Main screen:** live status (window, PID, size, foreground/background, hover
-  words, templates, route/bank macro counts), Target Lens status, and one card per bot
+  words, templates, recorded route count), Target Lens status, and one card per bot
   with description/requirements and **Open →**.
 - **RuneLite client picker:** when several RuneLite clients are open, the main
   screen dropdown lists every game window as `PID <pid> · <title> · <size>`.
@@ -344,8 +343,9 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
   the bot first). Each bot page has two tabs:
   - **Bot** tab: the actual bot options (typed monster name, loot
     toggles/loot items list, automatic bank after kills and kill radius/camera
-    for combat, tree/bank options for woodcutting, route/repeat for travel) and
-    the woodcutting **Record bank macro** button.
+    for combat, tree/bank/camera options for woodcutting, spot/action/bank/camera
+    options for fishing, route/repeat for travel); only Travel has a recorder
+    button (**Record new route**).
   - **Antiban** — per-bot antiban details (`BotSpec.antiban_details`) plus the
     shared antiban options: input mode (cursor/background), scheduled break
     after/for minutes, idle break after/for seconds, the occasional camera
@@ -357,13 +357,10 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
   Duration, Max attacks/actions and Max probes per scan fields were removed:
   the bot runs until stopped and always finishes the current kill. F9 stops a
   recording; F12 stops a running bot.
-- **Recorder dialogs:** Travel **Record new route** and Woodcutting
-  **Record bank macro** open a small topmost dialog; record real mouse clicks
-  in RuneLite, press F9 or Stop & save (woodcutting macro: tree spot -> bank ->
-  deposit logs -> back; click a closed gate while recording so it is stored as
-  a gate-aware semantic event). Clicks carry their delays; manual clicks use
-  WindMouse timing with jittered delays. Combat banking is fully automatic and
-  has no recorder.
+- **Recorder dialog:** Travel **Record new route** opens a small topmost dialog;
+  record real mouse clicks in RuneLite, press F9 or Stop & save. Clicks carry
+  their delays; manual clicks use WindMouse timing with jittered delays. Combat,
+  woodcutting and fishing banking are fully automatic and have no recorder.
 - **Persistent settings:** Antiban options (input mode, scheduled break
   after/for, idle break after/for, occasional camera rotation) and every bot
   page's option values are saved in `gui_settings.json` on Start, Stop, Back to
@@ -382,18 +379,46 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
 
 ## Woodcutting (`bots/woodcutting.py`)
 
-- **Target Lens trees:** when the feed is active, candidates are exported tree
-  objects with a `Chop down` action matching the selected tree word and
-  `reachable=true`; boxes are tried in random order and hover-verified. No tree
-  box in view → quiet wait, no camera/mouse wandering.
-- **Fallback detection:** canopy foliage HSV mask/connected components ranked by
-  size and proximity; hover verification confirms `oak` / `tree` tooltips using
-  captured hover words (`oak.png`, `tree.png`).
-- **Chopping and banking:** reaction pause → click verified tree → wait → rescan
-  (depleted stumps stop matching, so the bot moves on). Every `Chop seconds per
-  bank trip` (default 90 s) it replays the selected recorded **Bank macro** if
-  one is chosen. Needs an axe equipped or in inventory; banking is time-based and
-  does not read the inventory/log count.
+- **Target Lens trees:** Target Lens always exports choppable trees up to 40
+  tiles (even when the **Show choppable trees** overlay checkbox is off — the
+  checkbox only hides green boxes). Reachable exported tree objects with a
+  `Chop down` action inside the **Tree radius (tiles from start)** option
+  (default 30; 0 = no limit) and matching the **Tree tooltip word** option
+  (`tree` = plain "Tree" objects only, not Oak/Willow; `oak` = "Oak tree";
+  `any` = every choppable tree) are clicked **directly at their exported hit
+  point** via the Target Lens fast path — no tooltip check is needed (background
+  posted messages do not reliably trigger RuneLite hover tooltips). The chosen
+  tree stays selected until it is depleted/unreachable; the feed is re-read
+  right before every click with slight jitter, and the bot polls while chopping
+  or walking instead of spamming clicks. No usable tree → quiet wait (plus
+  opt-in occasional camera rotation), with a log explaining whether the feed
+  has no choppable trees (old jar / nothing in view) or trees were filtered by
+  reachability/radius.
+- **Fallback detection:** when the Target Lens feed is missing/stale, canopy
+  foliage HSV mask/connected components are ranked by size and proximity and
+  hover verification confirms `oak` / `tree` tooltips using captured hover
+  words (`oak.png`, `tree.png`); the **Tree tooltip word** option also filters
+  Target Lens tree object names (`tree` = plain "Tree" only, `oak` = "Oak tree",
+  `any` = all choppable trees).
+- **Chopping and banking:** reaction pause → direct click on the Target Lens
+  tree hit point → poll while walking/chopping → next tree when the chosen tree
+  is depleted (the feed stops listing a `Chop down` tree once it is a stump).
+  When the Target Lens
+  feed reports a full inventory the bot takes the same dynamic nearest-bank trip
+  as fishing: web-walk to the nearest supported ground-floor bank (opening
+  gates/doors), click a reachable bank booth, click **Deposit inventory** once,
+  find the axe icon in the visible bank grid by template matching and click it
+  to withdraw it again (sweeping the bank scrollbar when needed; no typing or
+  bank search), close the bank and web-walk back to the chopping spot. If the
+  inventory is full and banking is disabled the bot stops; an axe equipped or
+  in the inventory works, and a failed withdrawal after depositing stops with a
+  clear error instead of chopping without the axe. There are no `chop_seconds`
+  or `bank_macro` options and no bank macro recorder.
+- **Camera and antiban:** startup sets the same mid-angle pitch as combat and
+  fishing (~57°, random ±5°, toggle **Mid-angle camera at startup**); the
+  Antiban tab has the same shared controls (input mode, scheduled break ranges,
+  idle breaks, opt-in occasional left/right camera rotation when no tree is
+  visible, PlayerSense).
 
 ## Fishing (`bots/fishing.py`)
 
@@ -455,10 +480,12 @@ opencvbot/
   login.py             # RuneLite login/logout screen handler (Play Now/lobby/disconnect/logout)
 observability.py     # reusable atomic status/heartbeat/log/session-journal telemetry
   bots/
-    __init__.py        # registry: list_specs() -> [combat, woodcutting, travel]
+    __init__.py        # registry: list_specs() -> [combat, woodcutting, fishing, travel]
     base.py            # BotSpec, OptionField, BotRunContext, Tally, hover-word helpers
     combat.py          # Combat runner: options + GoblinBot wiring
-    woodcutting.py     # tree candidates + chopping + bank macro replay
+    fishing.py         # fishing spots/casts + shared camera/bank config
+    woodcutting.py     # tree candidates + chopping + axe-safe auto banking
+    world_runner.py    # shared startup camera, web-walk bank trips, icon withdraw
     travel.py          # recorded route playback
   bot.py               # GoblinBot combat loop, lens boxes, attack tracking, loot, breaks
   banking.py           # auto bank options, dynamic bank-window detection + responsive controls
@@ -534,13 +561,13 @@ using `object.__new__(GoblinBot)` with mocked capture/mouse/feed where possible.
 
 ## Known limitations
 
-- **Recorded navigation:** recorded travel routes and woodcutting bank macros
-  are still recorded clicks, not world-map pathfinding; if the camera rotated
-  or the bank UI/route obstacles change, re-record them. The automatic nearest-
-  bank combat trip uses live world-coordinate walking from
-  `assets/waspweb.graph` on ground-floor areas at any resized window
-  resolution (no stairs/upper-floor banks). Woodcutting banking is
-  time-based and does not read inventory/log counts.
+- **Recorded navigation:** recorded travel routes are still recorded clicks,
+  not world-map pathfinding; if the camera rotated or the route obstacles
+  change, re-record them. Combat, woodcutting and fishing nearest-bank trips use
+  live world-coordinate walking from `assets/waspweb.graph` on ground-floor
+  areas at any resized window resolution (no stairs/upper-floor banks), deposit
+  the inventory in one click and withdraw fishing gear/axe by clicking its icon
+  in the bank grid.
 - **Loot pickup:** needs a named monster for the loot DB; old fallback pickup
   requires per-item hover words. Target Lens item lens needs no item words.
 - **Resolution/scaling:** HUD masks, hover band, minimap geometry and chat
@@ -551,10 +578,19 @@ using `object.__new__(GoblinBot)` with mocked capture/mouse/feed where possible.
   (`GoblinBot`) via `opencvbot/viewport.py`: mouse coordinates are mapped from
   logical feed pixels to the stretched canvas and captured frames are
   normalised back to the logical canvas before vision/tooltip matching.
-  Recorded travel/woodcutting routes are still fixed recorded clicks and may
-  need re-recording under Stretched Mode. The RuneLite window must still be
+  Recorded travel routes are still fixed recorded clicks and may need
+  re-recording under Stretched Mode; combat, fishing and woodcutting use the
+  wrapped logical-canvas capture/mouse path. The RuneLite window must still be
   visible (not minimised) for captures; when minimised the bot pauses and logs
   a clear message.
+- **Target Lens required for vision bots:** combat, woodcutting and fishing
+  use Target Lens telemetry (woodcutting/fishing wait for/use exported trees,
+  fishing spots and inventory/bank data). When the plugin feed is missing or
+  stale they log a clear `WARNING: Target Lens plugin is not active - enable
+  the Target Lens plugin in RuneLite ...` at startup and periodically while it
+  stays off (the GUI Start also logs the warning and the status line shows
+  `Target Lens plugin NOT active`). Fishing waits for the feed; combat and
+  woodcutting warn and fall back to screen CV until it becomes active.
 - **Plugin feed / jar freshness:** after rebuilding the Java plugin, RuneLite
   must be restarted. If the live feed lacks `player.targeting`, the bot logs an
   outdated-plugin warning and runs without attack confirmation/retry. If the

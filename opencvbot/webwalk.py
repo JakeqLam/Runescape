@@ -162,6 +162,7 @@ def _connect_route(
     graph_path=GRAPH_PATH,
     start_node=None,
     goal_node=None,
+    goal_nodes=None,
     avoid_nodes=None,
     tile_reachable=None,
     required=True,
@@ -178,22 +179,50 @@ def _connect_route(
     except (OSError, ValueError, zlib.error):
         return failed
     blocked = set(avoid_nodes or ())
-    last_node = (
-        int(goal_node)
-        if goal_node is not None and 0 <= int(goal_node) < len(nodes)
-        else _nearest_node(*goal, world_nodes)
-    )
-    if last_node in blocked or (tile_reachable and tile_reachable(*goal) is False):
+    goal_candidates: list[int] = []
+    if goal_node is not None and 0 <= int(goal_node) < len(nodes):
+        goal_candidates = [int(goal_node)]
+    elif goal_nodes:
+        for value in goal_nodes:
+            if value is not None and 0 <= int(value) < len(nodes):
+                index = int(value)
+                if index not in goal_candidates:
+                    goal_candidates.append(index)
+        if not goal_candidates:
+            goal_candidates = [_nearest_node(*goal, world_nodes)]
+    else:
+        goal_candidates = [_nearest_node(*goal, world_nodes)]
+    if tile_reachable and tile_reachable(*goal) is False:
         return failed
+    if len(goal_candidates) == 1:
+        if goal_candidates[0] in blocked:
+            return failed
+    else:
+        goal_candidates = [g for g in goal_candidates if g not in blocked]
+        if not goal_candidates:
+            return failed
+    goal_set = set(goal_candidates)
     if start_node is not None and 0 <= int(start_node) < len(nodes):
         candidates = [int(start_node)]
     else:
         candidates = nearest_nodes(*start, max_candidates * 3, graph_path=graph_path)
-    target = world_nodes[last_node]
+
+    goal_xy = tuple(map(float, goal))
+
+    def heuristic(point: tuple[float, float]) -> float:
+        return min(
+            math.dist(point, world_nodes[goal]) + math.dist(world_nodes[goal], goal_xy)
+            for goal in goal_candidates
+        )
+
+    primary_goal = goal_candidates[0]
     distances, previous, queue = {}, {}, []
     for i in candidates:
-        # Preserve a real web edge for gate and banking consumers.
-        if start_node is None and i == last_node and len(candidates) > 1:
+        # Preserve a real web edge for gate and banking consumers instead of
+        # collapsing to the nearest goal node with no graph edge traversed.
+        # Only skip that single primary goal node; with multiple nearby goal
+        # candidates the start cluster itself is often inside goal_set.
+        if start_node is None and i == primary_goal and len(candidates) > 1:
             continue
         point = world_nodes[i]
         cost = math.dist(start, point)
@@ -202,32 +231,40 @@ def _connect_route(
         if tile_reachable and tile_reachable(*point) is False:
             continue
         distances[i] = cost
-        heapq.heappush(queue, (cost + math.dist(point, target), cost, i))
+        heapq.heappush(queue, (cost + heuristic(point), cost, i))
         if len(distances) >= max_candidates:
             break
+    found_goal: int | None = None
+    best_total = float("inf")
     while queue:
-        _, distance, node = heapq.heappop(queue)
+        priority, distance, node = heapq.heappop(queue)
+        if priority >= best_total - 1e-9:
+            break
         if distance > distances[node]:
             continue
-        if node == last_node:
-            break
+        if node in goal_set:
+            total = distance + math.dist(world_nodes[node], goal_xy)
+            if total < best_total:
+                best_total = total
+                found_goal = node
+        point = world_nodes[node]
         for neighbour in adjacency[node]:
             if neighbour in blocked:
                 continue
-            point = world_nodes[neighbour]
-            candidate = distance + math.dist(world_nodes[node], point)
+            next_point = world_nodes[neighbour]
+            candidate = distance + math.dist(point, next_point)
             if candidate >= distances.get(neighbour, float("inf")):
                 continue
-            if tile_reachable and tile_reachable(*point) is False:
+            if tile_reachable and tile_reachable(*next_point) is False:
                 continue
             distances[neighbour] = candidate
             previous[neighbour] = node
             heapq.heappush(
-                queue, (candidate + math.dist(point, target), candidate, neighbour)
+                queue, (candidate + heuristic(next_point), candidate, neighbour)
             )
-    else:
+    if found_goal is None:
         return failed
-    indices = [last_node]
+    indices = [found_goal]
     while indices[-1] in previous:
         indices.append(previous[indices[-1]])
     indices.reverse()
@@ -276,12 +313,37 @@ def _best_route(
     rest.
     """
     # Deterministic connector choice even if a caller supplies a walking RNG.
+    # When the goal tile is confirmed reachable in the local grid, skip goal
+    # connection nodes on the far side of a fence/wall and let A* target any of
+    # the reachable nearby goal nodes instead of failing on the single nearest.
+    goal_nodes: list[int | None] = [None]
+    if tile_reachable is not None and tile_reachable(*goal) is True:
+        try:
+            world_nodes = _world_nodes()
+        except (OSError, ValueError, zlib.error):
+            world_nodes = ()
+        if world_nodes:
+            filtered: list[int | None] = []
+            for goal_id in nearest_nodes(goal[0], goal[1], max_candidates * 2):
+                node_xy = world_nodes[goal_id]
+                if math.hypot(node_xy[0] - goal[0], node_xy[1] - goal[1]) > 24.0:
+                    continue
+                if goal_id in blocked:
+                    continue
+                if tile_reachable(*node_xy) is False:
+                    continue
+                filtered.append(goal_id)
+                if len(filtered) >= 8:
+                    break
+            if filtered:
+                goal_nodes = filtered
     return _connect_route(
         start,
         goal,
         avoid_nodes=blocked,
         max_candidates=max_candidates,
         tile_reachable=tile_reachable,
+        goal_nodes=goal_nodes,
     )
 
 

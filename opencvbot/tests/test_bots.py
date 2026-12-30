@@ -54,7 +54,12 @@ def test_registry_lists_the_bots_and_their_options() -> None:
     )
     assert bank_after_kills.default == "25"
     assert "loot_mode" not in combat_keys
-    assert wood_keys == {"tree_word", "chop_seconds", "bank_macro"}
+    assert wood_keys == {
+        "tree_word",
+        "search_radius",
+        "bank_when_full",
+        "rotate_camera_start",
+    }
     assert fishing_keys == {"spot_action", "bank_when_full", "rotate_camera_start"}
     assert travel_keys == {"route", "repeat"}
     for spec in specs:

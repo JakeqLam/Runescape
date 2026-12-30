@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import itertools
+import math
 import random
 import time
 from types import SimpleNamespace
@@ -243,6 +244,31 @@ def test_best_route_skips_unreachable_start_node() -> None:
     )
     assert start_node is not None and start_node != unfiltered_node
     assert route[1] != first_xy
+
+
+def test_best_route_skips_unreachable_goal_node() -> None:
+    # Draynor bank back to a chopping spot whose nearest web node sits behind a
+    # fence/wall (unreachable in the collision grid) while the goal tile and a
+    # slightly farther web node are reachable: route via the reachable goal
+    # connection instead of failing with "no walkable route".
+    start = (3092.0, 3242.0)
+    goal = (3084.0, 3268.0)
+    blocked_goal_node = (3088.375, 3269.625)
+
+    def reachable(x: float, y: float) -> bool:
+        return not (
+            abs(x - blocked_goal_node[0]) < 0.5 and abs(y - blocked_goal_node[1]) < 0.5
+        )
+
+    route, start_node = webwalk._best_route(
+        start, goal, set(), tile_reachable=reachable
+    )
+    assert start_node is not None
+    assert route and route[0] == start and route[-1] == goal
+    assert all(
+        math.hypot(p[0] - blocked_goal_node[0], p[1] - blocked_goal_node[1]) > 1.0
+        for p in route
+    )
 
 
 def test_clear_selected_item_presses_escape_in_cursor_mode(monkeypatch) -> None:

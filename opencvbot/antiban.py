@@ -12,7 +12,8 @@ here so the rest of the code only describes *what* to do:
   A ``guard`` callable is checked throughout; if the game loses foreground or
   the stop key is down the current movement aborts immediately.
 * **AntibanPolicy** - all timing ranges in one place: visual reaction delay,
-  click dwell/hold, settle, fight wait, retry wait, post-kill pause, breaks.
+  click dwell/hold, settle, fight wait, retry wait, post-kill pause, occasional
+  longer human action pauses, breaks.
 * **BreakScheduler** - schedules idle breaks after a random play period
   (default every 3-6 minutes for 10-25 s).
 
@@ -356,7 +357,7 @@ class AntibanPolicy:
     retry_hover_settle: tuple[float, float] = (0.08, 0.16)
     post_kill: tuple[float, float] = (0.35, 1.0)
     long_pause_chance: float = 0.12
-    long_pause: tuple[float, float] = (1.4, 2.6)
+    long_pause: tuple[float, float] = (2.0, 6.5)
     break_after: tuple[float, float] = (180.0, 360.0)
     break_length: tuple[float, float] = (10.0, 25.0)
     drift_radius: tuple[int, int] = (12, 22)
@@ -364,9 +365,25 @@ class AntibanPolicy:
     def reaction_delay(self, rng: random.Random) -> float:
         return rng.uniform(*self.reaction)
 
+    def action_pause_delay(self, rng: random.Random) -> float:
+        """Occasional longer human pause in seconds (0 when not taken).
+
+        Every action rolls ``long_pause_chance``; on a hit it adds a
+        ``long_pause``-range distraction/hesitation pause before the next
+        action (next tree, cast, fight, travel click).  Shared by all bots.
+        """
+        lo, hi = self.long_pause
+        if hi <= 0.0 or lo <= 0.0:
+            return 0.0
+        chance = max(0.0, min(1.0, float(self.long_pause_chance)))
+        if chance <= 0.0 or rng.random() >= chance:
+            return 0.0
+        return rng.uniform(lo, hi)
+
     def between_kills(self, rng: random.Random) -> float:
-        if rng.random() < self.long_pause_chance:
-            return rng.uniform(*self.long_pause)
+        pause = self.action_pause_delay(rng)
+        if pause > 0.0:
+            return pause
         return rng.uniform(*self.post_kill)
 
 
@@ -606,47 +623,65 @@ class BreakScheduler:
         return length
 
 
-def randomized_break_minutes(value: float, rng: random.Random) -> float:
-    """Specified break value +/- a random 1-30 minute offset (min 1 minute).
+def range_break_minutes(low: float, high: float, rng: random.Random) -> float:
+    """Pick a random break length in ``[low, high]`` minutes.
 
-    The jitter magnitude is itself uniformly random in [1, 30] minutes and
-    the sign is random, so scheduled breaks vary around the configured value
-    instead of firing at a fixed interval.  ``value <= 0`` disables the break
-    and returns 0.
+    ``low``/``high`` are clamped to at least 1 minute; a range ending at 0 or
+    below disables the break and returns 0.
     """
-    base = float(value)
-    if base <= 0.0:
+    lo = max(0.0, float(low))
+    hi = max(0.0, float(high))
+    if lo > hi:
+        lo, hi = hi, lo
+    if hi <= 0.0:
         return 0.0
-    jitter = rng.uniform(1.0, 30.0)
-    offset = jitter if rng.random() < 0.5 else -jitter
-    return max(1.0, base + offset)
+    return rng.uniform(max(1.0, lo), max(1.0, hi))
+
+
+def normalize_minutes_range(value: object) -> tuple[float, float]:
+    """Normalize a ``(min, max)`` minute range; ``(0, 0)`` means disabled."""
+    try:
+        if isinstance(value, (int, float)):
+            low = high = float(value)
+        else:
+            low = float(value[0])  # type: ignore[index]
+            high = float(value[1])  # type: ignore[index]
+    except (TypeError, ValueError, IndexError):
+        return (0.0, 0.0)
+    if low > high:
+        low, high = high, low
+    low = max(0.0, low)
+    high = max(0.0, high)
+    if high <= 0.0:
+        return (0.0, 0.0)
+    return (max(1.0, low), max(1.0, high))
 
 
 class LongBreakScheduler:
-    """Scheduled minute-scale breaks with +/- 1-30 minute randomness.
+    """Scheduled minute-scale breaks with configurable min/max ranges.
 
-    ``break_after_minutes <= 0`` disables the scheduler.  Each break waits a
-    randomized interval around ``break_after_minutes``, then lasts a
-    randomized duration around ``break_for_minutes`` (both clamped to at least
-    one minute), and schedules the following break.
+    Each break waits a randomly chosen interval in ``break_after_range``
+    minutes, then lasts a random duration in ``break_for_range`` minutes (both
+    clamped to at least one minute), and schedules the following break.  Both
+    ranges equal to ``(0, 0)`` disable the scheduler.
     """
 
     def __init__(
         self,
         rng: random.Random,
-        break_after_minutes: float = 0.0,
-        break_for_minutes: float = 0.0,
+        break_after_range: tuple[float, float] = (0.0, 0.0),
+        break_for_range: tuple[float, float] = (0.0, 0.0),
         now: float | None = None,
     ) -> None:
         self.rng = rng
-        self.after_minutes = max(0.0, float(break_after_minutes))
-        self.for_minutes = max(0.0, float(break_for_minutes))
-        self.enabled = self.after_minutes > 0.0 and self.for_minutes > 0.0
+        self.after_range = normalize_minutes_range(break_after_range)
+        self.for_range = normalize_minutes_range(break_for_range)
+        self.enabled = self.after_range[0] > 0.0 and self.for_range[0] > 0.0
         start = time.monotonic() if now is None else float(now)
         self.next_at = start + self._next_interval_seconds()
 
     def _next_interval_seconds(self) -> float:
-        return randomized_break_minutes(self.after_minutes, self.rng) * 60.0
+        return range_break_minutes(*self.after_range, self.rng) * 60.0
 
     def due(self, now: float | None = None) -> bool:
         if not self.enabled:
@@ -657,6 +692,6 @@ class LongBreakScheduler:
     def take(self, now: float | None = None) -> float:
         """Return the break duration in seconds and schedule the next break."""
         current = time.monotonic() if now is None else float(now)
-        length = max(1.0, randomized_break_minutes(self.for_minutes, self.rng)) * 60.0
+        length = max(1.0, range_break_minutes(*self.for_range, self.rng)) * 60.0
         self.next_at = current + length + self._next_interval_seconds()
         return length
