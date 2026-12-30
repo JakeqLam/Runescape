@@ -75,17 +75,6 @@ public interface TargetLensConfig extends Config
 		return true;
 	}
 
-	@ConfigItem(
-		keyName = "questLens",
-		name = "Quest Lens",
-		description = "Export nearby generic NPCs and quest objects separately without changing combat targets or overlays",
-		position = 12
-	)
-	default boolean questLens()
-	{
-		return false;
-	}
-
 	// Advanced settings are hidden from the sidebar to keep it clean; they keep
 	// their defaults (and can still be edited manually in the RuneLite config
 	// file if ever needed).

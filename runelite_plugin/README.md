@@ -103,17 +103,11 @@ ticks, including when the window is covered.
   the viewport offsets. `player.targeting` is the NPC index the player is currently
   interacting with (`-1` when idle) and `player.anim` is the player's current
   animation id. The bot uses `targeting` to confirm attack engagement.
-- Optional **Quest Lens** (off by default) adds `quest_npcs` for generic NPCs
-  and `quest_objects` for generic interactable scenery (wheat, ladders,
-  trapdoors, hoppers, controls, flour bins, ...) in view. `quest_npcs` uses the
-  same row schema as `npcs`; `quest_objects` uses the same row schema as
-  `objects` with `category: "object"`. Each list is capped separately at the
-  nearest 64 entries, stays on the player's plane, and is independent of the
-  combat/object name filters. Base NPC composition fallbacks keep the real
-  name/actions when a transformed composition is blank (e.g. Dairy cow).
-  Existing categories stay in `npcs`/`objects`. Missing fields mean disabled
-  or unsupported; empty arrays mean no generic entries exported. The fields do
-  not change overlay or combat selection.
+- Generic quest observation is **not** part of Target Lens. It lives in the
+  independent `quest_lens_plugin/` (`questlens` Java package, its own
+  `quest-lens.jar`, config group and `~/.runelite/quest-lens/<pid>.json`
+  output). Target Lens only exports the combat/utility categories below and
+  never emits `quest_npcs` or `quest_objects`.
 - `npcs` (max 64, nearest first): categories enabled in the plugin
   settings are exported — `enemy` (has an `Attack` op), `fishing` (fishing spot
   NPCs, always exported for the fishing bot even when the overlay checkbox is
