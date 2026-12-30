@@ -437,7 +437,7 @@ class BotApp:
         if spec.id == "combat":
             return "monsters: " + (", ".join(monster_word_choices()) or "none captured")
         if spec.id == "woodcutting":
-            return f"tree words: {', '.join(tree_word_choices()) or 'none'}"
+            return f"tree types: {', '.join(tree_word_choices()) or 'none'}"
         if spec.id == "travel":
             routes = list_macros("route")
             return f"routes recorded: {len(routes)}" + (

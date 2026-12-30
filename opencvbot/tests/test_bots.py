@@ -223,7 +223,20 @@ def test_hover_word_choices_are_categorised() -> None:
     assert "goblin" in monsters
     assert "attack" not in monsters
     assert "oak" not in monsters and "tree" not in monsters and "coins" not in monsters
+    assert "chop" not in monsters and "chop" not in trees
     assert {"oak", "tree"} <= set(trees)
+    assert {
+        "willow",
+        "maple",
+        "yew",
+        "magic",
+        "redwood",
+        "teak",
+        "mahogany",
+        "arctic pine",
+        "blisterwood",
+        "jungle",
+    } <= set(trees)
     assert "goblin" not in trees
     assert set(trees) <= TREE_WORDS | {w for w in trees if "tree" in w}
 

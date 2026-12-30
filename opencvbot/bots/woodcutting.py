@@ -180,13 +180,14 @@ def _tree_key(obj: FeedObject) -> tuple[int, int, int, int]:
 def tree_matches_word(name: str, tree_word: str) -> bool:
     """True when a Target Lens tree object name fits the chosen tree word.
 
-    ``any`` accepts every choppable tree.  A specific word matches species
-    trees by name (``oak`` -> "Oak tree", ``willow`` -> "Willow tree"); the
-    generic ``tree`` word only matches plain "Tree" objects, not species trees
-    such as "Oak tree" / "Willow tree".
+    ``any``/``all`` accepts every choppable tree species (Oak, Willow, Maple,
+    Yew, Magic, Redwood, Teak, ...).  A specific word matches species trees by
+    name (``oak`` -> "Oak tree", ``willow`` -> "Willow tree"); the generic
+    ``tree`` word only matches plain "Tree" objects, not species trees such as
+    "Oak tree" / "Willow tree".
     """
     word = str(tree_word or "any").strip().lower()
-    if word in ("", "any", "(any)"):
+    if word in ("", "any", "all", "all trees", "(any)"):
         return True
     obj_name = " ".join(str(name or "").lower().split())
     if not obj_name:
@@ -295,9 +296,16 @@ def _tree_labels(verifier: HoverVerifier, tree_word: str) -> list[str]:
         if word in TREE_WORD_THRESHOLDS or "tree" in word
     ]
     word = tree_word.strip().lower()
-    if word in ("", "any", "(any)"):
+    if word in ("", "any", "all", "all trees", "(any)"):
         return available
-    return [word] if word in verifier.labels() else []
+    if word in verifier.labels():
+        return [word]
+    # Specific species without its own captured tooltip template still works
+    # on the Target Lens feed path; the screen-CV fallback uses the generic
+    # "Chop down" prefix template.
+    if "chop" in verifier.labels():
+        return ["chop"]
+    return []
 
 
 class _WoodcuttingRunner(WorldToolRunner):
@@ -895,14 +903,16 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> Tally:
 SPEC = BotSpec(
     id="woodcutting",
     name="Woodcutting — chop & bank logs",
-    tagline="Oak / tree tooltips · nearest-bank webwalk · breaks",
+    tagline="All tree types · nearest-bank webwalk · breaks",
     description=(
         "Finds reachable choppable trees from Target Lens exported tree objects "
-        "(filtered by the Tree tooltip word: 'tree' = plain Tree only, 'oak' = "
-        "Oak trees, 'any' = all choppable trees) and clicks each tree's "
-        "exported hit point directly (sticky target until "
+        "(all tree species with 'any': Tree, Oak, Willow, Maple, Yew, Magic, "
+        "Redwood, Teak, Mahogany, Arctic pine, Blisterwood, Jungle; or pick a "
+        "specific tree type in the dropdown) and clicks each "
+        "tree's exported hit point directly (sticky target until "
         "depleted), or falls back to foliage-colour canopy blobs with hover "
-        "tooltip verification when the feed is inactive.  When the inventory is "
+        "tooltip verification when the feed is inactive (the generic 'Chop "
+        "down' prefix accepts every tree species).  When the inventory is "
         "full it takes the same dynamic banking trip as the fishing bot: nearest "
         "walkable ground-floor bank via "
         "the web graph (open gates/doors), click a reachable bank booth, deposit "
@@ -918,11 +928,11 @@ SPEC = BotSpec(
     options=(
         OptionField(
             key="tree_word",
-            label="Tree tooltip word",
+            label="Tree type (any = all trees)",
             kind="choice",
             default="any",
             choices=lambda: ["any", *tree_word_choices()],
-            help="Target Lens: filters exported tree objects by name ('tree' = plain Tree only, 'oak' = Oak trees, 'any' = all choppable trees). Screen-CV fallback: 'any' accepts all captured tree hover words; a specific word matches only that tooltip template.",
+            help="'any' chops every tree type. Pick a specific type to focus on it: tree (plain Tree only), oak, willow, maple, yew, magic, redwood, teak, mahogany, arctic pine, blisterwood, jungle. Target Lens matches the chosen species by object name; the screen-CV fallback verifies the generic 'Chop down' prefix (or exact captured tooltip for tree/oak).",
         ),
         OptionField(
             key="search_radius",
