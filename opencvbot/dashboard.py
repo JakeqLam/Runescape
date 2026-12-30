@@ -93,7 +93,9 @@ ACTIVITY_NAMES = {
     "idle": "Idle",
 }
 ACTIVITY_SKILLS = {
-    "combat": "Strength",
+    # Combat can train several skills; do not attribute unobserved XP to
+    # Strength. Observed skill telemetry supplies the real skills instead.
+    "combat": "Combat skills",
     "woodcutting": "Woodcutting",
     "fishing": "Fishing",
 }
@@ -791,6 +793,7 @@ class SessionView:
     progress_fresh: bool | None
     progress_label: str
     progress_note: str
+    progress_description: str
     progress_seq: int
     completed_work: int
     completed_work_at: float | None
@@ -852,6 +855,7 @@ class SessionView:
             "progress_fresh": self.progress_fresh,
             "progress_label": self.progress_label,
             "progress_note": self.progress_note,
+            "progress_description": self.progress_description,
             "progress_seq": self.progress_seq,
             "completed_work": self.completed_work,
             "feed": self.feed.to_dict(),
@@ -1068,6 +1072,11 @@ def build_session_view(
         )
     if not isinstance(raw_fields, Mapping):
         raw_fields = {}
+    progress_description = (
+        operation_from_progress(progress_note, raw_fields)
+        if progress_note.strip()
+        else ""
+    )
     operation = (
         str(details.get("current_operation") or "").strip()
         if isinstance(status, Mapping)
@@ -1075,7 +1084,7 @@ def build_session_view(
     )
     if not operation:
         if progress_note:
-            operation = operation_from_progress(progress_note, raw_fields)
+            operation = progress_description or progress_note
         elif lifecycle == "starting":
             operation = "Starting runtime"
         elif lifecycle == "logging_in":
@@ -1243,6 +1252,7 @@ def build_session_view(
         progress_fresh=progress_fresh,
         progress_label=progress_label,
         progress_note=progress_note,
+        progress_description=progress_description,
         progress_seq=progress_seq,
         completed_work=completed_work,
         completed_work_at=completed_work_at,
@@ -1339,8 +1349,8 @@ def diagnostic_rows(
     progress_value = view.progress_label
     if view.progress_age_s is not None:
         progress_value += f" · age {format_age(view.progress_age_s)}"
-    elif view.progress_note:
-        progress_value += f" · {view.progress_note}"
+    elif view.progress_description or view.progress_note:
+        progress_value += f" · {view.progress_description or view.progress_note}"
     health_tone = view.health_tone
     progress_tone = (
         "success"
@@ -1373,7 +1383,7 @@ def diagnostic_rows(
         DiagnosticRow("Phase", view.phase_label, group="Session"),
         DiagnosticRow("Operation", view.operation, group="Session"),
         DiagnosticRow(
-            "State age",
+            "Lifecycle state age",
             format_hms(view.state_duration_s),
             group="Session",
         ),
@@ -1402,7 +1412,8 @@ def diagnostic_rows(
         DiagnosticRow(
             "Last verified progress",
             (
-                f"{format_age(view.progress_age_s)} ago · {view.progress_note or 'verified progress'}"
+                f"{format_age(view.progress_age_s)} ago · "
+                f"{view.progress_description or view.progress_note or 'verified progress'}"
                 if view.progress_age_s is not None
                 else (
                     "No verified progress recorded"
@@ -2344,10 +2355,11 @@ def get_preview_fixture(
         "state_entered_epoch": current - 0.2,
         "progress_fields": {},
         "skills": {},
+        "expected_skill": "Combat skills",
         "logs": _preview_logs(
             current,
             [
-                (0, "INFO", "Session", "Preview fixture ready — idle"),
+                (0, "INFO", "Session", "Preview fixture ready \u2014 idle"),
             ],
         ),
     }

@@ -369,6 +369,7 @@ class BotApp:
         self._reason_visible = False
         self._break_visible = False
         self._review_visible = False
+        self._last_flow_stage: str | None = None
         self._log_row_records: dict[str, LogRecord] = {}
         self.current_view: SessionView | None = None
         self.telemetry: Telemetry | None = None
@@ -1030,7 +1031,7 @@ class BotApp:
         self.lifecycle_value = field(0, "LIFECYCLE")
         self.phase_value = field(1, "PHASE")
         self.operation_value = field(2, "CURRENT OPERATION")
-        self.state_duration_value = field(3, "STATE AGE")
+        self.state_duration_value = field(3, "LIFECYCLE STATE AGE")
         self.health_value = field(4, "RUNTIME HEALTH")
         self.health_reason_label = tk.Label(
             card,
@@ -1263,14 +1264,15 @@ class BotApp:
                         title_label.configure(text="")
                         value_label.configure(text="")
                 details: list[str] = []
-                if view.progress_note:
+                if view.progress_description or view.progress_note:
                     age_text = (
                         f" ({format_age(view.progress_age_s)} ago)"
                         if view.progress_age_s is not None
                         else ""
                     )
                     details.append(
-                        f"Last verified progress: {view.progress_note}{age_text}"
+                        "Last verified progress: "
+                        f"{view.progress_description or view.progress_note}{age_text}"
                     )
                 else:
                     details.append("No verified progress was recorded in this session.")
@@ -3091,6 +3093,19 @@ class BotApp:
             self.flow_badge_label.configure(
                 text=view.flow_label.upper(), fg=flow_fg, bg=flow_bg
             )
+        if view.flow_stage != self._last_flow_stage:
+            try:
+                if view.flow_stage == "monitor":
+                    # During monitoring keep configuration accessible through
+                    # summaries without letting it dominate the dashboard.
+                    self.options_section.set_open(False)
+                    self.antiban_section.set_open(False)
+                elif self._last_flow_stage == "monitor":
+                    # After a session, reopen configuration for the next run.
+                    self.options_section.set_open(True)
+            except (AttributeError, tk.TclError):
+                pass
+            self._last_flow_stage = view.flow_stage
         if hasattr(self, "state_label") and not view.preview:
             state_colors = {
                 "healthy": OK_COLOR,

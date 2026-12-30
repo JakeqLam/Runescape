@@ -349,7 +349,9 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
   card as unavailable rather than inventing XP; the adapter reads optional
   `metrics.skills` / `details.skills` observations
   (`{skill: {xp, session_start_xp, observed_at_epoch}}`) when a producer
-  supplies them.
+  supplies them. Combat without observed skill telemetry shows a neutral
+  `Combat skills` placeholder rather than attributing XP to Strength;
+  travel has no skill tracking.
 - **Activity & configuration column:** no left navigation sidebar. The
   activity selector locks while a session is active. Right-column collapsible
   groups preserve every existing bot option (combat monster/loot/bank/kill
@@ -360,6 +362,15 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
   game** / assets status. Contextual `i` buttons open keyboard-dismissible help
   instead of permanent help walls. Narrow windows stack configuration below
   the main content. Only **Start**/**Stop** are offered (runtime has no Pause).
+- **Flow & review:** the dashboard follows `Configure -> Monitor -> Review`.
+  During monitoring, nonessential configuration groups collapse to compact
+  summaries; after Stop/Complete/Error a session review band presents final
+  elapsed/active/inactive, activity count, verified outcomes and errors from
+  existing telemetry, while configuration reopens for another session. The
+  state field is labelled **Lifecycle state age** (time since the last
+  Telemetry `state_change` / `session_start` journal timestamp; fallback
+  `status.updated_epoch`), distinct from verified progress age. Design tokens,
+  telemetry discovery and changelog live under `docs/ui-draft/`.
 - **Bottom workspace:** **Activity log** is a searchable structured table
   (timestamp, severity, source, message; severity/source filters, copy,
   filtered JSON export, view-only clear — never deletes `app.log`/journals).
@@ -370,7 +381,7 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
 - **Preview fixture mode:** `uv run --locked python -m opencvbot.gui --preview
   combat-running` (or `woodcutting-running`, `fishing-running`,
   `stalled-progress`, `disconnected`, `stale-telemetry`, `missing-xp`,
-  `multiple-skills`, `idle`) shows explicitly labelled simulated telemetry
+  `multiple-skills`, `idle`, `stopped`) shows explicitly labelled simulated telemetry
   with Start/Stop/Login locked; it is for visual review/tests only and never
   connects to RuneLite or performs game actions.
 - **RuneLite client picker:** the collapsible client group lists every game

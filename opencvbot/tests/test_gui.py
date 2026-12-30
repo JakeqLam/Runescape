@@ -453,6 +453,8 @@ def test_preview_fixture_mode_is_labelled_and_locks_live_controls(
         assert app.count_value_label.cget("text") == "235"
         assert app.flow_badge_label.cget("text") == "MONITOR"
         assert app.activity_identity_name.cget("text") == "Combat Fighter"
+        assert app.options_section.is_open is False
+        assert "goblin" in app.options_section.summary_label.cget("text")
         assert app.health_value.cget("text").startswith("\u25cf Healthy")
         assert app.health_reason_label.winfo_manager() == ""
         assert str(app.activity_combo.cget("state")) == "disabled"

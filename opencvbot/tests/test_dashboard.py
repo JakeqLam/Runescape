@@ -590,7 +590,7 @@ def test_preview_fixtures_cover_scenarios_without_fabricating_unavailable_fields
         "stale-telemetry": ("stale", "Strength", 1),
         "missing-xp": ("healthy", "Woodcutting", 1),
         "multiple-skills": ("healthy", "Strength", 3),
-        "idle": ("idle", "Strength", 1),
+        "idle": ("idle", "Combat skills", 1),
         "stopped": ("stopped", "Strength", 1),
     }
     assert set(PREVIEW_SCENARIOS) == set(expected)
@@ -727,3 +727,22 @@ def test_review_metrics_reuse_final_session_telemetry() -> None:
     assert metrics["Errors"].value == "0"
     assert view.flow_stage == "review"
     assert view.health == "stopped"
+
+
+def test_combat_without_skill_observations_does_not_attribute_strength() -> None:
+    now = 1_700_000_000.0
+    view = _view(
+        now,
+        _status(now),
+        elapsed=100,
+        active=90,
+        inactive=10,
+        expected_skill=dash.ACTIVITY_SKILLS["combat"],
+        activity_id="combat",
+    )
+    assert view.primary_skill is not None
+    assert view.primary_skill.name == "Combat skills"
+    assert view.primary_skill.available is False
+    assert view.primary_skill.icon_path is None
+    assert "unavailable" in view.primary_skill.reason.lower()
+    assert view.progress_description == "Kill confirmed"
