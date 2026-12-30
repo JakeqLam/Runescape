@@ -329,43 +329,66 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
 
 ## Control panel (`gui.py`)
 
-- **Main screen:** live status (window, PID, size, foreground/background, hover
-  words, templates, recorded route count), Target Lens status, and one card per bot
-  with description/requirements and **Open →**.
-- **RuneLite client picker:** when several RuneLite clients are open, the main
-  screen dropdown lists every game window as `PID <pid> · <title> · <size>`.
-  The selected client (remembered in `gui_settings.json`, or preselected with
-  `OPENCVBOT_CLIENT_PID=<pid>` / `app.select_client(pid=...)`) is used for
-  status, Start, Log in to game and recording. The shared Target Lens feed is
-  filtered to that window's character name with a short cache so interleaved
-  writes from another client do not flip the bot onto the wrong feed.
-- **Bot pages (Bot / Antiban tabs):** `? All bots` returns to the picker (stop
-  the bot first). Each bot page has two tabs:
-  - **Bot** tab: the actual bot options (typed monster name, loot
-    toggles/loot items list, automatic bank after kills and kill radius/camera
-    for combat, tree/bank/camera options for woodcutting, spot/action/bank/camera
-    options for fishing, route/repeat for travel); only Travel has a recorder
-    button (**Record new route**).
-  - **Antiban** — per-bot antiban details (`BotSpec.antiban_details`) plus the
-    shared antiban options: input mode (cursor/background), scheduled break
-    after/for minutes, idle break after/for seconds, the occasional camera
-    pitch rotation checkbox, and a **PlayerSense** card with **Edit
-    PlayerSense...** (trait sliders, Save, Re-roll random). PlayerSense,
-    humanised paths, hover verification, quiet-feed waiting and break jitter
-    are described there for each bot.
-  START/STOP, counters and the scrollable log stay below the tabs. The old
-  Duration, Max attacks/actions and Max probes per scan fields were removed:
-  the bot runs until stopped and always finishes the current kill. F9 stops a
-  recording; F12 stops a running bot.
+- **Single-session OSRS Agent dashboard:** header with app name, activity
+  selector, connection status and contextual help; **Total elapsed** is the
+  primary metric with **Active** and **Inactive** (antiban) time shown as
+  `HH:MM:SS` with a utilization strip. A session-state strip shows lifecycle,
+  phase, current operation, time in state and runtime health/reason.
+- **Runtime health (read-only presentation):** `opencvbot/dashboard.py` is a
+  pure adapter over the existing observability status/journal, `RunTimer`,
+  Target Lens feed and Win32 client binding. It separates heartbeat freshness,
+  verified-progress freshness, client connectivity, observation freshness and
+  unavailable telemetry; a fresh heartbeat never marks stalled progress or a
+  stale feed healthy. Missing values stay `Unavailable`/`—` (never fabricated
+  zeroes). No gameplay, input, agent-policy or recovery behavior is added.
+- **XP / skill card:** bundled original OSRS Wiki skill icons (23 PNGs under
+  `opencvbot/assets/skills/` with `ATTRIBUTION.md`), exact OSRS XP-to-level
+  table, level/progress-to-next/XP remaining, session XP and XP/hr over total
+  elapsed. Multiple skill observations render as compact extra rows. The live
+  Target Lens feed does not currently export skill XP, so live runs show the
+  card as unavailable rather than inventing XP; the adapter reads optional
+  `metrics.skills` / `details.skills` observations
+  (`{skill: {xp, session_start_xp, observed_at_epoch}}`) when a producer
+  supplies them.
+- **Activity & configuration column:** no left navigation sidebar. The
+  activity selector locks while a session is active. Right-column collapsible
+  groups preserve every existing bot option (combat monster/loot/bank/kill
+  radius/camera, woodcutting tree/radius/bank/camera, fishing action/bank/
+  camera, travel route/repeat plus route recorder/refresh choices), all shared
+  antiban controls (input mode, scheduled break ranges, idle breaks, camera
+  rotation, PlayerSense dialog) and the RuneLite client picker / **Log in to
+  game** / assets status. Contextual `i` buttons open keyboard-dismissible help
+  instead of permanent help walls. Narrow windows stack configuration below
+  the main content. Only **Start**/**Stop** are offered (runtime has no Pause).
+- **Bottom workspace:** **Activity log** is a searchable structured table
+  (timestamp, severity, source, message; severity/source filters, copy,
+  filtered JSON export, view-only clear — never deletes `app.log`/journals).
+  **Diagnostics** shows heartbeat age, last verified progress age, client
+  connection, Target Lens feed/observation freshness, errors and buffered
+  event count independently; FPS and CPU/RSS show `Unavailable — not measured`;
+  **Export diagnostics** writes a secret/account-redacted JSON bundle.
+- **Preview fixture mode:** `uv run --locked python -m opencvbot.gui --preview
+  combat-running` (or `woodcutting-running`, `fishing-running`,
+  `stalled-progress`, `disconnected`, `stale-telemetry`, `missing-xp`,
+  `multiple-skills`, `idle`) shows explicitly labelled simulated telemetry
+  with Start/Stop/Login locked; it is for visual review/tests only and never
+  connects to RuneLite or performs game actions.
+- **RuneLite client picker:** the collapsible client group lists every game
+  window as `PID <pid> · <title> · <size>`. The selected client (remembered in
+  `gui_settings.json`, or preselected with `OPENCVBOT_CLIENT_PID=<pid>` /
+  `app.select_client(pid=...)`) is used for status, Start, Log in to game and
+  recording. The shared Target Lens feed is filtered to that window's
+  character name with a short cache so interleaved writes from another client
+  do not flip the bot onto the wrong feed.
 - **Recorder dialog:** Travel **Record new route** opens a small topmost dialog;
   record real mouse clicks in RuneLite, press F9 or Stop & save. Clicks carry
   their delays; manual clicks use WindMouse timing with jittered delays. Combat,
   woodcutting and fishing banking are fully automatic and have no recorder.
 - **Persistent settings:** Antiban options (input mode, scheduled break
   after/for, idle break after/for, occasional camera rotation) and every bot
-  page's option values are saved in `gui_settings.json` on Start, Stop, Back to
-  bots, window close, and when a run-setting field loses focus/Enter. When
-  frozen the folder is the stable per-user
+  page's option values are saved in `gui_settings.json` on Start, Stop,
+  activity change, window close, and when a run-setting field loses
+  focus/Enter. When frozen the folder is the stable per-user
   `%LOCALAPPDATA%\OSRS OpenCV Bot\opencvbot_data` (so exe rebuilds no longer
   wipe break settings; legacy `dist\opencvbot_data` is migrated); running from
   source uses repo-root `opencvbot_data/`. `%OPENCVBOT_DATA%` overrides the

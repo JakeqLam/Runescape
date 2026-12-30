@@ -20,7 +20,8 @@ def test_gui_can_switch_between_bots_and_back(tmp_path, monkeypatch) -> None:
         from opencvbot.gui import BotApp
 
         app = BotApp(root)
-        assert app.spec is None
+        assert app.spec is not None
+        assert app.spec.id == "combat"
         assert str(app.vscroll.cget("orient")) == "vertical"
         assert app.canvas.winfo_manager() == "pack"
         assert app.login_button.winfo_exists()
@@ -34,11 +35,27 @@ def test_gui_can_switch_between_bots_and_back(tmp_path, monkeypatch) -> None:
         assert status_snapshot.status is not None
         assert status_snapshot.status["state"] == "idle"
         assert status_snapshot.status["component"] == "opencvbot-gui"
+
         app._append_log("telemetry smoke token=GUI_SECRET_TOKEN")
         log_text = app.telemetry.app_log_path.read_text(encoding="utf-8")
         assert "telemetry smoke" in log_text
         assert "GUI_SECRET_TOKEN" not in log_text
         assert "[REDACTED]" in log_text
+        assert any(
+            "telemetry smoke" in record.message for record in app.log_store.records
+        )
+        # Clearing the structured view never deletes persisted logs/journals.
+        app._refresh_log_view()
+        assert len(app.log_tree.get_children()) >= 1
+        log_before = app.telemetry.app_log_path.read_text(encoding="utf-8")
+        journal_path = app.telemetry.journal_path
+        assert journal_path is not None
+        journal_before = journal_path.read_text(encoding="utf-8")
+        app._clear_log_view()
+        assert len(app.log_store) == 0
+        assert app.telemetry.app_log_path.read_text(encoding="utf-8") == log_before
+        assert journal_path.read_text(encoding="utf-8") == journal_before
+
         from opencvbot.login import LoginResult
 
         app._on_login_done(
@@ -51,29 +68,47 @@ def test_gui_can_switch_between_bots_and_back(tmp_path, monkeypatch) -> None:
             "fishing",
             "travel",
         ]
+        # Single dashboard shell: header, timer row, state strip, XP card,
+        # bottom workspace, right configuration column, lifecycle footer.
         assert app.main_frame.winfo_manager() == "pack"
-        app._select_bot(app.specs[0])
-        assert hasattr(app, "bot_tabs")
-        assert app.timer_label.winfo_exists()
-        assert "Antiban time" in app.timer_label.cget("text")
+        assert app.bottom_tabs.index("end") == 2
+        assert app.bottom_tabs.tab(0, "text") == "Activity log"
+        assert app.bottom_tabs.tab(1, "text") == "Diagnostics"
+        assert app.options_section.is_open is True
+        assert app.antiban_section.is_open is False
+        app.antiban_section.toggle()
+        assert app.antiban_section.is_open is True
+        app.client_section.set_open(False)
+        assert app.client_section.is_open is False
+        app.client_section.set_open(True)
+
+        assert app.elapsed_label.winfo_exists()
+        assert app.active_label.winfo_exists()
+        assert app.inactive_label.winfo_exists()
+        assert app.lifecycle_value.winfo_exists()
+        assert app.health_value.winfo_exists()
+        assert app.skill_name_label.winfo_exists()
+        assert app.log_tree.winfo_exists()
+        assert {"Runtime health", "Runtime heartbeat", "Progress freshness"} <= set(
+            app._diag_value_labels
+        )
+        fps_text = app._diag_value_labels["Recognition FPS"].cget("text")
+        assert "Unavailable" in fps_text and "not measured" in fps_text
+
         from opencvbot.antiban import RunTimer
 
         timer = RunTimer()
         timer.start(now=100.0)
         timer.begin_pause(now=110.0)
         app._update_timer_label(*timer.times(now=115.0))
-        timer_text = app.timer_label.cget("text")
-        assert "Active 00:10" in timer_text
-        assert "Antiban time 00:05" in timer_text
-        assert "Elapsed 00:15" in timer_text
+        assert app.elapsed_label.cget("text") == "00:00:15"
+        assert app.active_label.cget("text") == "00:00:10"
+        assert app.inactive_label.cget("text") == "00:00:05"
         app._update_timer_label(15.0, 10.0, 5.0, break_remaining=90.0)
-        break_text = app.timer_label.cget("text")
-        assert "Break 01:30 left" in break_text
+        assert "Break 00:01:30 left" in app.break_label.cget("text")
         app._update_timer_label(15.0, 10.0, 5.0)
-        assert "Break" not in app.timer_label.cget("text")
-        assert app.bot_tabs.index("end") == 2
-        assert app.bot_tabs.tab(0, "text") == "Bot"
-        assert app.bot_tabs.tab(1, "text") == "Antiban"
+        assert app.break_label.cget("text") == ""
+
         assert app.specs[0].antiban_details
         assert app.break_after_min_var.get()
         assert app.break_after_max_var.get()
@@ -104,8 +139,7 @@ def test_gui_can_switch_between_bots_and_back(tmp_path, monkeypatch) -> None:
         app._back_to_main()
         assert app.main_frame.winfo_manager() == "pack"
         app._select_bot(app.specs[1])
-        assert app.bot_tabs.tab(1, "text") == "Antiban"
-        assert app.specs[1].antiban_details
+        assert app._activity_var.get() == "Woodcutting"
         assert {
             "tree_word",
             "search_radius",
@@ -114,13 +148,9 @@ def test_gui_can_switch_between_bots_and_back(tmp_path, monkeypatch) -> None:
         } <= set(app.option_vars)
         app._back_to_main()
         app._select_bot(app.specs[2])
-        assert app.bot_tabs.tab(1, "text") == "Antiban"
-        assert app.specs[2].antiban_details
         assert {"spot_action", "bank_when_full"} <= set(app.option_vars)
         app._back_to_main()
         app._select_bot(app.specs[3])
-        assert app.bot_tabs.tab(1, "text") == "Antiban"
-        assert app.specs[3].antiban_details
         assert {"route", "repeat"} <= set(app.option_vars)
         app._back_to_main()
         app.telemetry.close(final_state="closed")
@@ -271,6 +301,168 @@ def test_gui_client_dropdown_binds_selected_pid(tmp_path, monkeypatch) -> None:
         assert app._target_feed.player_name == "Bob"
         assert app.select_client(pid=9999) is False
         assert app._selected_hwnd == 222
+        app.telemetry.close(final_state="closed")
+    finally:
+        root.destroy()
+
+
+def test_dashboard_responsive_layout_and_activity_lock(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("OPENCVBOT_DATA", str(tmp_path))
+    try:
+        root = tk.Tk()
+    except tk.TclError as exc:  # pragma: no cover
+        pytest.skip(f"no display available: {exc}")
+    root.withdraw()
+    try:
+        from opencvbot import gui as gui_module
+        from opencvbot.gui import BotApp
+
+        app = BotApp(root)
+        assert app.config_column.grid_info()["row"] == 0
+        assert app.config_column.grid_info()["column"] == 1
+        app._apply_responsive_layout(900)
+        narrow = app.config_column.grid_info()
+        assert narrow["row"] == 1
+        assert narrow["column"] == 0
+        app._apply_responsive_layout(1260)
+        wide = app.config_column.grid_info()
+        assert wide["row"] == 0
+        assert wide["column"] == 1
+
+        class RunningWorker:
+            def is_alive(self) -> bool:
+                return True
+
+        messages: list[str] = []
+        monkeypatch.setattr(
+            gui_module.messagebox,
+            "showinfo",
+            lambda _title, message, **_kw: messages.append(str(message)),
+        )
+        original_worker = app.worker
+        app.worker = RunningWorker()
+        app._select_bot(app.specs[1])
+        assert app.spec is not None and app.spec.id == "combat"
+        app._activity_var.set("Fishing")
+        app._on_activity_selected()
+        assert app._activity_var.get() == "Combat"
+        app._set_activity_locked(True)
+        assert str(app.activity_combo.cget("state")) == "disabled"
+        app.worker = original_worker
+        app._set_activity_locked(False)
+        assert str(app.activity_combo.cget("state")) == "readonly"
+        app.telemetry.close(final_state="closed")
+    finally:
+        root.destroy()
+
+
+def test_structured_log_filters_export_and_diagnostics_redaction(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("OPENCVBOT_DATA", str(tmp_path))
+    try:
+        root = tk.Tk()
+    except tk.TclError as exc:  # pragma: no cover
+        pytest.skip(f"no display available: {exc}")
+    root.withdraw()
+    try:
+        from opencvbot.gui import BotApp
+
+        app = BotApp(root)
+        app._clear_log_view()
+        app._append_log("Alpha info", level="INFO", source="Runtime")
+        app._append_log("Beta warn", level="WARN", source="XP")
+        app._append_log("Gamma error", level="ERROR", source="Runtime")
+        app._append_log("secret token=TOPSECRET", level="INFO", source="Runtime")
+        app._append_log("Bound to RuneLite - Alice", level="INFO", source="Client")
+        app._refresh_log_view()
+        assert app.log_tree["columns"] == ("time", "level", "source", "message")
+        assert len(app.log_tree.get_children()) == 5
+
+        app._log_search_var.set("beta")
+        app._on_log_filter_changed()
+        rows = [app.log_tree.item(iid, "values") for iid in app.log_tree.get_children()]
+        assert len(rows) == 1
+        assert rows[0][1] == "WARN" and rows[0][2] == "XP"
+        app._log_search_var.set("")
+        app._log_level_var.set("ERROR")
+        app._on_log_filter_changed()
+        assert len(app.log_tree.get_children()) == 1
+        app._log_level_var.set("All levels")
+        app._log_source_var.set("Runtime")
+        app._on_log_filter_changed()
+        assert len(app.log_tree.get_children()) == 3
+        app._log_source_var.set("All sources")
+        app._on_log_filter_changed()
+
+        logs_path = tmp_path / "logs.json"
+        app.export_logs(logs_path)
+        exported = json.loads(logs_path.read_text(encoding="utf-8"))
+        assert len(exported) == 5
+        serialized = json.dumps(exported)
+        assert "TOPSECRET" not in serialized
+        assert "[REDACTED]" in serialized
+        assert {"timestamp", "severity", "source", "message"} <= set(exported[0])
+
+        monkeypatch.setattr(app, "_account_names", lambda: ["Alice"])
+        app._refresh_dashboard()
+        diag_path = tmp_path / "diagnostics.json"
+        app.export_diagnostics(diag_path)
+        diag_text = diag_path.read_text(encoding="utf-8")
+        bundle = json.loads(diag_text)
+        assert "Alice" not in diag_text
+        assert "[REDACTED_ACCOUNT]" in diag_text
+        assert "TOPSECRET" not in diag_text
+        assert bundle["schema"] == "osrs-agent-diagnostics-v1"
+        assert any(row["label"] == "Runtime health" for row in bundle["diagnostics"])
+        assert bundle["logs"]
+        app.telemetry.close(final_state="closed")
+    finally:
+        root.destroy()
+
+
+def test_preview_fixture_mode_is_labelled_and_locks_live_controls(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("OPENCVBOT_DATA", str(tmp_path))
+    try:
+        root = tk.Tk()
+    except tk.TclError as exc:  # pragma: no cover
+        pytest.skip(f"no display available: {exc}")
+    root.withdraw()
+    try:
+        from opencvbot.gui import BotApp
+
+        app = BotApp(root, preview_scenario="combat-running")
+        assert app.preview_banner.cget("text").startswith("PREVIEW FIXTURE")
+        view = app.current_view
+        assert view is not None and view.preview is True
+        assert view.health == "healthy"
+        assert view.primary_skill is not None
+        assert view.primary_skill.name == "Strength"
+        assert app.elapsed_label.cget("text") == "00:41:49"
+        assert app.active_label.cget("text") == "00:05:24"
+        assert app.inactive_label.cget("text") == "00:36:25"
+        assert app.skill_name_label.cget("text") == "Strength"
+        assert app.xp_gain_value.cget("text") == "3,240"
+        assert app.xp_rate_value.cget("text") == "4,649"
+        assert app.count_value_label.cget("text") == "235"
+        assert str(app.activity_combo.cget("state")) == "disabled"
+        assert app.start_button.cget("state") == "disabled"
+        assert app.stop_button.cget("state") == "disabled"
+        assert app.login_button.cget("state") == "disabled"
+        assert len(app.log_store) >= 5
+        app._on_start()
+        assert app.worker is None
+
+        diag_path = tmp_path / "preview-diagnostics.json"
+        app.export_diagnostics(diag_path)
+        diag_text = diag_path.read_text(encoding="utf-8")
+        bundle = json.loads(diag_text)
+        assert bundle["view"]["preview"] is True
+        assert "PREVIEW FIXTURE" in diag_text
+        assert "PreviewCharacter" not in diag_text
+        assert not (tmp_path / "gui_settings.json").exists()
         app.telemetry.close(final_state="closed")
     finally:
         root.destroy()
