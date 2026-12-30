@@ -25,27 +25,43 @@ from opencvbot.hover import ANY_MONSTER, DEFAULT_HOVER_DIR, HoverVerifier
 
 Logger = Callable[[str], None]
 
+#: Specific woodcutting tree types offered in the GUI picker (matched against
+#: Target Lens object names like "Oak tree", "Willow tree", "Arctic pine
+#: tree"; "any" in the picker accepts every species).
+TREE_SPECIES_WORDS: tuple[str, ...] = (
+    "oak",
+    "willow",
+    "maple",
+    "yew",
+    "magic",
+    "redwood",
+    "teak",
+    "mahogany",
+    "arctic pine",
+    "blisterwood",
+    "jungle",
+)
+TREE_WORDS = frozenset({"tree", *TREE_SPECIES_WORDS})
+
 #: Hover word labels that are not monsters (used to build the combat picker).
 NON_MONSTER_WORDS = frozenset(
     {
         "attack",  # generic action word, offered via ANY_MONSTER instead
         "coins",
-        "tree",
-        "oak",
-        "willow",
-        "maple",
-        "yew",
-        "magic",
+        "chop",
         "bank",
         "deposit",
         "logs",
         "log",
+        *TREE_WORDS,
     }
 )
-TREE_WORDS = frozenset({"tree", "oak", "willow", "maple", "yew", "magic"})
 #: Tree name tooltips match each other a bit ("Chop down Tree" vs "Oak tree"
 #: vs "Dead tree"), so they use a slightly stricter threshold than monsters.
-TREE_WORD_THRESHOLDS: dict[str, float] = {"tree": 0.66, "oak": 0.66}
+#: The generic ``chop`` template is the shared "Chop down" prefix of every tree
+#: tooltip (Oak, Willow, Maple, Yew, Magic, ...), used by the "any" option so
+#: the screen-CV fallback can verify all tree types.
+TREE_WORD_THRESHOLDS: dict[str, float] = {"tree": 0.66, "oak": 0.66, "chop": 0.66}
 
 
 @dataclass(frozen=True)
@@ -218,11 +234,8 @@ def monster_word_choices() -> list[str]:
 
 
 def tree_word_choices() -> list[str]:
-    return [
-        word
-        for word in list_hover_words()
-        if word in TREE_WORDS or "tree" in word.lower()
-    ]
+    """Specific tree types for the woodcutting dropdown (plus 'any' in SPEC)."""
+    return ["tree", *TREE_SPECIES_WORDS]
 
 
 def make_input(

@@ -383,10 +383,12 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
   tiles (even when the **Show choppable trees** overlay checkbox is off — the
   checkbox only hides green boxes). Reachable exported tree objects with a
   `Chop down` action inside the **Tree radius (tiles from start)** option
-  (default 30; 0 = no limit) and matching the **Tree tooltip word** option
-  (`tree` = plain "Tree" objects only, not Oak/Willow; `oak` = "Oak tree";
-  `any` = every choppable tree) are clicked **directly at their exported hit
-  point** via the Target Lens fast path — no tooltip check is needed (background
+  (default 30; 0 = no limit) and matching the **Tree type (any = all
+  trees)** option (`any` = every species; dropdown also lists specific types:
+  `tree` = plain "Tree" only, `oak`, `willow`, `maple`, `yew`, `magic`,
+  `redwood`, `teak`, `mahogany`, `arctic pine`, `blisterwood`, `jungle`) are
+  clicked **directly at their exported hit point** via the Target Lens fast
+  path — no tooltip check is needed (background
   posted messages do not reliably trigger RuneLite hover tooltips). The chosen
   tree stays selected until it is depleted/unreachable; the feed is re-read
   right before every click with slight jitter, and the bot polls while chopping
@@ -396,10 +398,16 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
   reachability/radius.
 - **Fallback detection:** when the Target Lens feed is missing/stale, canopy
   foliage HSV mask/connected components are ranked by size and proximity and
-  hover verification confirms `oak` / `tree` tooltips using captured hover
-  words (`oak.png`, `tree.png`); the **Tree tooltip word** option also filters
-  Target Lens tree object names (`tree` = plain "Tree" only, `oak` = "Oak tree",
-  `any` = all choppable trees).
+  hover verification confirms tree tooltips using the captured `oak` / `tree`
+  templates, plus the generic **`chop`** template (`chop.png` is the shared
+  "Chop down" prefix of every species tooltip) so **any** and every specific
+  species choice (even without its own captured tooltip, e.g. willow/maple)
+  can verify any tree species (Oak, Willow, Maple, Yew, Magic, ...) on the
+  fallback; the **Tree type (any = all trees)** option also filters Target
+  Lens tree object names by the selected type (`tree` = plain "Tree" only,
+  `oak`, `willow`, `maple`, `yew`, `magic`, `redwood`, `teak`, `mahogany`,
+  `arctic pine`, `blisterwood`, `jungle`, or `any`/`all` = every choppable
+  tree type).
 - **Chopping and banking:** reaction pause → direct click on the Target Lens
   tree hit point → poll while walking/chopping → next tree when the chosen tree
   is depleted (the feed stops listing a `Chop down` tree once it is a stump).
