@@ -77,6 +77,10 @@ final class TargetLensOverlay extends Overlay
 		}
 		for (TargetLensPlugin.LensObject object : snapshot.objects)
 		{
+			if ("tree".equals(object.category) && !config.showTrees())
+			{
+				continue;
+			}
 			Color color = object.reachable ? objectColor(object) : UNREACHABLE_COLOR;
 			String label = object.name + " " + object.distance + "t"
 				+ (object.reachable ? "" : " unreachable");

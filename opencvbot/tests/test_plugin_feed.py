@@ -16,6 +16,7 @@ from opencvbot.plugin_feed import (
     FeedSnapshot,
     TargetFeed,
     parse_snapshot,
+    target_lens_inactive_warning,
 )
 
 
@@ -229,6 +230,17 @@ def test_parse_snapshot_reads_inventory_item_slots() -> None:
     assert snapshot.inventory.items == (
         FeedInventoryItem(0, 303, "Small fishing net", 1),
         FeedInventoryItem(1, 317, "Raw shrimps", 5),
+    )
+
+
+def test_target_lens_inactive_warning_mentions_plugin_and_consequence() -> None:
+    warning = target_lens_inactive_warning("bot is waiting for the feed")
+    assert warning.startswith("WARNING: Target Lens plugin is not active")
+    assert "RuneLite" in warning and "bot is waiting for the feed" in warning
+    assert target_lens_inactive_warning() == (
+        "WARNING: Target Lens plugin is not active - enable the Target Lens "
+        "plugin in RuneLite (close and reopen RuneLite after plugin updates "
+        "so the updated jar loads)"
     )
 
 

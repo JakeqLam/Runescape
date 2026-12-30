@@ -238,6 +238,27 @@ def _best_route(
     except (OSError, ValueError, zlib.error):
         return [start, goal], None
     world_nodes = _world_nodes()
+    # The nearest web node to the goal can sit behind a fence/wall (e.g. a
+    # yard node just north of the player's chopping spot) even though the goal
+    # tile itself is reachable.  Only when the goal tile is confirmed reachable
+    # in the local grid, filter goal connection nodes by the same grid and fall
+    # back to the next reachable node instead of failing every route with "no
+    # walkable route".  When the goal itself is unreachable/unknown keep the
+    # single nearest node so the closed-gate/guide-route logic is unchanged.
+    goal_candidates: list[int | None] = [None]
+    if tile_reachable is not None and tile_reachable(*goal) is True:
+        filtered: list[int | None] = []
+        for goal_id in nearest_nodes(goal[0], goal[1], max_candidates * 2):
+            node_xy = world_nodes[goal_id]
+            if math.hypot(node_xy[0] - goal[0], node_xy[1] - goal[1]) > 24.0:
+                continue
+            if tile_reachable(*node_xy) is False:
+                continue
+            filtered.append(goal_id)
+            if len(filtered) >= 8:
+                break
+        if filtered:
+            goal_candidates = filtered
     candidates = nearest_nodes(start[0], start[1], max_candidates * 3)
     ranked: list[tuple[float, list[tuple[float, float]], int]] = []
     tried = 0
@@ -252,18 +273,31 @@ def _best_route(
         tried += 1
         if tried > max_candidates:
             break
-        route = world_route(
-            start,
-            goal,
-            start_node=candidate,
-            avoid_nodes=blocked,
-            tile_reachable=tile_reachable,
-            required=True,
-        )
+        route: list[tuple[float, float]] = []
+        for goal_id in goal_candidates:
+            candidate_route = world_route(
+                start,
+                goal,
+                start_node=candidate,
+                goal_node=goal_id,
+                avoid_nodes=blocked,
+                tile_reachable=tile_reachable,
+                required=True,
+            )
+            if len(candidate_route) < 3:
+                continue
+            if (
+                math.hypot(
+                    candidate_route[1][0] - node_xy[0],
+                    candidate_route[1][1] - node_xy[1],
+                )
+                > 0.4
+            ):
+                continue  # A* failed and fell back to a direct line
+            route = candidate_route
+            break
         if len(route) < 3:
             continue
-        if math.hypot(route[1][0] - node_xy[0], route[1][1] - node_xy[1]) > 0.4:
-            continue  # A* failed and fell back to a direct line
         length = _polyline_length(route)
         direct = math.hypot(node_xy[0] - start[0], node_xy[1] - start[1])
         # Weight the initial walk to the connection node extra so a node

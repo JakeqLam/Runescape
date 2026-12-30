@@ -234,6 +234,7 @@ def play_macro(
     name: str | None = None,
     gate_opener: Callable[[dict[str, Any]], bool] | None = None,
     before_event: Callable[[], Any] | None = None,
+    pause_fn: Callable[[], float] | None = None,
 ) -> int:
     """Replay recorded click events; returns how many clicks were played.
 
@@ -242,7 +243,8 @@ def play_macro(
     coordinates in ``click(x, y)``.  Semantic ``gate`` events call
     ``gate_opener(event)`` first (returning True skips the raw fallback click);
     ``before_event`` runs before every event so bank trips can open a closed
-    gate that appears along the route.
+    gate that appears along the route.  ``pause_fn`` (optional) returns an
+    extra longer human pause in seconds before each click (0 = no extra wait).
     """
     stop_fn: StopFn = stop or (lambda: False)
     rng = rng or random.Random()
@@ -262,7 +264,15 @@ def play_macro(
             break
         dt = max(0.0, float(event.get("dt", 0.25)))
         dt *= rng.uniform(1.0 - jitter, 1.0 + jitter)
-        if not _sleep_interruptible(dt, stop_fn):
+        extra_pause = 0.0
+        if pause_fn is not None:
+            try:
+                extra_pause = max(0.0, float(pause_fn()))
+            except Exception:  # noqa: BLE001 - optional pause must not abort replay
+                extra_pause = 0.0
+        if extra_pause > 0.0 and log is not None:
+            log(f"human pause: waiting {extra_pause:.1f}s before the next click")
+        if not _sleep_interruptible(dt + extra_pause, stop_fn):
             break
         if before_event is not None:
             try:

@@ -99,6 +99,39 @@ def test_play_macro_replays_screen_and_minimap_clicks(monkeypatch, data_dir) -> 
     assert abs(mouse.clicks[1][0] - 1810) <= 2 and abs(mouse.clicks[1][1] - 110) <= 2
 
 
+def test_play_macro_extra_human_pause_fn(monkeypatch) -> None:
+    monkeypatch.setattr(
+        macro.win32, "get_client_rect", lambda _hwnd: (0, 0, 1920, 1032)
+    )
+    sleeps: list[float] = []
+
+    def fake_sleep(seconds: float, _stop) -> bool:
+        sleeps.append(float(seconds))
+        return True
+
+    monkeypatch.setattr(macro, "_sleep_interruptible", fake_sleep)
+    calls: list[int] = []
+    logs: list[str] = []
+    mouse = _FakeMouse()
+    payload = {"events": [{"dt": 0.0, "kind": "screen", "u": 0.5, "v": 0.5}]}
+    played = macro.play_macro(
+        payload,
+        mouse=mouse,
+        hwnd=1,
+        rng=random.Random(1),
+        initial_delay=(0.0, 0.0),
+        jitter=0.0,
+        log=logs.append,
+        pause_fn=lambda: (calls.append(1), 3.0)[1],
+    )
+    assert played == 1
+    assert calls == [1]
+    assert sleeps[-1] == 3.0
+    assert any(
+        "human pause: waiting 3.0s before the next click" in line for line in logs
+    )
+
+
 def test_play_macro_respects_stop_and_play_named_macro_missing(data_dir) -> None:
     monkeypatch = pytest.MonkeyPatch()
     try:

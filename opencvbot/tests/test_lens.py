@@ -9,7 +9,6 @@ import numpy as np
 
 from opencvbot.antiban import (
     LongBreakScheduler,
-    randomized_break_minutes,
 )
 from opencvbot.lens import detect_enemy_boxes
 from opencvbot.playersense import (
@@ -73,26 +72,28 @@ def test_detect_enemy_boxes_requires_crosshair_and_hollow_rectangle() -> None:
 def test_randomized_break_minutes_and_long_scheduler() -> None:
     import random
 
-    rng = random.Random(7)
-    assert randomized_break_minutes(0.0, rng) == 0.0
-    values = [randomized_break_minutes(45.0, rng) for _ in range(200)]
-    assert all(15.0 <= value <= 75.0 for value in values)  # 45 +/- (1..30)
-    assert max(values) - min(values) > 20.0
-    values_small = [randomized_break_minutes(10.0, rng) for _ in range(200)]
-    assert all(value >= 1.0 for value in values_small)
+    from opencvbot.antiban import range_break_minutes
 
-    disabled = LongBreakScheduler(random.Random(1), 0.0, 10.0, now=0.0)
+    rng = random.Random(7)
+    assert range_break_minutes(0.0, 0.0, rng) == 0.0
+    values = [range_break_minutes(30.0, 60.0, rng) for _ in range(200)]
+    assert all(30.0 <= value <= 60.0 for value in values)
+    assert max(values) - min(values) > 10.0
+    values_small = [range_break_minutes(0.5, 2.0, rng) for _ in range(200)]
+    assert all(1.0 <= value <= 2.0 for value in values_small)
+
+    disabled = LongBreakScheduler(random.Random(1), (0.0, 0.0), (10.0, 15.0), now=0.0)
     assert not disabled.enabled and not disabled.due(now=99999.0)
-    sched = LongBreakScheduler(random.Random(2), 45.0, 10.0, now=0.0)
+    sched = LongBreakScheduler(random.Random(2), (30.0, 60.0), (5.0, 15.0), now=0.0)
     assert sched.enabled
-    assert 15 * 60.0 <= sched.next_at <= 75 * 60.0
+    assert 30 * 60.0 <= sched.next_at <= 60 * 60.0
     assert not sched.due(now=sched.next_at - 1.0)
     assert sched.due(now=sched.next_at)
     old_next = sched.next_at
     length = sched.take(now=old_next)
-    assert 60.0 <= length <= 40 * 60.0
-    assert sched.next_at >= old_next + length + 15 * 60.0 - 1e-6
-    assert sched.next_at <= old_next + length + 75 * 60.0 + 1e-6
+    assert 5 * 60.0 <= length <= 15 * 60.0
+    assert sched.next_at >= old_next + length + 30 * 60.0 - 1e-6
+    assert sched.next_at <= old_next + length + 60 * 60.0 + 1e-6
 
 
 def test_player_sense_persistent_profile_and_tuned_policy(tmp_path: Path) -> None:

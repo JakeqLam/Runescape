@@ -4,11 +4,11 @@ Launch from the repository root::
 
     uv run python -m opencvbot.gui
 
-The main screen lists the available bots (combat, woodcutting, city travel)
-from :mod:`opencvbot.bots`; opening one loads its options, shared run settings
-and log.  "← All bots" returns to the main screen (when the bot is stopped).
-Routes for the travel bot and bank macros for the woodcutting bot are recorded
-in-game with the real mouse from buttons on their bot pages.
+The main screen lists the available bots (combat, woodcutting, fishing, city
+travel) from :mod:`opencvbot.bots`; opening one loads its options, shared run
+settings and log.  "← All bots" returns to the main screen (when the bot is
+stopped).  Routes for the travel bot are recorded in-game with the real mouse
+from a button on its bot page; bank trips are automatic.
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ from opencvbot.playersense import (
     reroll_player_sense,
     save_player_sense,
 )
-from opencvbot.plugin_feed import TargetFeed
+from opencvbot.plugin_feed import TargetFeed, target_lens_inactive_warning
 from opencvbot.runelite import RuneliteLaunch, prepare_launcher_integration
 from opencvbot.storage import (
     list_macros,
@@ -437,10 +437,7 @@ class BotApp:
         if spec.id == "combat":
             return "monsters: " + (", ".join(monster_word_choices()) or "none captured")
         if spec.id == "woodcutting":
-            return (
-                f"tree words: {', '.join(tree_word_choices()) or 'none'}  ·  "
-                f"bank macros: {len(list_macros('bank'))}"
-            )
+            return f"tree words: {', '.join(tree_word_choices()) or 'none'}"
         if spec.id == "travel":
             routes = list_macros("route")
             return f"routes recorded: {len(routes)}" + (
@@ -566,18 +563,7 @@ class BotApp:
         for row, field in enumerate(spec.options):
             self._option_row(card, row, field)
         extra_rows = len(spec.options)
-        if spec.id == "woodcutting":
-            self._recorder_button_row(
-                card,
-                extra_rows,
-                "●  Record bank macro",
-                "Record: walk to your bank, open it, deposit the logs, close it and walk back",
-                kind="bank",
-                refresh_key="bank_macro",
-                accent=ACCENT,
-            )
-            extra_rows += 1
-        elif spec.id == "travel":
+        if spec.id == "travel":
             self._recorder_button_row(
                 card,
                 extra_rows,
@@ -613,7 +599,7 @@ class BotApp:
             ).pack(anchor="w", pady=(3, 0))
         ttk.Label(
             details,
-            text="\u2022 Break values are saved per session and each scheduled break is randomized by +/-1-30 minutes around them (0 = off).",
+            text="\u2022 Break ranges are saved per session (after min-to-max minutes, for min-to-max minutes; both 0 = off) and each scheduled break picks a random value inside each range.",
             style="Muted.TLabel",
             wraplength=860,
             justify="left",
@@ -627,6 +613,28 @@ class BotApp:
         def _run_text(key: str, default: str) -> str:
             raw = saved_run.get(key, default)
             return raw if isinstance(raw, str) else str(raw)
+
+        def _saved_break_range(key: str, default: tuple[str, str]) -> tuple[str, str]:
+            raw = saved_run.get(key)
+            if isinstance(raw, (int, float)):
+                raw = str(raw)
+            if not isinstance(raw, str) or not raw.strip():
+                return default
+            text = raw.strip()
+            if "-" in text and not text.startswith("-"):
+                low_text, _sep, high_text = text.partition("-")
+                return low_text.strip() or "0", high_text.strip() or "0"
+            try:
+                value = float(text)
+            except ValueError:
+                return default
+            if value <= 0:
+                return "0", "0"
+            # Legacy single value meant "value randomized by +/- 1-30 min".
+            return (
+                f"{max(1.0, value - 30.0):g}",
+                f"{value + 30.0:g}",
+            )
 
         mode_saved = _run_text("mode", "cursor")
         self.mode_var = tk.StringVar(
@@ -654,8 +662,12 @@ class BotApp:
             justify="left",
         ).pack(anchor="w", pady=(6, 0))
 
-        self.break_after_var = tk.StringVar(value=_run_text("break_after", "45"))
-        self.break_for_var = tk.StringVar(value=_run_text("break_for", "10"))
+        after_low, after_high = _saved_break_range("break_after", ("30", "60"))
+        for_low, for_high = _saved_break_range("break_for", ("5", "15"))
+        self.break_after_min_var = tk.StringVar(value=after_low)
+        self.break_after_max_var = tk.StringVar(value=after_high)
+        self.break_for_min_var = tk.StringVar(value=for_low)
+        self.break_for_max_var = tk.StringVar(value=for_high)
 
         def _entry(parent: tk.Misc, var: tk.StringVar, width: int = 8) -> tk.Entry:
             entry = tk.Entry(
@@ -681,16 +693,31 @@ class BotApp:
         break_row = ttk.Frame(inputs)
         break_row.pack(fill="x", pady=(10, 0))
         ttk.Label(break_row, text="Scheduled break: after").pack(side="left")
-        _entry(break_row, self.break_after_var, width=5).pack(side="left", padx=(5, 5))
-        ttk.Label(break_row, text="minutes, for a duration of").pack(side="left")
-        _entry(break_row, self.break_for_var, width=5).pack(side="left", padx=(5, 5))
-        ttk.Label(break_row, text="minutes (0 = off)").pack(side="left")
+        _entry(break_row, self.break_after_min_var, width=4).pack(
+            side="left", padx=(5, 2)
+        )
+        ttk.Label(break_row, text="to").pack(side="left")
+        _entry(break_row, self.break_after_max_var, width=4).pack(
+            side="left", padx=(2, 5)
+        )
+        ttk.Label(break_row, text="minutes, for").pack(side="left")
+        _entry(break_row, self.break_for_min_var, width=4).pack(
+            side="left", padx=(5, 2)
+        )
+        ttk.Label(break_row, text="to").pack(side="left")
+        _entry(break_row, self.break_for_max_var, width=4).pack(
+            side="left", padx=(2, 5)
+        )
+        ttk.Label(break_row, text="minutes (both 0 = off)").pack(side="left")
         ttk.Label(
             inputs,
-            text="Each break's interval and duration is randomized by +/- 1-30 "
-            "minutes around these values (re-rolled every break).  The bot logs "
-            "out for each scheduled break and logs back in when it finishes.",
+            text="Each break waits a random time between the after values and "
+            "lasts a random time between the for values (re-rolled every break).  "
+            "The bot logs out for each scheduled break and logs back in when it "
+            "finishes.",
             style="Muted.TLabel",
+            wraplength=820,
+            justify="left",
         ).pack(anchor="w", pady=(6, 0))
 
         self.idle_after_var = tk.StringVar(value=_run_text("idle_after", "4"))
@@ -936,8 +963,6 @@ class BotApp:
         run: dict[str, Any] = dict(saved_run) if isinstance(saved_run, dict) else {}
         for key, attr in (
             ("mode", "mode_var"),
-            ("break_after", "break_after_var"),
-            ("break_for", "break_for_var"),
             ("idle_after", "idle_after_var"),
             ("idle_for", "idle_for_var"),
             ("camera_rotation", "camera_rotation_var"),
@@ -953,6 +978,16 @@ class BotApp:
             except tk.TclError:
                 continue
             run[key] = value
+        if hasattr(self, "break_after_min_var"):
+            run["break_after"] = (
+                f"{self.break_after_min_var.get().strip()}-"
+                f"{self.break_after_max_var.get().strip()}"
+            )
+        if hasattr(self, "break_for_min_var"):
+            run["break_for"] = (
+                f"{self.break_for_min_var.get().strip()}-"
+                f"{self.break_for_max_var.get().strip()}"
+            )
         saved_options = self._settings.get("options")
         options: dict[str, Any] = (
             dict(saved_options) if isinstance(saved_options, dict) else {}
@@ -1013,7 +1048,7 @@ class BotApp:
         self.assets_label.configure(
             text=f"Hover word templates: {', '.join(words) or 'none'}  ·  "
             f"sprite templates: {templates}  ·  "
-            f"routes: {len(list_macros('route'))}  ·  bank macros: {len(list_macros('bank'))}"
+            f"routes: {len(list_macros('route'))}"
         )
 
     # ------------------------------------------------------------- game clients
@@ -1237,8 +1272,8 @@ class BotApp:
                 color = OK_COLOR if fg else FG
             else:
                 plugin = (
-                    "Target Lens plugin NOT active — close RuneLite and "
-                    "reopen this app to launch dev mode"
+                    "Target Lens plugin NOT active — enable Target Lens in "
+                    "RuneLite (close and reopen RuneLite after plugin updates)"
                 )
                 color = WARN
             pid = win32.get_window_pid(hwnd)
@@ -1341,27 +1376,66 @@ class BotApp:
         self.log_text.configure(state="disabled")
 
     # ------------------------------------------------------------ start / stop
-    def _parse_shared(self) -> tuple[float, float, float, float] | None:
+    @staticmethod
+    def _parse_break_range(
+        low_var: tk.StringVar, high_var: tk.StringVar, label: str
+    ) -> tuple[float, float] | None:
         try:
-            break_after = float(self.break_after_var.get().strip() or "0")
-            break_for = float(self.break_for_var.get().strip() or "0")
+            low = float(low_var.get().strip() or "0")
+            high = float(high_var.get().strip() or "0")
+        except (tk.TclError, ValueError):
+            messagebox.showerror(
+                "Invalid setting", f"{label} range values must be numbers."
+            )
+            return None
+        if low < 0 or high < 0:
+            messagebox.showerror("Invalid setting", f"{label} values must be >= 0.")
+            return None
+        if low == 0 and high == 0:
+            return 0.0, 0.0
+        if low <= 0 or high <= 0 or low > high:
+            messagebox.showerror(
+                "Invalid setting",
+                f"{label} range must be min to max with both values > 0 "
+                "(or both 0 to disable).",
+            )
+            return None
+        return low, high
+
+    def _parse_shared(
+        self,
+    ) -> tuple[tuple[float, float], tuple[float, float], float, float] | None:
+        try:
             idle_after = float(self.idle_after_var.get().strip() or "0")
             idle_for = float(self.idle_for_var.get().strip() or "0")
-        except ValueError:
+        except (tk.TclError, ValueError):
             messagebox.showerror(
                 "Invalid setting",
-                "Break and idle minutes/seconds must be numbers.",
+                "Idle break minutes/seconds must be numbers.",
             )
             return None
-        if min(break_after, break_for, idle_after, idle_for) < 0:
-            messagebox.showerror(
-                "Invalid setting", "Break and idle times must be >= 0."
-            )
+        if min(idle_after, idle_for) < 0:
+            messagebox.showerror("Invalid setting", "Idle break times must be >= 0.")
             return None
-        if break_after > 0 and break_for <= 0:
+        break_after = self._parse_break_range(
+            self.break_after_min_var,
+            self.break_after_max_var,
+            "Break after",
+        )
+        if break_after is None:
+            return None
+        break_for = self._parse_break_range(
+            self.break_for_min_var,
+            self.break_for_max_var,
+            "Break duration",
+        )
+        if break_for is None:
+            return None
+        if break_after[1] > 0 and break_for[1] <= 0:
             messagebox.showerror(
                 "Invalid setting",
-                "Set a break length (minutes) greater than 0, or set break after to 0.",
+                "Set a break duration range greater than 0, or set both break "
+                "after values to 0.",
             )
             return None
         if (idle_after > 0) != (idle_for > 0):
@@ -1610,8 +1684,10 @@ class BotApp:
         background = self.mode_var.get() == "background"
         self.stop_event = threading.Event()
         account_name: str | None = None
+        feed_active_now = False
         try:
             feed_snapshot = self._target_feed.read()
+            feed_active_now = feed_snapshot is not None
             if feed_snapshot is not None and feed_snapshot.player is not None:
                 raw_name = str(feed_snapshot.player.name or "").strip()
                 if raw_name and raw_name != "?":
@@ -1634,8 +1710,10 @@ class BotApp:
                     "bot_id": self.spec.id if self.spec is not None else "",
                     "input_mode": "background" if background else "cursor",
                     "options": options,
-                    "break_after_minutes": break_after,
-                    "break_for_minutes": break_for,
+                    "break_after_minutes": break_after[0],
+                    "break_after_max_minutes": break_after[1],
+                    "break_for_minutes": break_for[0],
+                    "break_for_max_minutes": break_for[1],
                     "client_hwnd": hwnd,
                     "client_pid": win32.get_window_pid(hwnd),
                     "client_title": win32.get_window_title(hwnd),
@@ -1649,19 +1727,30 @@ class BotApp:
             log=lambda message: self.q.put(("log", message)),
             rng=random.Random(),
             policy=sense.tuned_policy(base_policy),
-            break_after_minutes=break_after,
-            break_for_minutes=break_for,
+            break_after_range=break_after,
+            break_for_range=break_for,
             occasional_camera_rotation=bool(self.camera_rotation_var.get()),
             mouse_speed=sense.trait("mouse_speed_bias"),
             timer=self.run_timer,
             feed=self._target_feed,
             progress=self._on_bot_progress,
         )
-        if break_after > 0:
+        if not feed_active_now:
+            self.q.put(
+                (
+                    "log",
+                    target_lens_inactive_warning(
+                        "Target Lens-based bots will warn or fall back to screen "
+                        "detection until the plugin feed is active"
+                    ),
+                )
+            )
+        if break_after[1] > 0:
             break_msg = (
-                f"breaks: after ~{break_after:g} min for ~{break_for:g} min "
-                "(random +/- 1-30 min each break; logs out during break and "
-                "logs back in after)"
+                f"breaks: after {break_after[0]:g}-{break_after[1]:g} min, "
+                f"for {break_for[0]:g}-{break_for[1]:g} min "
+                "(random inside each range; logs out during break and logs "
+                "back in after)"
             )
             self.q.put(("log", break_msg))
         if idle_after > 0 and idle_for > 0:
@@ -1961,12 +2050,7 @@ class BotApp:
             return
         if self._recorder is not None:
             return
-        bot_name = self.spec.id if self.spec is not None else "woodcutting"
-        title = (
-            "Record new route (city travel)"
-            if kind == "route"
-            else f"Record bank macro ({bot_name})"
-        )
+        title = "Record new route (city travel)"
         dlg = tk.Toplevel(self.root)
         dlg.title(title)
         dlg.configure(bg=PANEL)
@@ -1980,27 +2064,12 @@ class BotApp:
         tk.Label(dlg, text=title, bg=PANEL, fg=FG, font=("Segoe UI", 12, "bold")).pack(
             anchor="w", padx=14, pady=(12, 4)
         )
-        if kind == "route":
-            steps = (
-                "1. Name the route, press Start recording.\n"
-                "2. Walk from city A to city B in RuneLite with the real mouse\n"
-                "   (click the minimap to walk; click doors/obstacles as needed).\n"
-                "3. Press F9 (or Stop & save) when you arrive."
-            )
-        elif bot_name == "combat":
-            steps = (
-                "1. Name the bank trip, press Start recording.\n"
-                "2. Walk to your bank, open it, deposit loot, close it and walk back\n"
-                "   to your fight spot with the real mouse.\n"
-                "3. Press F9 (or Stop & save) when you are back at the fight spot."
-            )
-        else:
-            steps = (
-                "1. Name the bank trip, press Start recording.\n"
-                "2. Walk to your bank, open it, deposit the logs, close it and walk back\n"
-                "   to the trees with the real mouse.\n"
-                "3. Press F9 (or Stop & save) when you are back at the trees."
-            )
+        steps = (
+            "1. Name the route, press Start recording.\n"
+            "2. Walk from city A to city B in RuneLite with the real mouse\n"
+            "   (click the minimap to walk; click doors/obstacles as needed).\n"
+            "3. Press F9 (or Stop & save) when you arrive."
+        )
         tk.Label(
             dlg, text=steps, bg=PANEL, fg=MUTED, font=("Segoe UI", 9), justify="left"
         ).pack(anchor="w", padx=14)
@@ -2009,9 +2078,7 @@ class BotApp:
         tk.Label(name_row, text="Name", bg=PANEL, fg=FG, font=("Segoe UI", 10)).pack(
             side="left"
         )
-        default_name = (
-            "Lumbridge to Draynor" if kind == "route" else "Lumbridge bank trip"
-        )
+        default_name = "Lumbridge to Draynor"
         name_var = tk.StringVar(value=default_name)
         name_entry = tk.Entry(
             name_row,

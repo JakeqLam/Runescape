@@ -25,6 +25,18 @@ DEFAULT_FEED_PATH = Path.home() / ".runelite" / "target-lens.json"
 #: Snapshot older than this (seconds) is considered stale and ignored.
 DEFAULT_MAX_AGE = 2.0
 
+
+def target_lens_inactive_warning(consequence: str = "") -> str:
+    """Consistent warning logged by every bot when the Target Lens feed is off."""
+    message = (
+        "WARNING: Target Lens plugin is not active - enable the Target Lens "
+        "plugin in RuneLite (close and reopen RuneLite after plugin updates "
+        "so the updated jar loads)"
+    )
+    consequence = str(consequence).strip()
+    return f"{message}; {consequence}" if consequence else message
+
+
 Point = tuple[int, int]
 Box = tuple[int, int, int, int]
 

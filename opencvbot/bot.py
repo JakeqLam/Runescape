@@ -122,6 +122,7 @@ from opencvbot.plugin_feed import (
     FeedSnapshot,
     TargetFeed,
     feed_canvas_mapping,
+    target_lens_inactive_warning,
 )
 from opencvbot.probe import HoverScanner, VerifiedTarget
 from opencvbot.viewport import wrap_for_canvas
@@ -264,8 +265,8 @@ class GoblinBot:
         use_plugin_feed: bool = True,
         rotate_camera_start: bool = True,
         occasional_camera_rotation: bool = True,
-        break_after_minutes: float = 0.0,
-        break_for_minutes: float = 0.0,
+        break_after_range: tuple[float, float] = (0.0, 0.0),
+        break_for_range: tuple[float, float] = (0.0, 0.0),
         timer: RunTimer | None = None,
         progress_callback: Callable[[str, dict[str, Any]], None] | None = None,
     ) -> None:
@@ -290,8 +291,8 @@ class GoblinBot:
         self.breaks = BreakScheduler(self.rng, self.policy)
         self.long_breaks = LongBreakScheduler(
             self.rng,
-            break_after_minutes=break_after_minutes,
-            break_for_minutes=break_for_minutes,
+            break_after_range=break_after_range,
+            break_for_range=break_for_range,
         )
         self.log: Logger = logger or (lambda message: None)
         self.layout = layout
@@ -1416,6 +1417,13 @@ class GoblinBot:
         if policy is not None:
             return policy.reaction_delay(self.rng)
         return self.rng.uniform(0.12, 0.32)
+
+    def _between_kill_pause(self) -> bool:
+        """Pause between kills, occasionally adding a longer human pause."""
+        delay = self.policy.between_kills(self.rng)
+        if delay > self.policy.post_kill[1]:
+            self.log(f"human pause: waiting {delay:.1f}s before the next fight")
+        return self._sleep(delay)
 
     def _effective_layout(self, snapshot: FeedSnapshot | None) -> str:
         """Resolve ``auto`` layout using the client's actual resized flag."""
@@ -3818,6 +3826,14 @@ class GoblinBot:
         self.log(
             f"bot loop started (target: {self.monster_display}) - press F12 to stop"
         )
+        if self.use_plugin_feed and self.feed.read() is None:
+            self.log(
+                target_lens_inactive_warning(
+                    "combat uses Target Lens for enemy, inventory and bank "
+                    "telemetry and is using the screen-CV fallback until the "
+                    "feed is active"
+                )
+            )
         if self.pickup_loot:
             if getattr(self, "loot_items", ()):
                 names = ", ".join(self.loot_items)
@@ -3914,10 +3930,12 @@ class GoblinBot:
                     self._break_wait_logged = False
                     length = self.long_breaks.take()
                     self.stats.breaks += 1
+                    after_lo, after_hi = self.long_breaks.after_range
+                    for_lo, for_hi = self.long_breaks.for_range
                     self.log(
                         f"taking a scheduled break for {length / 60.0:.1f} min "
-                        f"(configured {self.long_breaks.for_minutes:g} min, "
-                        "random +/- 1-30 min)"
+                        f"(configured {for_lo:g}-{for_hi:g} min; "
+                        f"next break in {after_lo:g}-{after_hi:g} min)"
                     )
                     if not self._take_long_break(length):
                         break
@@ -3961,6 +3979,7 @@ class GoblinBot:
                     self._remember_start(feed_snapshot)
                 if feed_active and not self._feed_active:
                     self._feed_active = True
+                    self._feed_inactive_warn_at = 0.0
                     self.log(
                         f"RuneLite Target Lens feed active: "
                         f"{len(feed_snapshot.npcs)} attackable NPC"
@@ -3977,12 +3996,18 @@ class GoblinBot:
                             "Launcher to load the new jar; attack confirmation/retry "
                             "is disabled until then"
                         )
-                elif not feed_active and self._feed_active:
+                elif not feed_active and self.use_plugin_feed:
                     self._feed_active = False
-                    self.log(
-                        "RuneLite Target Lens feed stale/missing - "
-                        "falling back to screen detection"
-                    )
+                    now_warn = time.monotonic()
+                    if now_warn - getattr(self, "_feed_inactive_warn_at", 0.0) >= 10.0:
+                        self._feed_inactive_warn_at = now_warn
+                        self.log(
+                            target_lens_inactive_warning(
+                                "combat is using the screen-CV fallback "
+                                "(slower; hover tooltips required) until the "
+                                "Target Lens feed is active"
+                            )
+                        )
                 if feed_active:
                     if (
                         feed_snapshot is not None
@@ -4031,7 +4056,7 @@ class GoblinBot:
                             # between kills, so we do not keep chasing stale
                             # targets.
                             continue
-                        if not self._sleep(self.policy.between_kills(self.rng)):
+                        if not self._between_kill_pause():
                             break
                         continue
                     if (
@@ -4199,7 +4224,7 @@ class GoblinBot:
                     self._learn_minimap_scale(npc_dots, target, width, height, anchor)
                 self._handle_target(target, width, height)
                 # Short human pause between kills (occasionally a longer one).
-                if not self._sleep(self.policy.between_kills(self.rng)):
+                if not self._between_kill_pause():
                     break
         except KeyboardInterrupt:
             self.log("interrupted by Ctrl+C")

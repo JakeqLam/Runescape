@@ -52,8 +52,10 @@ def test_break_and_bot_settings_reload_for_next_session(
         assert not hasattr(app, "actions_var")
         assert not hasattr(app, "probes_var")
         app.mode_var.set("background")
-        app.break_after_var.set("77")
-        app.break_for_var.set("12.5")
+        app.break_after_min_var.set("40")
+        app.break_after_max_var.set("80")
+        app.break_for_min_var.set("5")
+        app.break_for_max_var.set("15")
         app.idle_after_var.set("6")
         app.idle_for_var.set("20")
         app.camera_rotation_var.set(False)
@@ -71,8 +73,8 @@ def test_break_and_bot_settings_reload_for_next_session(
         saved = json.loads(settings_file.read_text(encoding="utf-8"))
         assert saved["run"] == {
             "mode": "background",
-            "break_after": "77",
-            "break_for": "12.5",
+            "break_after": "40-80",
+            "break_for": "5-15",
             "idle_after": "6",
             "idle_for": "20",
             "camera_rotation": False,
@@ -86,18 +88,46 @@ def test_break_and_bot_settings_reload_for_next_session(
         pytest.skip("no display available")
     root2.withdraw()
     try:
+        from opencvbot import gui as gui_module
         from opencvbot.gui import BotApp
 
+        errors: list[str] = []
+        monkeypatch.setattr(
+            gui_module.messagebox,
+            "showerror",
+            lambda _title, message: errors.append(str(message)),
+        )
         app2 = BotApp(root2)
         app2._select_bot(app2.specs[0])
         assert app2.mode_var.get() == "background"
-        assert app2.break_after_var.get() == "77"
-        assert app2.break_for_var.get() == "12.5"
+        assert app2.break_after_min_var.get() == "40"
+        assert app2.break_after_max_var.get() == "80"
+        assert app2.break_for_min_var.get() == "5"
+        assert app2.break_for_max_var.get() == "15"
         assert app2.idle_after_var.get() == "6"
         assert app2.idle_for_var.get() == "20"
         assert bool(app2.camera_rotation_var.get()) is False
         shared = app2._parse_shared()
-        assert shared == (77.0, 12.5, 6.0, 20.0)
+        assert shared == ((40.0, 80.0), (5.0, 15.0), 6.0, 20.0)
+        # Range validation: min > max, min 0 with max > 0, and break-after
+        # range without a break-duration range are rejected.
+        app2.break_after_min_var.set("70")
+        app2.break_after_max_var.set("40")
+        assert app2._parse_shared() is None
+        app2.break_after_min_var.set("0")
+        app2.break_after_max_var.set("60")
+        assert app2._parse_shared() is None
+        app2.break_after_min_var.set("0")
+        app2.break_after_max_var.set("0")
+        app2.break_for_min_var.set("5")
+        app2.break_for_max_var.set("15")
+        assert app2._parse_shared() == ((0.0, 0.0), (5.0, 15.0), 6.0, 20.0)
+        app2.break_after_min_var.set("30")
+        app2.break_after_max_var.set("60")
+        app2.break_for_min_var.set("0")
+        app2.break_for_max_var.set("0")
+        assert app2._parse_shared() is None
+        assert len(errors) == 3
         idle_policy = app2._policy_for_idle(6.0, 20.0)
         assert idle_policy.break_after == (270.0, 450.0)
         assert idle_policy.break_length == (15.0, 25.0)
