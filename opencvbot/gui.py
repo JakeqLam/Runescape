@@ -318,6 +318,11 @@ class BotApp(RuntimeControllerMixin):
         self._review_visible = False
         self._last_flow_stage: str | None = None
         self._log_row_records: dict[str, LogRecord] = {}
+        self._skill_baseline_session_id: str | None = None
+        self._skill_baseline_player: str | None = None
+        self._skill_baseline_xp: dict[str, int] = {}
+        self._skill_baseline_observed_at: float | None = None
+        self._last_skill_snapshot: tuple[tuple[Any, ...], float, str] | None = None
         self.current_view = None
 
         root.title(
@@ -2444,6 +2449,7 @@ class BotApp(RuntimeControllerMixin):
                 )
                 if isinstance(raw, dict):
                     progress_fields = dict(raw)
+        skill_observations = self._feed_skill_observations(status, now=now)
         return build_session_view(
             status=status,
             now=now,
@@ -2458,7 +2464,108 @@ class BotApp(RuntimeControllerMixin):
             activity_id=activity_id,
             activity_name=activity_name,
             progress_fields=progress_fields,
+            skill_observations=skill_observations or None,
         )
+
+    def _feed_skill_observations(
+        self, status: dict[str, Any] | None, *, now: float
+    ) -> dict[str, dict[str, Any]]:
+        """Read-only skill observations from the current Target Lens feed."""
+        try:
+            snapshot = self._target_feed.read()
+        except Exception:  # noqa: BLE001 - feed access must never break the UI
+            snapshot = None
+        fresh = False
+        skills: tuple[Any, ...] = ()
+        observed_at: float | None = None
+        player_name = ""
+        if snapshot is not None and getattr(snapshot, "skills_supported", False):
+            raw_skills = tuple(getattr(snapshot, "skills", ()) or ())
+            if raw_skills:
+                raw_ts = getattr(snapshot, "skills_timestamp", None) or getattr(
+                    snapshot, "timestamp", None
+                )
+                try:
+                    observed_at = float(raw_ts) if raw_ts is not None else float(now)
+                except (TypeError, ValueError):
+                    observed_at = float(now)
+                player = getattr(snapshot, "player", None)
+                player_name = str(getattr(player, "name", "") or "").strip()
+                skills = raw_skills
+                fresh = True
+                self._last_skill_snapshot = (skills, observed_at, player_name)
+        if not skills and self._last_skill_snapshot is not None:
+            # Keep last-known skill values while the feed is temporarily
+            # missing/stale; the dashboard marks them stale explicitly.
+            skills, observed_at, player_name = self._last_skill_snapshot
+        if not skills or observed_at is None:
+            return {}
+
+        state = str(status.get("state") or "") if isinstance(status, dict) else ""
+        details = (
+            status.get("details")
+            if isinstance(status, dict) and isinstance(status.get("details"), dict)
+            else {}
+        )
+        outcome = str(details.get("outcome") or "")
+        session_id = (
+            str(status.get("session_id") or "") if isinstance(status, dict) else ""
+        )
+        active = state in {"starting", "running", "stopping", "logging_in"} or (
+            state == "idle" and outcome in {"stopped", "completed", "error"}
+        )
+        if fresh and active and session_id:
+            player_changed = bool(
+                player_name
+                and self._skill_baseline_player
+                and player_name != self._skill_baseline_player
+            )
+            if session_id != self._skill_baseline_session_id or player_changed:
+                self._skill_baseline_session_id = session_id
+                self._skill_baseline_player = player_name or None
+                self._skill_baseline_xp = {}
+                self._skill_baseline_observed_at = None
+            elif not self._skill_baseline_player and player_name:
+                self._skill_baseline_player = player_name
+            if not self._skill_baseline_xp:
+                self._skill_baseline_xp = {
+                    str(getattr(entry, "skill", "")).strip().lower(): int(entry.xp)
+                    for entry in skills
+                    if str(getattr(entry, "skill", "")).strip()
+                    and isinstance(getattr(entry, "xp", None), (int, float))
+                }
+                self._skill_baseline_observed_at = observed_at
+        same_session = bool(
+            session_id
+            and self._skill_baseline_session_id == session_id
+            and (
+                not player_name
+                or not self._skill_baseline_player
+                or player_name == self._skill_baseline_player
+            )
+        )
+        baseline = self._skill_baseline_xp if same_session else {}
+        observations: dict[str, dict[str, Any]] = {}
+        for entry in skills:
+            key = str(getattr(entry, "skill", "")).strip().lower()
+            if not key:
+                continue
+            try:
+                xp = int(getattr(entry, "xp", -1))
+            except (TypeError, ValueError):
+                continue
+            if xp < 0:
+                continue
+            payload: dict[str, Any] = {
+                "xp": xp,
+                "level": getattr(entry, "level", 0),
+                "boosted": getattr(entry, "boosted", None),
+                "observed_at_epoch": observed_at,
+            }
+            if key in baseline:
+                payload["session_start_xp"] = baseline[key]
+            observations[key] = payload
+        return observations
 
     def _resolve_state_entered_epoch(self, status: dict[str, Any]) -> float | None:
         telemetry = getattr(self, "telemetry", None)
@@ -2846,7 +2953,14 @@ class BotApp(RuntimeControllerMixin):
             text=str(view.count_value) if view.count_value is not None else "—",
             fg=FG if view.count_value is not None else MUTED,
         )
-        self._render_extra_skills(view.skills[1:])
+        extras = tuple(
+            skill
+            for skill in view.skills
+            if skill is not view.primary_skill
+            and skill.available
+            and (skill.session_xp or 0) > 0
+        )
+        self._render_extra_skills(extras)
 
     def _draw_utilization(self) -> None:
         canvas = getattr(self, "util_canvas", None)

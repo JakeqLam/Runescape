@@ -62,12 +62,16 @@ from existing Win32/Target Lens/observability sources.
   **Lifecycle state age**, runtime health and reason. Health uses distinct
   glyphs + text + semantic colour; healthy/stalled/disconnected/stale/
   unavailable are independent.
-- Skill card preserves original bundled OSRS icons, exact OSRS XP table,
-  level/progress-to-next, XP remaining, session XP and elapsed-based XP/hr.
-  Multiple observed skills render as compact extra rows; missing/unverified
-  data is never coerced to zero. Combat without observed skill telemetry shows
-  a neutral `Combat skills` placeholder instead of attributing Strength; Travel
-  has no skill tracking.
+- Skill card (Modern V2 only) preserves original bundled OSRS icons, exact
+  OSRS XP table, level/progress-to-next, XP remaining, session XP and
+  elapsed-based XP/hr. Live observations come from Target Lens read-only
+  `skills` (OBS-001); the GUI captures a per-session/per-character baseline,
+  keeps last-known values marked stale if the feed drops, and resets context
+  on a new session or character. Multiple observed skills render as compact
+  extra rows; missing/unverified data is never coerced to zero. Combat selects
+  the observed combat skill with the largest session gain; without observed
+  telemetry it shows a neutral `Combat skills` placeholder. Travel has no skill
+  tracking. Legacy V1 is feature-frozen and has no skill card.
 - Right-column collapsible configuration groups preserve every existing bot
   option, antiban input/break/camera/PlayerSense control, route recorder,
   RuneLite client picker/login and assets status. Contextual keyboard-accessible
@@ -130,7 +134,7 @@ from existing Win32/Target Lens/observability sources.
 | Verified outcomes | Explicit progress callbacks (`kill`, `chop`, `cast`, `fish`, `route`, `login`) only | `completed_work` / `progress_seq`; no verified outcomes → explicit text, not fabricated |
 | Client connection | `win32.list_game_windows()` selection, `_selected_hwnd`, `get_client_rect`, `is_foreground`, `is_minimized` | Connected PID/size/state or Disconnected reason |
 | Target Lens feed / observation freshness | `TargetFeed.read()` + `inspect_feed()` on `~/.runelite/target-lens.json` (`ts`, `game_state`, `player`) | Active if age ≤5 s (info blue); stale retains last known game state marked stale; missing/invalid/other-client unavailable |
-| Skill XP observations | Optional `status.metrics.skills` / `details.skills` / top-level `skills`: `{skill: {xp, session_start_xp, observed_at_epoch}}` | Exact OSRS XP table; session XP = xp − baseline; XP/hr uses total elapsed; missing baseline/invalid/old → No baseline/stale/unavailable; no fabricated attribution |
+| Skill XP observations | Live Target Lens `skills` block (`ts`, `entries: {skill: {xp, level, boosted}}`, ~1 Hz read-only cache) read by Modern V2 `_feed_skill_observations`, keyed by session/character baseline; optional `status.metrics.skills` / `details.skills` observations remain supported | Exact OSRS XP table; session XP = xp - baseline for matching session/player; XP/hr uses total elapsed; last-known values stay visible as `STALE` when feed/observation ages out; missing baseline/invalid/negative -> `No baseline`/unavailable; no fabricated attribution; Legacy V1 omits skill presentation |
 | Activity log | `_append_log` → bounded `LogStore` (1000) + existing `Telemetry.log` → `logs/app.log` + session journal | Structured view only; clear leaves persisted files intact; exports sanitized/redacted |
 | Diagnostics / export | `diagnostic_rows()` + `build_diagnostic_bundle()` | Grouped; explicit `Unavailable — not measured`; account names/secrets redacted; paths reduced to filenames |
 | Recognition FPS / CPU / RSS | None currently measured | Explicit `Unavailable — not measured`; never treated as healthy |
@@ -167,12 +171,18 @@ uv run --locked ruff check opencvbot --no-cache --output-format concise
 uv run --locked pytest -q opencvbot/tests
 ```
 
-Results after final code/docs changes:
+Results after final code/docs changes (including UX-003 and OBS-001):
 
-- Ruff format: **clean** (`82 files left unchanged`)
-- Ruff check: **all checks passed**
-- Tests: **409 passed** (includes new dashboard token/XP/feed/health/log/
-  diagnostics/review/preview tests and updated GUI tests)
+- Ruff format: **clean** (check mode after final formatting)
+- Ruff check: **all checks passed** for tracked/project Python files. A
+  pre-existing untracked `opencvbot/tests/test_player_observer.py` (unrelated
+  concurrent work) reports 10 fixable unused-import/dict-access lint items;
+  it was not staged or included in this branch's commits.
+- Tests: **450 passed, 1 skipped** (`uv run --locked pytest -q opencvbot/tests`;
+  includes dashboard token/XP/feed/health/log/diagnostics/review/preview tests,
+  OBS-001 parser/baseline/stale/multi-skill/legacy-freeze tests, GUI tests and
+  the UX-003 legacy/modern compatibility suite). The single skip is the
+  pre-existing environment-dependent live test.
 - Note: during Iteration 1 a full-suite run hit the pre-existing unseeded random
   `test_webwalk_sparse_long_route_clicks_far_without_stalling` click-count
   assertion once; it passed immediately on isolated rerun and in subsequent
@@ -180,6 +190,10 @@ Results after final code/docs changes:
 - Safe preview fixtures were launched and captured for idle, running,
   multiple-skill, stalled, disconnected, stale, missing-XP, stopped/review,
   diagnostics and narrow states; no live gameplay actions were started.
+- Target Lens plugin rebuilt and installed (`runelite_plugin/build.ps1
+  -Install`) with the read-only `skills` export; bundled
+  `opencvbot/assets/target-lens.jar` updated. RuneLite must be restarted to
+  load the new jar.
 
 ### Build / older locked executable issue
 
@@ -188,20 +202,23 @@ Results after final code/docs changes:
   access-denied to terminate via `Stop-Process`/`taskkill`. Their file was
   renamed out of the way once, then moved to a temp recovery path:
   `C:\Users\jlam2\AppData\Local\Temp\opencode\osrs-old-locked.exe`.
-- `dist/` contains only the fresh build `dist/OSRS OpenCV Bot.exe` (71,537,617
-  bytes, built 2026-12-30 13:29); final build was rebuilt from this validated
-  tree after the last UI changes and launched successfully with
-  `--preview combat-running` to a labelled preview window. The two old
-  inaccessible processes remain documented as an environment artifact, not part
-  of the repository/build output.
+- `dist/` contains the fresh build `dist/OSRS OpenCV Bot.exe` (71,579,510
+  bytes, built 2026-12-30 15:46) rebuilt from this validated tree after the
+  final OBS-001 changes. Smoke-tested from the packaged exe with
+  `--interface legacy` and `--preview multiple-skills`: both stayed alive as
+  GUI windows without starting gameplay, then were closed. (An unrelated
+  `dist/PlayerObserver.exe` artifact from concurrent work was preserved before
+  the build wipe and restored afterward.) The two old inaccessible processes
+  remain documented as an environment artifact, not part of the
+  repository/build output.
 
 ## Known limitations / remaining gaps
 
-- Live all-skill XP/levels are not exported by Target Lens yet; live cards show
-  unavailable reasons and combat shows `Combat skills` placeholder. XP math,
-  icons, multi-skill rendering and session rate calculations are implemented
-  and fixture/test validated, ready for a small read-only plugin observation
-  extension.
+- Live all-skill XP/levels are exported read-only by the updated Target Lens
+  plugin jar and presented only in Modern V2; Legacy V1 intentionally shows no
+  skill telemetry/features. Older plugin jars stay compatible and show the
+  unavailable card/`Combat skills` placeholder rather than fabricated numbers.
+  RuneLite must be restarted after installing the rebuilt jar.
 - Loot Tracker/value/GP components are intentionally hidden until loot and
   price contracts exist; no fabricated loot or values are shown.
 - FPS, CPU and RSS are not measured by the current runtime; diagnostics say so.
@@ -227,12 +244,15 @@ separate generated-vs-collected + price-provenance contract is approved.
 
 ## Changed files / rollback
 
-- `opencvbot/dashboard.py`, `opencvbot/gui.py`
-- `opencvbot/tests/test_dashboard.py`, `opencvbot/tests/test_gui.py`
+- `opencvbot/dashboard.py`, `opencvbot/gui.py`, `opencvbot/plugin_feed.py`
+- `runelite_plugin/src/main/java/targetlens/TargetLensPlugin.java` +
+  `opencvbot/assets/target-lens.jar`
+- `opencvbot/tests/test_dashboard.py`, `opencvbot/tests/test_gui.py`,
+  `opencvbot/tests/test_plugin_feed.py`, `opencvbot/tests/test_ui_modes.py`
 - `opencvbot/assets/skills/*.png` + `ATTRIBUTION.md`
-- `opencvbot/README.md`
+- `opencvbot/README.md`, `runelite_plugin/README.md`
 - `docs/ui-draft/`: reports, token docs, telemetry matrix, changelog,
-  before/after screenshots
+  legacy compatibility note, before/after screenshots
 
 Return to base with `git switch main`; remove the local draft with
 `git branch -D draft/session-dashboard` after review. Branch was never pushed

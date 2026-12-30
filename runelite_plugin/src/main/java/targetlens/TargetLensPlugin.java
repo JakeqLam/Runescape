@@ -44,6 +44,7 @@ import net.runelite.api.ObjectComposition;
 import net.runelite.api.Perspective;
 import net.runelite.api.Player;
 import net.runelite.api.Scene;
+import net.runelite.api.Skill;
 import net.runelite.api.Tile;
 import net.runelite.api.TileItem;
 import net.runelite.api.TileObject;
@@ -99,6 +100,10 @@ public class TargetLensPlugin extends Plugin
 	private static final long OBJECT_REFRESH_NS = 250_000_000L;
 	private static final long ITEM_REFRESH_NS = 250_000_000L;
 	private static final long REACH_REFRESH_NS = 1_000_000_000L;
+	// Skills change much less often than movement; sample at ~1 Hz so the
+	// client thread cost stays negligible and expose the observation time.
+	private static final long SKILL_REFRESH_NS = 1_000_000_000L;
+	private static final Skill[] SKILL_VALUES = Skill.values();
 
 	@Inject
 	private Client client;
@@ -127,6 +132,10 @@ public class TargetLensPlugin extends Plugin
 	private long lastObjectsNs;
 	private List<LensItem> cachedItems = new ArrayList<>();
 	private long lastItemsNs;
+	private final List<SkillEntry> cachedSkills = new ArrayList<>();
+	private long cachedSkillsAtMs;
+	private long lastSkillsNs;
+	private String cachedSkillsPlayer;
 	private long lastErrorLogNs;
 	private String lastError = "";
 
@@ -268,6 +277,14 @@ public class TargetLensPlugin extends Plugin
 		int quantity;
 	}
 
+	static final class SkillEntry
+	{
+		String key = "";
+		int xp;
+		int level;
+		int boosted;
+	}
+
 	static final class Snapshot
 	{
 		long ts;
@@ -293,6 +310,9 @@ public class TargetLensPlugin extends Plugin
 		int inventoryUsed;
 		int inventorySlots;
 		List<InventoryEntry> inventoryItems = new ArrayList<>();
+		boolean hasSkills;
+		long skillsAtMs;
+		List<SkillEntry> skills = new ArrayList<>();
 		PlayerInfo player;
 		List<Target> targets = new ArrayList<>();
 		List<LensObject> objects = new ArrayList<>();
@@ -319,6 +339,10 @@ public class TargetLensPlugin extends Plugin
 		lastObjectsNs = 0L;
 		cachedItems = new ArrayList<>();
 		lastItemsNs = 0L;
+		cachedSkills.clear();
+		cachedSkillsAtMs = 0L;
+		cachedSkillsPlayer = null;
+		lastSkillsNs = 0L;
 		writer = Executors.newSingleThreadScheduledExecutor(r ->
 		{
 			Thread thread = new Thread(r, "target-lens-writer");
@@ -477,6 +501,7 @@ public class TargetLensPlugin extends Plugin
 		}
 		WorldPoint playerWp = local.getWorldLocation();
 		snap.player = capturePlayer(local, snap);
+		captureSkills(snap, local);
 		if (playerWp == null)
 		{
 			return snap;
@@ -1659,6 +1684,51 @@ public class TargetLensPlugin extends Plugin
 		return names;
 	}
 
+	private void captureSkills(Snapshot snap, Player local)
+	{
+		try
+		{
+			long nowNs = System.nanoTime();
+			String playerName = local == null || local.getName() == null
+				? "" : cleanName(local.getName());
+			boolean playerChanged = cachedSkillsAtMs != 0L
+				&& !playerName.equals(cachedSkillsPlayer);
+			if (cachedSkillsAtMs == 0L || lastSkillsNs == 0L
+				|| playerChanged || nowNs - lastSkillsNs >= SKILL_REFRESH_NS)
+			{
+				List<SkillEntry> fresh = new ArrayList<>();
+				for (Skill skill : SKILL_VALUES)
+				{
+					if (skill == null || skill == Skill.OVERALL)
+					{
+						continue;
+					}
+					SkillEntry entry = new SkillEntry();
+					entry.key = skill.name().toLowerCase(Locale.ROOT);
+					entry.xp = Math.max(0, client.getSkillExperience(skill));
+					entry.level = Math.max(0, client.getRealSkillLevel(skill));
+					entry.boosted = Math.max(0, client.getBoostedSkillLevel(skill));
+					fresh.add(entry);
+				}
+				cachedSkills.clear();
+				cachedSkills.addAll(fresh);
+				cachedSkillsAtMs = System.currentTimeMillis();
+				cachedSkillsPlayer = playerName;
+				lastSkillsNs = nowNs;
+			}
+			if (!cachedSkills.isEmpty())
+			{
+				snap.hasSkills = true;
+				snap.skillsAtMs = cachedSkillsAtMs;
+				snap.skills.addAll(cachedSkills);
+			}
+		}
+		catch (Throwable ignored)
+		{
+			// skill telemetry is best-effort/read-only
+		}
+	}
+
 	private String inventoryItemName(int id)
 	{
 		String cached = itemNameCache.get(id);
@@ -1752,6 +1822,30 @@ public class TargetLensPlugin extends Plugin
 				b.append('}');
 			}
 			b.append("]}");
+		}
+		b.append(",\"skills\":");
+		if (!snap.hasSkills)
+		{
+			b.append("null");
+		}
+		else
+		{
+			b.append("{\"ts\":").append(snap.skillsAtMs).append(",\"entries\":{");
+			boolean firstSkill = true;
+			for (SkillEntry entry : snap.skills)
+			{
+				if (!firstSkill)
+				{
+					b.append(',');
+				}
+				firstSkill = false;
+				appendString(b, entry.key);
+				b.append(":{\"xp\":").append(entry.xp)
+					.append(",\"level\":").append(entry.level)
+					.append(",\"boosted\":").append(entry.boosted)
+					.append('}');
+			}
+			b.append("}}");
 		}
 		b.append(",\"player\":");
 		if (snap.player == null)

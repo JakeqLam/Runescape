@@ -75,3 +75,42 @@ Baseline milestone: `7d090b6` — initial single-session dashboard draft.
   verified after Iteration 3)
 - No live gameplay actions were started; preview fixtures and unit/GUI tests
   provided validation evidence.
+
+
+## Iteration 4 (OBS-001) - read-only skill telemetry in Modern V2
+
+- Extended Target Lens read-only JSON with an optional `skills` block
+  (`{"ts": <ms>, "entries": {skill: {"xp", "level", "boosted"}}}`) sampled and
+  cached at ~1 Hz on client tick (`OVERALL` excluded, all other RuneLite
+  skills included); no input, click, camera or game-state changes. Rebuilt and
+  bundled `opencvbot/assets/target-lens.jar`.
+- Extended `opencvbot/plugin_feed.py` with backward-compatible `FeedSkill`,
+  `FeedSnapshot.skills`, `skills_timestamp` and `skills_supported`; malformed,
+  negative and non-finite skill entries are skipped and older plugin feeds
+  without the field parse as before.
+- Wired live observations into Modern V2 only: per-session/per-character
+  baseline from the first fresh active observation, session/final XP deltas,
+  stale last-known retention when the feed is missing, reset on new session or
+  character change, multiple observed skills as compact extra rows, combat
+  skill chosen by largest observed session gain, exact OSRS XP table/XP-per-hour
+  and a baseline-aware `Skill telemetry` diagnostics row. Legacy V1 remains
+  feature-frozen (no skill card/feed observations).
+- Added parser/dashboard/GUI regression tests for skills contract parsing,
+  malformed/non-finite values, all-skill selection/zero/rates/pre-session/stale,
+  baseline/final/stale/player-reset behavior and legacy feature freeze.
+- Updated plugin, application, telemetry matrix and report documentation.
+
+### OBS-001 validation
+
+- `uv run --locked ruff format opencvbot` / format check - clean
+- `uv run --locked ruff check opencvbot --exclude
+  opencvbot/tests/test_player_observer.py --no-cache --output-format concise`
+  - all checks passed (the excluded file is pre-existing unrelated untracked
+  concurrent work and is not staged)
+- `uv run --locked pytest -q opencvbot/tests` - **450 passed, 1 skipped**
+- `runelite_plugin/build.ps1 -Install` (JDK 11, target-lens.jar 35.2 KB,
+  installed to `~/.runelite/sideloaded-plugins`) - built/installed cleanly
+- `opencvbot/build_exe.ps1` - rebuilt `dist/OSRS OpenCV Bot.exe` (71,579,510
+  bytes, 2026-12-30 15:46); smoke-tested `--interface legacy` and
+  `--preview multiple-skills` without live gameplay; Legacy V1 confirmed to
+  lack OBS-001 skill attributes.

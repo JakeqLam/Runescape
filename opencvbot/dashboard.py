@@ -99,6 +99,16 @@ ACTIVITY_SKILLS = {
     "woodcutting": "Woodcutting",
     "fishing": "Fishing",
 }
+COMBAT_SKILL_CANDIDATES = (
+    "attack",
+    "strength",
+    "defence",
+    "hitpoints",
+    "ranged",
+    "prayer",
+    "magic",
+)
+
 ACTIVITY_COUNTERS = {
     "combat": ("Kills", "kills"),
     "woodcutting": ("Chops", "chops"),
@@ -531,6 +541,8 @@ class SkillView:
     reason: str = ""
     observed_age_s: float | None = None
     stale: bool = False
+    reported_level: int | None = None
+    boosted_level: int | None = None
 
     @property
     def tone(self) -> str:
@@ -557,6 +569,8 @@ class SkillView:
             "xp_per_hour_active": self.xp_per_hour_active,
             "reason": self.reason,
             "observed_age_s": self.observed_age_s,
+            "reported_level": self.reported_level,
+            "boosted_level": self.boosted_level,
         }
 
 
@@ -625,6 +639,23 @@ def extract_skill_observations(
     return found
 
 
+def normalize_skill_observations(
+    observations: Mapping[str, Any] | None,
+) -> dict[str, dict[str, Any]]:
+    """Normalise optional plugin/runtime skill observations by display key."""
+    found: dict[str, dict[str, Any]] = {}
+    if not isinstance(observations, Mapping):
+        return found
+    for name, value in observations.items():
+        display = normalize_skill_name(name)
+        if not display or not isinstance(value, Mapping):
+            continue
+        key = display.lower()
+        if key not in found:
+            found[key] = dict(value)
+    return found
+
+
 def _skill_observation_fields(
     raw: Mapping[str, Any],
 ) -> tuple[int | None, int | None, float | None]:
@@ -656,6 +687,12 @@ def _skill_observation_fields(
     return xp, baseline, observed
 
 
+def _optional_int(value: Any) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return int(value)
+
+
 def build_skill_view(
     name: str,
     raw: Mapping[str, Any] | None,
@@ -664,6 +701,7 @@ def build_skill_view(
     active_s: float,
     now: float,
     heartbeat_fresh: bool | None,
+    feed_fresh: bool = True,
 ) -> SkillView:
     display = normalize_skill_name(name)
     icon = skill_icon_path(display)
@@ -676,8 +714,10 @@ def build_skill_view(
     if level is None:
         return unavailable_skill(display, "Skill XP value is invalid")
     observed_age = max(0.0, now - observed) if observed is not None else None
-    stale = heartbeat_fresh is False or (
-        observed_age is not None and observed_age > SKILL_STALE_AFTER_S
+    stale = (
+        heartbeat_fresh is False
+        or not feed_fresh
+        or (observed_age is not None and observed_age > SKILL_STALE_AFTER_S)
     )
     session_xp: int | None = None
     reason = ""
@@ -695,7 +735,11 @@ def build_skill_view(
         reason = (
             "Runtime heartbeat is stale — last known skill observation"
             if heartbeat_fresh is False
-            else f"Skill observation is {format_age(observed_age)} old"
+            else (
+                "Observation feed is stale — last known skill observation"
+                if not feed_fresh
+                else f"Skill observation is {format_age(observed_age)} old"
+            )
         )
     xp_per_hour = None
     xp_per_hour_active = None
@@ -721,6 +765,8 @@ def build_skill_view(
         reason=reason,
         observed_age_s=observed_age,
         stale=stale,
+        reported_level=_optional_int(raw.get("level")),
+        boosted_level=_optional_int(raw.get("boosted")),
     )
 
 
@@ -934,6 +980,20 @@ def _progress_status(
     return "Not active", None, "Not active", ""
 
 
+def _select_combat_skill(skill_views: list[SkillView]) -> SkillView:
+    by_name = {skill.name.lower(): skill for skill in skill_views}
+    candidates = [by_name[name] for name in COMBAT_SKILL_CANDIDATES if name in by_name]
+    if not candidates:
+        return skill_views[0]
+    return max(
+        candidates,
+        key=lambda skill: (
+            skill.session_xp if skill.session_xp is not None else 0,
+            -COMBAT_SKILL_CANDIDATES.index(skill.name.lower()),
+        ),
+    )
+
+
 def build_session_view(
     *,
     status: Mapping[str, Any] | None,
@@ -949,6 +1009,7 @@ def build_session_view(
     activity_id: str = "",
     activity_name: str = "",
     progress_fields: Mapping[str, Any] | None = None,
+    skill_observations: Mapping[str, Any] | None = None,
     preview: bool = False,
     preview_label: str = "",
     heartbeat_age_s: float | None = None,
@@ -1178,7 +1239,11 @@ def build_session_view(
 
     # Skill observations.
     expected = normalize_skill_name(expected_skill) if expected_skill else ""
-    raw_skills = extract_skill_observations(status)
+    raw_skills = (
+        normalize_skill_observations(skill_observations)
+        if skill_observations is not None
+        else extract_skill_observations(status)
+    )
     skill_views: list[SkillView] = []
     if raw_skills:
         ordered_names = list(raw_skills)
@@ -1194,6 +1259,7 @@ def build_session_view(
                     active_s=active_s,
                     now=current,
                     heartbeat_fresh=heartbeat_fresh,
+                    feed_fresh=feed.active,
                 )
             )
     elif expected:
@@ -1205,11 +1271,11 @@ def build_session_view(
             )
         else:
             reason_skill = (
-                "Skill XP telemetry unavailable — Target Lens does not export skill XP"
+                "Skill XP telemetry unavailable — no skill observation available"
             )
         skill_views.append(unavailable_skill(expected, reason_skill))
     primary_skill: SkillView | None = None
-    if skill_views:
+    if skill_views and str(activity_id or phase or "").lower() != "travel":
         if expected:
             primary_skill = next(
                 (
@@ -1217,8 +1283,15 @@ def build_session_view(
                     for skill in skill_views
                     if skill.name.lower() == expected.lower()
                 ),
-                skill_views[0],
+                None,
             )
+            if (
+                primary_skill is None
+                and str(activity_id or phase or "").lower() == "combat"
+            ):
+                primary_skill = _select_combat_skill(skill_views)
+        elif str(activity_id or phase or "").lower() == "combat":
+            primary_skill = _select_combat_skill(skill_views)
         else:
             primary_skill = skill_views[0]
 
@@ -1331,6 +1404,33 @@ def review_metrics(view: SessionView) -> list[ReviewMetric]:
     ]
 
 
+def _skill_telemetry_summary(view: SessionView) -> str:
+    observed = [skill for skill in view.skills if skill.available]
+    if observed:
+        with_baseline = [skill for skill in observed if skill.session_xp is not None]
+        stale = [skill for skill in observed if skill.stale]
+        if with_baseline:
+            changed = sum(1 for skill in with_baseline if skill.session_xp > 0)
+            text = f"{len(observed)} observed · {changed} changed this session"
+        else:
+            text = f"{len(observed)} observed · baseline unavailable"
+        if stale:
+            text += f" · {len(stale)} stale"
+        return text
+    if view.primary_skill is not None and not view.primary_skill.available:
+        return view.primary_skill.reason or "Unavailable"
+    if view.telemetry_available:
+        return "No skill observations"
+    return "Unavailable"
+
+
+def _skill_telemetry_tone(view: SessionView) -> str:
+    observed = [skill for skill in view.skills if skill.available]
+    if observed:
+        return "warning" if any(skill.stale for skill in observed) else "info"
+    return "muted"
+
+
 def diagnostic_rows(
     view: SessionView,
     *,
@@ -1434,6 +1534,12 @@ def diagnostic_rows(
             "Verified outcomes",
             verified_value,
             verified_tone,
+            group="Activity progress",
+        ),
+        DiagnosticRow(
+            "Skill telemetry",
+            _skill_telemetry_summary(view),
+            _skill_telemetry_tone(view),
             group="Activity progress",
         ),
         DiagnosticRow(

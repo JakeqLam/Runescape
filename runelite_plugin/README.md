@@ -43,6 +43,13 @@ ticks, including when the window is covered.
     "bits": "<base64 bitmask of reachable scene tiles>"
   },
   "inventory": {"used": 28, "slots": 28},
+  "skills": {
+    "ts": 1798097573688,
+    "entries": {
+      "attack": {"xp": 123456, "level": 75, "boosted": 77},
+      "woodcutting": {"xp": 1584, "level": 12, "boosted": 12}
+    }
+  },
   "player": {
     "name": "Qwilogo", "world": [3222, 3219], "plane": 0,
     "hp": 250, "hps": 255, "targeting": -1, "anim": -1,
@@ -140,6 +147,14 @@ ticks, including when the window is covered.
   normalizes older truncated values to 28). The combat bot uses
   `used >= slots` to trigger an automatic nearest-bank trip even before the
   configured kill threshold.
+- `skills`: `null` while logged out, otherwise a read-only snapshot of every
+  skill (`OVERALL` excluded) sampled/cached at ~1 Hz on client tick with
+  `entries` keyed by lowercase RuneLite `Skill` names and exact client-reported
+  `xp`, real `level` and `boosted` level. `ts` is wall-clock milliseconds when
+  the cache was refreshed. The writer never reads or changes gameplay state,
+  and an older feed without this field stays compatible (`plugin_feed.py` marks
+  `skills_supported=false`). Rebuild/install the jar and restart RuneLite to
+  load it. Only the Modern V2 dashboard presents skill telemetry.
 - `reach`: `null` when the collision map is unavailable, otherwise the full
   flood-fill grid for the local scene: `x`/`y` base world tile, `w`/`h` grid
   size (usually 104x104), and `bits` a base64 bitmask in row-major world tile

@@ -1253,3 +1253,73 @@ def test_woodcutting_feed_tree_candidates() -> None:
     # Label list with "willow" (after capturing a willow template) includes it.
     willow = feed_tree_candidates(snapshot, 100, 200, 1282, 812, [], ("willow",), rng)
     assert len(willow) == 1 and (willow[0].x, willow[0].y) == (682, 164)
+
+
+def test_parse_snapshot_reads_read_only_skill_telemetry() -> None:
+    now_ms = time.time() * 1000.0
+    payload = {
+        "plugin": "target-lens",
+        "version": 1,
+        "ts": now_ms,
+        "game_state": "LOGGED_IN",
+        "canvas": {"w": 765, "h": 503},
+        "player": {"name": "Qwilogo", "world": [3222, 3219], "plane": 0},
+        "skills": {
+            "ts": now_ms - 250.0,
+            "entries": {
+                "attack": {"xp": 123456, "level": 75, "boosted": 77},
+                "woodcutting": {"xp": 1584, "level": 12, "boosted": 12},
+                "bad_negative": {"xp": -5, "level": 1},
+                "bad_type": {"xp": "nope", "level": 1},
+                "no_xp": {"level": 4},
+                "nan_xp": {"xp": float("nan")},
+                "inf_xp": {"xp": float("inf")},
+                "duplicate": {"xp": 1},
+            },
+        },
+        "npcs": [],
+        "objects": [],
+        "items": [],
+    }
+    payload["skills"]["entries"]["duplicate"] = {"xp": 1}
+    snapshot = parse_snapshot(payload)
+    assert snapshot is not None
+    assert snapshot.skills_supported is True
+    assert snapshot.skills_timestamp is not None
+    assert abs(snapshot.skills_timestamp - ((now_ms - 250.0) / 1000.0)) < 1e-6
+    by_key = {entry.skill: entry for entry in snapshot.skills}
+    assert set(by_key) == {"attack", "woodcutting", "duplicate"}
+    assert (by_key["attack"].xp, by_key["attack"].level, by_key["attack"].boosted) == (
+        123456,
+        75,
+        77,
+    )
+    assert by_key["woodcutting"].xp == 1584
+    assert by_key["woodcutting"].level == 12
+
+
+def test_parse_snapshot_skills_absent_or_null_is_backward_compatible() -> None:
+    base = {
+        "plugin": "target-lens",
+        "version": 1,
+        "ts": time.time() * 1000.0,
+        "game_state": "LOGGED_IN",
+        "canvas": {"w": 765, "h": 503},
+    }
+    old_feed = parse_snapshot(dict(base))
+    assert old_feed is not None
+    assert old_feed.skills_supported is False
+    assert old_feed.skills == ()
+    assert old_feed.skills_timestamp is None
+
+    logged_out = parse_snapshot({**base, "game_state": "LOGIN_SCREEN", "skills": None})
+    assert logged_out is not None
+    assert logged_out.skills_supported is True
+    assert logged_out.skills == ()
+    assert logged_out.skills_timestamp is None
+
+    malformed = parse_snapshot({**base, "skills": {"ts": "bad", "entries": []}})
+    assert malformed is not None
+    assert malformed.skills_supported is True
+    assert malformed.skills == ()
+    assert malformed.skills_timestamp is None

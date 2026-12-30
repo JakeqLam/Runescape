@@ -746,3 +746,157 @@ def test_combat_without_skill_observations_does_not_attribute_strength() -> None
     assert view.primary_skill.icon_path is None
     assert "unavailable" in view.primary_skill.reason.lower()
     assert view.progress_description == "Kill confirmed"
+
+
+def test_all_skill_observations_selection_rates_and_actual_zero() -> None:
+    now = 1_700_000_000.0
+    attack_xp = xp_for_level(15)
+    strength_xp = xp_for_level(20) + 194
+    woodcutting_xp = xp_for_level(35) + 10
+    observations = {
+        "attack": {
+            "xp": attack_xp,
+            "session_start_xp": attack_xp,
+            "level": 15,
+            "boosted": 16,
+            "observed_at_epoch": now - 1,
+        },
+        "strength": {
+            "xp": strength_xp,
+            "session_start_xp": xp_for_level(20),
+            "level": 20,
+            "boosted": 20,
+            "observed_at_epoch": now - 1,
+        },
+        "woodcutting": {
+            "xp": woodcutting_xp,
+            "session_start_xp": xp_for_level(35),
+            "level": 35,
+            "boosted": 36,
+            "observed_at_epoch": now - 1,
+        },
+    }
+    view = _view(
+        now,
+        _status(now),
+        elapsed=100,
+        active=80,
+        inactive=20,
+        expected_skill=dash.ACTIVITY_SKILLS["combat"],
+        activity_id="combat",
+        skill_observations=observations,
+    )
+    assert len(view.skills) == 3
+    assert view.primary_skill is not None
+    assert view.primary_skill.name == "Strength"
+    assert view.primary_skill.xp == strength_xp
+    assert view.primary_skill.session_xp == 194
+    assert view.primary_skill.xp_per_hour == 194 * 3600 / 100
+    assert view.primary_skill.reported_level == 20
+    assert view.primary_skill.boosted_level == 20
+    assert view.primary_skill.progress_pct is not None
+    rows = {row.label: row for row in diagnostic_rows(view)}
+    assert rows["Skill telemetry"].value == ("3 observed \u00b7 2 changed this session")
+    assert rows["Skill telemetry"].tone == "info"
+
+    # Actual zero is represented as 0 (not unavailable) when baseline is valid.
+    zero_observations = {
+        "attack": {"xp": attack_xp, "session_start_xp": attack_xp},
+        "strength": {"xp": strength_xp, "session_start_xp": strength_xp},
+    }
+    zero_view = _view(
+        now,
+        _status(now),
+        elapsed=100,
+        active=80,
+        inactive=20,
+        expected_skill=dash.ACTIVITY_SKILLS["combat"],
+        activity_id="combat",
+        skill_observations=zero_observations,
+    )
+    assert zero_view.primary_skill is not None
+    assert zero_view.primary_skill.name == "Attack"
+    assert zero_view.primary_skill.session_xp == 0
+    assert zero_view.primary_skill.xp_per_hour == 0.0
+    zero_rows = {row.label: row for row in diagnostic_rows(zero_view)}
+    assert zero_rows["Skill telemetry"].value == (
+        "2 observed \u00b7 0 changed this session"
+    )
+
+    # Woodcutting/fishing map directly to their skill.
+    wc = _view(
+        now,
+        _status(now, phase="woodcutting"),
+        elapsed=100,
+        active=90,
+        inactive=10,
+        expected_skill="Woodcutting",
+        activity_id="woodcutting",
+        skill_observations=observations,
+    )
+    assert wc.primary_skill is not None and wc.primary_skill.name == "Woodcutting"
+    assert wc.primary_skill.session_xp == 10
+
+    # Travel remains unsupported/no skill card even if the feed has skills.
+    travel = _view(
+        now,
+        _status(now, phase="travel"),
+        elapsed=100,
+        active=90,
+        inactive=10,
+        expected_skill=None,
+        activity_id="travel",
+        skill_observations=observations,
+    )
+    assert travel.primary_skill is None
+    assert len(travel.skills) == 3
+
+    # Pre-session observations expose real XP/levels but no fabricated session XP.
+    pre = _view(
+        now,
+        _status(now, state="idle", phase="idle", progress_age=None),
+        elapsed=0,
+        active=0,
+        inactive=0,
+        expected_skill="Woodcutting",
+        activity_id="woodcutting",
+        skill_observations={
+            "woodcutting": {
+                "xp": woodcutting_xp,
+                "observed_at_epoch": now - 1,
+            }
+        },
+    )
+    assert pre.primary_skill is not None
+    assert pre.primary_skill.available is True
+    assert pre.primary_skill.level == 35
+    assert pre.primary_skill.session_xp is None
+    assert pre.primary_skill.xp_per_hour is None
+    assert pre.primary_skill.status == "no_baseline"
+
+    # Stale feed marks last-known skill data stale (no false healthy status).
+    stale_feed = FeedHealth(
+        status="stale",
+        label="Stale",
+        age_s=15.0,
+        game_state="LOGGED_IN",
+        logged_in=True,
+        max_age_s=5.0,
+        reason="Last observation is 15s old (limit 5s)",
+        fresh=False,
+    )
+    stale_view = _view(
+        now,
+        _status(now),
+        feed=stale_feed,
+        elapsed=100,
+        active=90,
+        inactive=10,
+        expected_skill="Woodcutting",
+        activity_id="woodcutting",
+        skill_observations=observations,
+    )
+    assert stale_view.health == "stale"
+    assert stale_view.primary_skill is not None
+    assert stale_view.primary_skill.stale is True
+    assert "feed is stale" in stale_view.primary_skill.reason

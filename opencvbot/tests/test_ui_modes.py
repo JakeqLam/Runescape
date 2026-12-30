@@ -161,6 +161,11 @@ def test_shared_runtime_and_legacy_feature_freeze(tmp_path, monkeypatch) -> None
         assert {"monster", "pickup_loot", "kill_radius"} <= set(app.option_vars)
         assert not hasattr(app, "flow_badge_label")
         assert not hasattr(app, "skill_name_label")
+        # OBS-001 skill telemetry presentation belongs to Modern V2 only.
+        assert not hasattr(app, "_feed_skill_observations")
+        assert not hasattr(app, "_skill_baseline_xp")
+        assert not hasattr(LegacyBotApp, "_feed_skill_observations")
+        assert hasattr(BotApp, "_feed_skill_observations")
         app._back_to_main()
         assert app.main_frame.winfo_manager() == "pack"
     finally:

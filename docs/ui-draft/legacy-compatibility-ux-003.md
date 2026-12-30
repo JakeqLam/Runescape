@@ -118,5 +118,6 @@ No separate legacy backend exists:
 - `opencvbot/README.md`, `docs/ui-draft/legacy-v1-main.png`,
   `docs/ui-draft/legacy-compatibility-ux-003.md`
 
-Next: OBS-001 read-only skill telemetry integration, with presentation
-exclusively in Modern V2.
+Next: OBS-001 read-only skill telemetry integration was implemented in a
+separate commit, with presentation exclusively in Modern V2 (Legacy V1 remains
+feature-frozen and has no skill card or feed skill observations).

@@ -353,17 +353,26 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
   unavailable telemetry; a fresh heartbeat never marks stalled progress or a
   stale feed healthy. Missing values stay `Unavailable`/`—` (never fabricated
   zeroes). No gameplay, input, agent-policy or recovery behavior is added.
-- **XP / skill card:** bundled original OSRS Wiki skill icons (23 PNGs under
-  `opencvbot/assets/skills/` with `ATTRIBUTION.md`), exact OSRS XP-to-level
-  table, level/progress-to-next/XP remaining, session XP and XP/hr over total
-  elapsed. Multiple skill observations render as compact extra rows. The live
-  Target Lens feed does not currently export skill XP, so live runs show the
-  card as unavailable rather than inventing XP; the adapter reads optional
-  `metrics.skills` / `details.skills` observations
-  (`{skill: {xp, session_start_xp, observed_at_epoch}}`) when a producer
-  supplies them. Combat without observed skill telemetry shows a neutral
-  `Combat skills` placeholder rather than attributing XP to Strength;
-  travel has no skill tracking.
+- **XP / skill card (Modern V2 only):** bundled original OSRS Wiki skill
+  icons (23 PNGs under `opencvbot/assets/skills/` with `ATTRIBUTION.md`),
+  exact OSRS XP-to-level table, level/progress-to-next/XP remaining, session XP
+  and XP/hr over total elapsed. Live observations come from the read-only
+  `skills` block in the Target Lens feed (OBS-001: cached ~1 Hz; rebuild/install
+  the bundled plugin jar and restart RuneLite to load it). The Modern V2 GUI
+  captures a per-session, per-character baseline from the first fresh
+  observation once a session starts, derives observed session XP against that
+  baseline, keeps last-known values marked **STALE** if the feed disappears,
+  and resets the baseline for a new session or different character. Multiple
+  observed skills render as compact extra rows (skills with observed session
+  gains); combat selects the combat skill with the largest observed session
+  gain instead of hard-coding Strength. Pre-session views may show real
+  levels/XP with no fabricated session gain; travel has no skill tracking.
+  Values are **observed during the session**, not proof the bot alone caused
+  them (manual play/other clients can contribute). The adapter still accepts
+  optional `metrics.skills` / `details.skills` observations
+  (`{skill: {xp, session_start_xp, observed_at_epoch, level?, boosted?}}`), and
+  an older plugin jar or missing field shows unavailable instead of inventing
+  XP. Legacy V1 is feature-frozen and has no skill card/feed observations.
 - **Activity & configuration column:** no left navigation sidebar. The
   activity selector locks while a session is active. Right-column collapsible
   groups preserve every existing bot option (combat monster/loot/bank/kill

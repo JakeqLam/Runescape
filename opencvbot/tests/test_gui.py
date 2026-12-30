@@ -552,3 +552,110 @@ def test_stopped_preview_shows_review_card_diagnostics_groups_and_log_details(
         app.telemetry.close(final_state="closed")
     finally:
         root.destroy()
+
+
+def test_modern_skill_feed_observations_baseline_final_stale_and_player_reset() -> None:
+    from types import SimpleNamespace
+
+    from opencvbot.gui import BotApp
+    from opencvbot.plugin_feed import FeedPlayer, FeedSkill, FeedSnapshot
+
+    class FakeFeed:
+        def __init__(self) -> None:
+            self.snapshot = None
+
+        def read(self):
+            return self.snapshot
+
+    def snapshot(xp: int, *, player: str = "Alice", ts: float = 100.0):
+        return FeedSnapshot(
+            timestamp=ts + 0.25,
+            game_state="LOGGED_IN",
+            canvas_w=765,
+            canvas_h=503,
+            player=FeedPlayer(name=player),
+            skills=(
+                FeedSkill(skill="attack", xp=xp, level=10, boosted=11),
+                FeedSkill(skill="woodcutting", xp=xp // 2, level=5, boosted=5),
+            ),
+            skills_timestamp=ts,
+            skills_supported=True,
+        )
+
+    app = object.__new__(BotApp)
+    app._target_feed = FakeFeed()
+    app._skill_baseline_session_id = None
+    app._skill_baseline_player = None
+    app._skill_baseline_xp = {}
+    app._skill_baseline_observed_at = None
+    app._last_skill_snapshot = None
+
+    def status(state: str, session_id: str | None = "session-1", outcome: str = ""):
+        return {
+            "state": state,
+            "session_id": session_id,
+            "details": {"outcome": outcome} if outcome else {},
+        }
+
+    # Pre-session observations expose real XP/levels but no fabricated baseline.
+    app._target_feed.snapshot = snapshot(1000, ts=99.0)
+    pre = app._feed_skill_observations(status("idle", None), now=100.0)
+    assert pre["attack"]["xp"] == 1000
+    assert pre["attack"]["level"] == 10
+    assert pre["attack"]["boosted"] == 11
+    assert pre["attack"]["observed_at_epoch"] == 99.0
+    assert "session_start_xp" not in pre["attack"]
+
+    # First active-session snapshot becomes the session baseline.
+    app._target_feed.snapshot = snapshot(1000, ts=100.0)
+    start = app._feed_skill_observations(status("starting"), now=100.5)
+    assert start["attack"]["session_start_xp"] == 1000
+    assert start["woodcutting"]["session_start_xp"] == 500
+
+    # Later observations keep the same baseline and derive observed XP changes.
+    app._target_feed.snapshot = snapshot(1120, ts=130.0)
+    running = app._feed_skill_observations(status("running"), now=130.5)
+    assert running["attack"]["xp"] == 1120
+    assert running["attack"]["session_start_xp"] == 1000
+    assert running["attack"]["observed_at_epoch"] == 130.0
+
+    # A temporarily missing/stale feed retains last-known values for stale UI.
+    app._target_feed.snapshot = None
+    stale = app._feed_skill_observations(status("running"), now=140.0)
+    assert stale["attack"]["xp"] == 1120
+    assert stale["attack"]["session_start_xp"] == 1000
+    assert stale["attack"]["observed_at_epoch"] == 130.0
+
+    # Final/review state (idle + outcome) retains the session baseline.
+    app._target_feed.snapshot = snapshot(1200, ts=150.0)
+    final = app._feed_skill_observations(status("idle", outcome="stopped"), now=150.5)
+    assert final["attack"]["xp"] == 1200
+    assert final["attack"]["session_start_xp"] == 1000
+
+    # A different character resets context instead of mixing account baselines.
+    app._target_feed.snapshot = snapshot(50, player="Bob", ts=160.0)
+    other = app._feed_skill_observations(status("running"), now=160.5)
+    assert other["attack"]["xp"] == 50
+    assert other["attack"]["session_start_xp"] == 50
+
+    # A new session resets the baseline too.
+    app._target_feed.snapshot = snapshot(2000, player="Bob", ts=170.0)
+    new_session = app._feed_skill_observations(
+        status("starting", session_id="session-2"), now=170.5
+    )
+    assert new_session["attack"]["session_start_xp"] == 2000
+
+    # An older plugin without the skills field simply produces no observations.
+    app._target_feed.snapshot = SimpleNamespace(
+        skills_supported=False,
+        skills=(),
+        skills_timestamp=None,
+        timestamp=180.0,
+        player=FeedPlayer(name="Bob"),
+    )
+    old = app._feed_skill_observations(
+        status("running", session_id="session-2"), now=180.5
+    )
+    # Last-known values are still retained, but marked stale by the feed health.
+    assert old["attack"]["xp"] == 2000
+    assert old["attack"]["session_start_xp"] == 2000
