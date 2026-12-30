@@ -42,6 +42,7 @@ from opencvbot.dashboard import (
     UI_FONT,
     ClientHealth,
     DiagnosticRow,
+    LogRecord,
     LogStore,
     SessionView,
     SkillView,
@@ -49,12 +50,14 @@ from opencvbot.dashboard import (
     build_session_view,
     diagnostic_rows,
     disconnected_client,
+    format_age,
     format_hms,
     format_number,
     get_preview_fixture,
     inspect_target_feed,
     operation_from_progress,
     redact_account_names,
+    review_metrics,
 )
 from opencvbot.hover import DEFAULT_HOVER_DIR
 from opencvbot.login import LoginHandler
@@ -365,6 +368,8 @@ class BotApp:
         self._canvas_last_size: tuple[int, int] = (0, 0)
         self._reason_visible = False
         self._break_visible = False
+        self._review_visible = False
+        self._log_row_records: dict[str, LogRecord] = {}
         self.current_view: SessionView | None = None
         self.telemetry: Telemetry | None = None
         try:
@@ -816,6 +821,7 @@ class BotApp:
         self._build_timer_card()
         self._build_state_card()
         self._build_activity_card()
+        self._build_review_card()
         self._build_workspace()
         self._build_config_column()
         self._apply_responsive_layout(1260)
@@ -1166,8 +1172,136 @@ class BotApp:
         self.extra_skills_frame = tk.Frame(card, bg=PANEL)
         self.extra_skills_frame.pack(fill="x", padx=16, pady=(0, 8))
 
+    def _build_review_card(self) -> None:
+        self.review_card = self._panel(self.left_column)
+        header = tk.Frame(self.review_card, bg=PANEL)
+        header.pack(fill="x", padx=16, pady=(8, 0))
+        self.review_title_label = tk.Label(
+            header,
+            text="SESSION REVIEW",
+            bg=PANEL,
+            fg=OK_COLOR,
+            font=(UI_FONT, 10, "bold"),
+            anchor="w",
+        )
+        self.review_title_label.pack(side="left")
+        self.review_hint_label = tk.Label(
+            header,
+            text="Review final results, then configure or Start another session.",
+            bg=PANEL,
+            fg=MUTED,
+            font=(UI_FONT, 8),
+            anchor="e",
+        )
+        self.review_hint_label.pack(side="right")
+        metrics_row = tk.Frame(self.review_card, bg=PANEL)
+        metrics_row.pack(fill="x", padx=16, pady=(5, 2))
+        for column in range(6):
+            metrics_row.columnconfigure(column, weight=1, uniform="review")
+        self.review_metric_labels: list[tuple[tk.Label, tk.Label]] = []
+        for column in range(6):
+            box = tk.Frame(metrics_row, bg=PANEL)
+            box.grid(row=0, column=column, sticky="w", padx=(0, 10))
+            title = tk.Label(
+                box,
+                text="",
+                bg=PANEL,
+                fg=MUTED,
+                font=(UI_FONT, 8),
+                anchor="w",
+            )
+            title.pack(anchor="w")
+            value = tk.Label(
+                box,
+                text="—",
+                bg=PANEL,
+                fg=FG,
+                font=(UI_FONT, 10, "bold"),
+                anchor="w",
+                justify="left",
+                wraplength=150,
+            )
+            value.pack(anchor="w", pady=(1, 0))
+            self.review_metric_labels.append((title, value))
+        self.review_detail_label = tk.Label(
+            self.review_card,
+            text="",
+            bg=PANEL,
+            fg=MUTED,
+            font=(UI_FONT, 8),
+            anchor="w",
+            justify="left",
+            wraplength=760,
+        )
+        self.review_detail_label.pack(fill="x", padx=16, pady=(1, 8))
+
+    def _render_review(self, view: SessionView) -> None:
+        card = getattr(self, "review_card", None)
+        if card is None:
+            return
+        show = view.flow_stage == "review"
+        try:
+            if show:
+                metrics = review_metrics(view)
+                self.review_title_label.configure(
+                    text=f"SESSION REVIEW · {view.lifecycle_label.upper()}",
+                    fg=OK_COLOR
+                    if view.lifecycle == "completed"
+                    else (DANGER if view.lifecycle == "error" else ACCENT),
+                )
+                for index, (title_label, value_label) in enumerate(
+                    self.review_metric_labels
+                ):
+                    if index < len(metrics):
+                        metric = metrics[index]
+                        title_label.configure(text=metric.label.upper())
+                        value_label.configure(
+                            text=metric.value,
+                            fg=TONE_COLORS.get(metric.tone, FG),
+                        )
+                    else:
+                        title_label.configure(text="")
+                        value_label.configure(text="")
+                details: list[str] = []
+                if view.progress_note:
+                    age_text = (
+                        f" ({format_age(view.progress_age_s)} ago)"
+                        if view.progress_age_s is not None
+                        else ""
+                    )
+                    details.append(
+                        f"Last verified progress: {view.progress_note}{age_text}"
+                    )
+                else:
+                    details.append("No verified progress was recorded in this session.")
+                if view.reason:
+                    details.append(f"Reason: {view.reason}")
+                elif view.last_error:
+                    details.append(f"Last error: {view.last_error}")
+                else:
+                    details.append("No runtime errors recorded.")
+                details.append(
+                    "Existing session journal/status remain available in Diagnostics."
+                )
+                self.review_detail_label.configure(text=" · ".join(details))
+                if not self._review_visible:
+                    self.review_card.pack(
+                        fill="x",
+                        pady=(8, 0),
+                        before=self.workspace_panel,
+                    )
+                    self._review_visible = True
+                    self._schedule_canvas_sync()
+            elif self._review_visible:
+                self.review_card.pack_forget()
+                self._review_visible = False
+                self._schedule_canvas_sync()
+        except tk.TclError:
+            pass
+
     def _build_workspace(self) -> None:
         panel = self._panel(self.left_column)
+        self.workspace_panel = panel
         panel.pack(fill="both", expand=True, pady=(8, 0))
         self.bottom_tabs = ttk.Notebook(panel, style="Dashboard.TNotebook")
         self.bottom_tabs.pack(fill="both", expand=True, padx=2, pady=2)
@@ -1304,6 +1438,20 @@ class BotApp:
         self.log_tree.configure(yscrollcommand=log_scroll.set)
         self.log_tree.pack(side="left", fill="both", expand=True)
         log_scroll.pack(side="right", fill="y")
+        self.log_tree.bind("<<TreeviewSelect>>", self._on_log_selected)
+        self.log_detail_var = tk.StringVar(
+            value="Select an event for full timestamp, session and operation details."
+        )
+        tk.Label(
+            parent,
+            textvariable=self.log_detail_var,
+            bg=SURFACE_ALT,
+            fg=MUTED,
+            font=(UI_FONT, 8),
+            anchor="w",
+            justify="left",
+            wraplength=760,
+        ).pack(fill="x", padx=10, pady=(0, 6))
 
     def _build_diagnostics_tab(self, parent: tk.Frame) -> None:
         self.diag_source_label = tk.Label(
@@ -2795,6 +2943,7 @@ class BotApp:
         )
         self.current_view = view
         self._render_session_view(view)
+        self._render_review(view)
         self._render_diagnostics(self._current_diagnostic_rows())
         diag_source = getattr(self, "diag_source_label", None)
         if diag_source is not None:
@@ -3134,7 +3283,28 @@ class BotApp:
 
     def _render_diagnostics(self, rows: list[DiagnosticRow]) -> None:
         if not self._diag_value_labels:
-            for index, row in enumerate(rows):
+            grid_row = 0
+            last_group = None
+            for row in rows:
+                group = str(getattr(row, "group", "") or "")
+                if group and group != last_group:
+                    tk.Label(
+                        self.diag_rows_frame,
+                        text=group.upper(),
+                        bg=SURFACE_ALT,
+                        fg=BLUE,
+                        font=(UI_FONT, 8, "bold"),
+                        anchor="w",
+                    ).grid(
+                        row=grid_row,
+                        column=0,
+                        columnspan=2,
+                        sticky="w",
+                        pady=(8 if grid_row else 0, 1),
+                        padx=(0, 4),
+                    )
+                    grid_row += 1
+                    last_group = group
                 tk.Label(
                     self.diag_rows_frame,
                     text=row.label,
@@ -3143,7 +3313,7 @@ class BotApp:
                     font=(UI_FONT, 9),
                     anchor="w",
                     justify="left",
-                ).grid(row=index, column=0, sticky="w", pady=3, padx=(0, 10))
+                ).grid(row=grid_row, column=0, sticky="w", pady=2, padx=(0, 10))
                 value = tk.Label(
                     self.diag_rows_frame,
                     text="—",
@@ -3154,8 +3324,9 @@ class BotApp:
                     justify="right",
                     wraplength=430,
                 )
-                value.grid(row=index, column=1, sticky="e", pady=3)
+                value.grid(row=grid_row, column=1, sticky="e", pady=2)
                 self._diag_value_labels[row.label] = value
+                grid_row += 1
         for row in rows:
             value_label = self._diag_value_labels.get(row.label)
             if value_label is not None:
@@ -3186,16 +3357,21 @@ class BotApp:
         records = self._filtered_logs()
         try:
             tree.delete(*tree.get_children())
+            self._log_row_records = {}
             for record in reversed(records):
                 local_time = datetime.fromtimestamp(record.timestamp_epoch).strftime(
                     "%H:%M:%S"
                 )
-                tree.insert(
+                item_id = tree.insert(
                     "",
                     "end",
                     values=(local_time, record.level, record.source, record.message),
                     tags=(record.level,),
                 )
+                self._log_row_records[str(item_id)] = record
+            self.log_detail_var.set(
+                "Select an event for full timestamp, session and operation details."
+            )
             sources = ["All sources", *self.log_store.sources()]
             current_source = self._log_source_var.get()
             if current_source not in sources:
@@ -3204,6 +3380,30 @@ class BotApp:
             self.log_source_combo.configure(values=sources)
             self._log_count_var.set(
                 f"{len(records)} shown · {len(self.log_store)} buffered"
+            )
+        except tk.TclError:
+            pass
+
+    def _on_log_selected(self, _event: object = None) -> None:
+        tree = getattr(self, "log_tree", None)
+        detail = getattr(self, "log_detail_var", None)
+        if tree is None or detail is None:
+            return
+        try:
+            selection = tree.selection()
+            if not selection:
+                detail.set(
+                    "Select an event for full timestamp, session and operation details."
+                )
+                return
+            record = self._log_row_records.get(str(selection[0]))
+            if record is None:
+                detail.set("Event details unavailable for this row.")
+                return
+            detail.set(
+                f"{record.timestamp} · {record.level} · {record.source} · "
+                f"session {record.session_id or '—'} · "
+                f"operation {record.operation or '—'}"
             )
         except tk.TclError:
             pass

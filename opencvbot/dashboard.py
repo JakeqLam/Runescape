@@ -841,6 +841,9 @@ class SessionView:
             "break_remaining_s": self.break_remaining_s,
             "health": self.health,
             "health_label": self.health_label,
+            "health_glyph": self.health_glyph,
+            "flow_stage": self.flow_stage,
+            "flow_label": self.flow_label,
             "reason": self.reason,
             "heartbeat_age_s": self.heartbeat_age_s,
             "heartbeat_fresh": self.heartbeat_fresh,
@@ -1258,12 +1261,64 @@ def build_session_view(
     )
 
 
-# ---------------------------------------------------------------- diagnostics
 @dataclass(frozen=True)
 class DiagnosticRow:
     label: str
     value: str
-    tone: str = "normal"  # normal | muted | success | warning | error | accent
+    tone: str = "normal"  # normal | muted | success | warning | error | info | accent
+    group: str = "Session"
+
+
+@dataclass(frozen=True)
+class ReviewMetric:
+    label: str
+    value: str
+    tone: str = "normal"
+
+
+def review_metrics(view: SessionView) -> list[ReviewMetric]:
+    """Final-session summary derived only from existing runtime telemetry."""
+    if view.telemetry_available:
+        if view.completed_work or view.progress_seq:
+            verified = (
+                f"{view.completed_work} completed · {view.progress_seq} verified events"
+            )
+            verified_tone = "success"
+        elif view.flow_stage == "monitor":
+            verified = "Awaiting verified outcome"
+            verified_tone = "warning"
+        else:
+            verified = "No verified outcomes recorded"
+            verified_tone = "muted"
+    else:
+        verified = "Unavailable"
+        verified_tone = "muted"
+    count_value = (
+        str(view.count_value) if view.count_value is not None else "Unavailable"
+    )
+    error_value = str(view.error_count)
+    if view.last_error:
+        error_value += f" · {view.last_error}"
+    return [
+        ReviewMetric("Final elapsed", format_hms(view.elapsed_s), "normal"),
+        ReviewMetric(
+            "Active",
+            format_hms(view.active_s),
+            "success" if view.active_s > 0 else "muted",
+        ),
+        ReviewMetric("Inactive", format_hms(view.inactive_s), "muted"),
+        ReviewMetric(
+            view.count_label,
+            count_value,
+            "normal" if view.count_value is not None else "muted",
+        ),
+        ReviewMetric("Verified outcomes", verified, verified_tone),
+        ReviewMetric(
+            "Errors",
+            error_value,
+            "error" if (view.error_count or view.last_error) else "muted",
+        ),
+    ]
 
 
 def diagnostic_rows(
@@ -1287,24 +1342,52 @@ def diagnostic_rows(
     elif view.progress_note:
         progress_value += f" · {view.progress_note}"
     health_tone = view.health_tone
+    progress_tone = (
+        "success"
+        if view.progress_fresh
+        else "error"
+        if view.progress_fresh is False
+        else "warning"
+        if view.lifecycle == "running"
+        else "muted"
+    )
+    feed_value_tone = view.feed.tone
+    if view.telemetry_available:
+        if view.completed_work or view.progress_seq:
+            verified_value = (
+                f"{view.completed_work} completed · {view.progress_seq} verified events"
+            )
+            verified_tone = "success"
+        elif view.flow_stage == "monitor":
+            verified_value = "Awaiting verified outcome"
+            verified_tone = "warning"
+        else:
+            verified_value = "No verified outcomes recorded"
+            verified_tone = "muted"
+    else:
+        verified_value = "Unavailable"
+        verified_tone = "muted"
     rows = [
+        DiagnosticRow("Session ID", view.session_id or "—", group="Session"),
+        DiagnosticRow("Lifecycle", view.lifecycle_label, group="Session"),
+        DiagnosticRow("Phase", view.phase_label, group="Session"),
+        DiagnosticRow("Operation", view.operation, group="Session"),
         DiagnosticRow(
-            "Telemetry source",
-            "PREVIEW FIXTURE · simulated telemetry — not connected to RuneLite"
-            if view.preview
-            else source_label,
-            "accent" if view.preview else "normal",
+            "State age",
+            format_hms(view.state_duration_s),
+            group="Session",
         ),
-        DiagnosticRow("Session ID", view.session_id or "—"),
-        DiagnosticRow("Lifecycle", view.lifecycle_label),
-        DiagnosticRow("Phase", view.phase_label),
-        DiagnosticRow("Operation", view.operation),
-        DiagnosticRow("Time in state", format_hms(view.state_duration_s)),
-        DiagnosticRow("Runtime health", view.health_label, health_tone),
+        DiagnosticRow(
+            "Runtime health",
+            f"{view.health_glyph} {view.health_label}",
+            health_tone,
+            group="Runtime health",
+        ),
         DiagnosticRow(
             "Health reason",
             view.reason or "None",
             health_tone if view.reason else "muted",
+            group="Runtime health",
         ),
         DiagnosticRow(
             "Runtime heartbeat",
@@ -1314,6 +1397,7 @@ def diagnostic_rows(
             else "warning"
             if view.heartbeat_age_s is not None
             else "muted",
+            group="Runtime health",
         ),
         DiagnosticRow(
             "Last verified progress",
@@ -1326,27 +1410,33 @@ def diagnostic_rows(
                     else "Unavailable"
                 )
             ),
-            "success"
-            if view.progress_fresh
-            else "warning"
-            if view.progress_fresh is False
-            else "muted",
+            progress_tone,
+            group="Activity progress",
         ),
         DiagnosticRow(
             "Progress freshness",
             progress_value,
-            "success"
-            if view.progress_fresh
-            else "warning"
-            if view.progress_fresh is False
-            else "muted",
+            progress_tone,
+            group="Activity progress",
+        ),
+        DiagnosticRow(
+            "Verified outcomes",
+            verified_value,
+            verified_tone,
+            group="Activity progress",
         ),
         DiagnosticRow(
             "Client connection",
             client_detail,
             "success" if view.client.connected else "error",
+            group="Connectivity & observations",
         ),
-        DiagnosticRow("Target Lens feed", feed_value, view.feed.tone),
+        DiagnosticRow(
+            "Target Lens feed",
+            feed_value,
+            feed_value_tone,
+            group="Connectivity & observations",
+        ),
         DiagnosticRow(
             "Observation freshness",
             (
@@ -1354,26 +1444,48 @@ def diagnostic_rows(
                 if view.feed.age_s is not None
                 else f"{view.feed.label} · {view.feed.reason or 'no observation'}"
             ),
-            view.feed.tone,
+            feed_value_tone,
+            group="Connectivity & observations",
         ),
         DiagnosticRow(
             "Game state",
             view.feed.game_state or "Unavailable",
             "normal" if view.feed.game_state else "muted",
+            group="Connectivity & observations",
         ),
-        DiagnosticRow("Recognition FPS", "Unavailable — not measured", "muted"),
-        DiagnosticRow("CPU / RSS", "Unavailable — not measured", "muted"),
+        DiagnosticRow(
+            "Recognition FPS",
+            "Unavailable — not measured",
+            "muted",
+            group="Performance",
+        ),
+        DiagnosticRow(
+            "CPU / RSS",
+            "Unavailable — not measured",
+            "muted",
+            group="Performance",
+        ),
         DiagnosticRow(
             "Last error",
             view.last_error or "None",
             "error" if view.last_error else "muted",
+            group="Errors & logs",
         ),
-        DiagnosticRow("Error count", str(view.error_count)),
+        DiagnosticRow("Error count", str(view.error_count), group="Errors & logs"),
         DiagnosticRow(
-            "Verified progress events",
-            f"{view.progress_seq} · completed_work {view.completed_work}",
+            "Buffered events",
+            f"{buffered_events} / {log_limit}",
+            "muted",
+            group="Errors & logs",
         ),
-        DiagnosticRow("Buffered events", f"{buffered_events} / {log_limit}", "muted"),
+        DiagnosticRow(
+            "Telemetry source",
+            "PREVIEW FIXTURE · simulated telemetry — not connected to RuneLite"
+            if view.preview
+            else source_label,
+            "accent" if view.preview else "normal",
+            group="Telemetry",
+        ),
     ]
     return rows
 
@@ -1486,11 +1598,15 @@ class LogStore:
             ):
                 continue
             if query:
-                haystack = (
-                    f"{record.timestamp} {record.level} {record.source} "
+                text_haystack = (
+                    f"{record.level} {record.source} "
                     f"{record.message} {record.operation or ''}"
                 ).lower()
-                if query not in haystack:
+                full_haystack = f"{record.timestamp} {text_haystack}"
+                if query not in full_haystack and not (
+                    len(query.split()) > 1
+                    and all(token in text_haystack for token in query.split())
+                ):
                     continue
             result.append(record)
         if limit is not None:
@@ -1654,6 +1770,7 @@ PREVIEW_SCENARIOS = (
     "missing-xp",
     "multiple-skills",
     "idle",
+    "stopped",
 )
 
 
@@ -2146,6 +2263,62 @@ def get_preview_fixture(
                     (600, "INFO", "Session", "Simulation started — preview fixture"),
                     (5, "INFO", "Runtime", "Kill #77 confirmed · Cow [fixture]"),
                     (3, "INFO", "XP", "Multiple skill observations (fixture)"),
+                ],
+            ),
+        }
+    if name == "stopped":
+        base_xp = xp_for_level(12)
+        cur_xp = base_xp + 3240
+        status = _preview_status(
+            now=current,
+            state="idle",
+            phase="idle",
+            started_offset=2509.0,
+            heartbeat_offset=0.3,
+            progress_offset=12.0,
+            progress_note="kill",
+            progress_fields={"kills": 235, "attacks": 245},
+            operation="Stopped by user",
+            elapsed=2509.0,
+            active=324.0,
+            inactive=2185.0,
+            skills={
+                "Strength": {
+                    "xp": cur_xp,
+                    "session_start_xp": base_xp,
+                    "observed_at_epoch": current - 12.0,
+                }
+            },
+            outcome="stopped",
+        )
+        status["metrics"]["skills"] = {
+            "Strength": {
+                "xp": cur_xp,
+                "session_start_xp": base_xp,
+                "observed_at_epoch": current - 12.0,
+            }
+        }
+        return {
+            **base_common,
+            "status": status,
+            "elapsed_s": 2509.0,
+            "active_s": 324.0,
+            "inactive_s": 2185.0,
+            "state_entered_epoch": current - 30.0,
+            "progress_fields": {"kills": 235, "attacks": 245},
+            "skills": status["metrics"]["skills"],
+            "logs": _preview_logs(
+                current,
+                [
+                    (2509, "INFO", "Session", "Simulation started — preview fixture"),
+                    (30, "INFO", "Session", "Stop requested by user [fixture]"),
+                    (
+                        30,
+                        "INFO",
+                        "Session",
+                        "Done: elapsed=2509.0s active=324.0s antiban=2185.0s kills=235 [fixture]",
+                    ),
+                    (12, "INFO", "Runtime", "Kill #235 confirmed ? Cow [fixture]"),
                 ],
             ),
         }

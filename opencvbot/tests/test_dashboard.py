@@ -22,6 +22,7 @@ from opencvbot.dashboard import (
     get_preview_fixture,
     inspect_feed,
     level_for_xp,
+    review_metrics,
     skill_icon_path,
     xp_for_level,
     xp_progress,
@@ -590,6 +591,7 @@ def test_preview_fixtures_cover_scenarios_without_fabricating_unavailable_fields
         "missing-xp": ("healthy", "Woodcutting", 1),
         "multiple-skills": ("healthy", "Strength", 3),
         "idle": ("idle", "Strength", 1),
+        "stopped": ("stopped", "Strength", 1),
     }
     assert set(PREVIEW_SCENARIOS) == set(expected)
     for scenario in PREVIEW_SCENARIOS:
@@ -675,3 +677,53 @@ def test_semantic_design_tokens_flow_stage_and_health_glyphs() -> None:
     assert running.health_glyph == "\u25cf"
     assert _feed_active().tone == "info"
     assert stalled.health_glyph != running.health_glyph
+
+
+def test_log_search_requires_all_tokens_and_diagnostics_are_grouped() -> None:
+    store = LogStore()
+    store.append("Alpha beta token=SECRET", level="INFO", source="Runtime")
+    store.append("Alpha gamma", level="WARN", source="XP")
+    assert len(store.filtered(search="alpha")) == 2
+    assert len(store.filtered(search="alpha beta")) == 1
+    assert len(store.filtered(search="alpha beta token")) == 1
+    now = 1_700_000_000.0
+    view = _view(now, _status(now), elapsed=100, active=80, inactive=20)
+    rows = diagnostic_rows(view, buffered_events=2)
+    grouped = {row.label: row.group for row in rows}
+    assert grouped["Verified outcomes"] == "Activity progress"
+    assert grouped["Runtime heartbeat"] == "Runtime health"
+    assert grouped["Target Lens feed"] == "Connectivity & observations"
+    assert grouped["Recognition FPS"] == "Performance"
+    verified = next(row for row in rows if row.label == "Verified outcomes")
+    assert verified.value == "4 completed \u00b7 4 verified events"
+    assert verified.tone == "success"
+
+
+def test_review_metrics_reuse_final_session_telemetry() -> None:
+    now = 1_700_000_000.0
+    fixture = get_preview_fixture("stopped", now=now)
+    view = build_session_view(
+        status=fixture["status"],
+        now=now,
+        elapsed_s=fixture["elapsed_s"],
+        active_s=fixture["active_s"],
+        inactive_s=fixture["inactive_s"],
+        state_entered_epoch=fixture["state_entered_epoch"],
+        feed=fixture["feed"],
+        client=fixture["client"],
+        expected_skill=fixture["expected_skill"],
+        activity_id=fixture["activity_id"],
+        activity_name=fixture["activity_name"],
+        progress_fields=fixture["progress_fields"],
+        preview=True,
+        preview_label=fixture["preview_label"],
+    )
+    metrics = {metric.label: metric for metric in review_metrics(view)}
+    assert metrics["Final elapsed"].value == "00:41:49"
+    assert metrics["Active"].value == "00:05:24"
+    assert metrics["Inactive"].value == "00:36:25"
+    assert metrics["Kills"].value == "235"
+    assert "verified events" in metrics["Verified outcomes"].value
+    assert metrics["Errors"].value == "0"
+    assert view.flow_stage == "review"
+    assert view.health == "stopped"

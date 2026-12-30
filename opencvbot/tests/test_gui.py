@@ -499,3 +499,54 @@ def test_log_severity_colors_use_semantic_tokens(tmp_path, monkeypatch) -> None:
         app.telemetry.close(final_state="closed")
     finally:
         root.destroy()
+
+
+def test_stopped_preview_shows_review_card_diagnostics_groups_and_log_details(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("OPENCVBOT_DATA", str(tmp_path))
+    try:
+        root = tk.Tk()
+    except tk.TclError as exc:  # pragma: no cover
+        pytest.skip(f"no display available: {exc}")
+    root.withdraw()
+    try:
+        from opencvbot.gui import BotApp
+
+        app = BotApp(root, preview_scenario="stopped")
+        view = app.current_view
+        assert view is not None
+        assert view.flow_stage == "review"
+        assert app._review_visible is True
+        assert app.review_card.winfo_manager() == "pack"
+        assert "SESSION REVIEW" in app.review_title_label.cget("text")
+        labels = [title.cget("text") for title, _value in app.review_metric_labels]
+        assert "FINAL ELAPSED" in labels
+        assert "VERIFIED OUTCOMES" in labels
+        assert "Verified outcomes" in app._diag_value_labels
+        group_headers = [
+            child.cget("text")
+            for child in app.diag_rows_frame.grid_slaves()
+            if child.cget("text")
+            in {
+                "SESSION",
+                "RUNTIME HEALTH",
+                "ACTIVITY PROGRESS",
+                "CONNECTIVITY & OBSERVATIONS",
+                "PERFORMANCE",
+                "ERRORS & LOGS",
+                "TELEMETRY",
+            }
+        ]
+        assert "ACTIVITY PROGRESS" in group_headers
+
+        app._refresh_log_view()
+        children = app.log_tree.get_children()
+        assert children
+        app.log_tree.selection_set(children[0])
+        app._on_log_selected()
+        detail = app.log_detail_var.get()
+        assert "session" in detail and "operation" in detail
+        app.telemetry.close(final_state="closed")
+    finally:
+        root.destroy()
