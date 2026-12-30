@@ -82,6 +82,10 @@ def test_gui_can_switch_between_bots_and_back(tmp_path, monkeypatch) -> None:
         assert app.client_section.is_open is False
         app.client_section.set_open(True)
 
+        assert app.activity_identity_name.cget("text") == "Combat Fighter"
+        assert app.flow_badge_label.cget("text") == "CONFIGURE"
+        assert "Target: goblin" in app.options_section.summary_label.cget("text")
+        assert "Idle" in app.health_value.cget("text")
         assert app.elapsed_label.winfo_exists()
         assert app.active_label.winfo_exists()
         assert app.inactive_label.winfo_exists()
@@ -447,6 +451,10 @@ def test_preview_fixture_mode_is_labelled_and_locks_live_controls(
         assert app.xp_gain_value.cget("text") == "3,240"
         assert app.xp_rate_value.cget("text") == "4,649"
         assert app.count_value_label.cget("text") == "235"
+        assert app.flow_badge_label.cget("text") == "MONITOR"
+        assert app.activity_identity_name.cget("text") == "Combat Fighter"
+        assert app.health_value.cget("text").startswith("\u25cf Healthy")
+        assert app.health_reason_label.winfo_manager() == ""
         assert str(app.activity_combo.cget("state")) == "disabled"
         assert app.start_button.cget("state") == "disabled"
         assert app.stop_button.cget("state") == "disabled"
@@ -463,6 +471,31 @@ def test_preview_fixture_mode_is_labelled_and_locks_live_controls(
         assert "PREVIEW FIXTURE" in diag_text
         assert "PreviewCharacter" not in diag_text
         assert not (tmp_path / "gui_settings.json").exists()
+        app.telemetry.close(final_state="closed")
+    finally:
+        root.destroy()
+
+
+def test_log_severity_colors_use_semantic_tokens(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("OPENCVBOT_DATA", str(tmp_path))
+    try:
+        root = tk.Tk()
+    except tk.TclError as exc:  # pragma: no cover
+        pytest.skip(f"no display available: {exc}")
+    root.withdraw()
+    try:
+        from opencvbot import gui as gui_module
+        from opencvbot.dashboard import THEME
+        from opencvbot.gui import BotApp
+
+        app = BotApp(root)
+        assert str(app.log_tree.tag_configure("INFO", "foreground")) in {
+            THEME["info"],
+            gui_module.BLUE,
+        }
+        assert str(app.log_tree.tag_configure("DEBUG", "foreground")) == THEME["debug"]
+        assert str(app.log_tree.tag_configure("WARN", "foreground")) == THEME["warning"]
+        assert str(app.log_tree.tag_configure("ERROR", "foreground")) == THEME["error"]
         app.telemetry.close(final_state="closed")
     finally:
         root.destroy()

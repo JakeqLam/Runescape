@@ -1,14 +1,15 @@
-"""Tkinter control panel for the OpenCV OSRS bots (main screen + bot pages).
+"""Tkinter single-session OSRS Agent dashboard + existing OpenCVBot runtime.
 
 Launch from the repository root::
 
     uv run python -m opencvbot.gui
+    uv run python -m opencvbot.gui --preview combat-running
 
-The main screen lists the available bots (combat, woodcutting, fishing, city
-travel) from :mod:`opencvbot.bots`; opening one loads its options, shared run
-settings and log.  "← All bots" returns to the main screen (when the bot is
-stopped).  Routes for the travel bot are recorded in-game with the real mouse
-from a button on its bot page; bank trips are automatic.
+The dashboard is a read-only presentation layer over the existing bots,
+observability status/journal, Target Lens feed and Win32 client binding::
+Configure -> Monitor -> Review.  Lifecycle controls remain Start/Stop (F12
+also stops); there is no fabricated Pause control.  Travel route recording
+remains in the collapsible activity configuration / route dialog.
 """
 
 from __future__ import annotations
@@ -33,9 +34,12 @@ from opencvbot.dashboard import (
     ACTIVITY_NAMES,
     ACTIVITY_SKILLS,
     LOG_BUFFER_LIMIT,
+    MONO_FONT,
     PREVIEW_SCENARIOS,
     SKILL_ICON_DIR,
+    SPACING,
     THEME,
+    UI_FONT,
     ClientHealth,
     DiagnosticRow,
     LogStore,
@@ -81,22 +85,33 @@ PANEL = THEME["surface"]
 RAISED = THEME["raised"]
 SURFACE_ALT = THEME["surface_alt"]
 FIELD = THEME["input"]
+FIELD_HOVER = THEME["input_hover"]
 FG = THEME["text"]
 MUTED = THEME["muted"]
+DISABLED = THEME["disabled"]
 ACCENT = THEME["accent"]
-ACCENT_HOVER = "#f6b565"
+ACCENT_HOVER = THEME["accent_hover"]
+ACCENT_SURFACE = THEME["accent_surface"]
 DANGER = THEME["error"]
-DANGER_HOVER = "#f09a9a"
+DANGER_HOVER = THEME["error_hover"]
+DANGER_SURFACE = THEME["error_surface"]
 BORDER = THEME["border"]
 BORDER_STRONG = THEME["border_strong"]
 WARN = THEME["warning"]
+WARN_SURFACE = THEME["warning_surface"]
 OK_COLOR = THEME["success"]
+OK_SURFACE = THEME["success_surface"]
 BLUE = THEME["info"]
+INFO_SURFACE = THEME["info_surface"]
+OBJECTIVE = THEME["objective"]
+OBJECTIVE_SURFACE = THEME["objective_surface"]
+SELECTION = THEME["selection"]
 START_BG = THEME["start"]
 START_HOVER = THEME["start_hover"]
 STOP_BG = THEME["stop"]
 STOP_HOVER = THEME["stop_hover"]
 DEBUG_COLOR = THEME["debug"]
+INACTIVE = THEME["inactive"]
 
 POLL_MS = 120
 STATUS_MS = 800
@@ -109,8 +124,10 @@ TONE_COLORS = {
     "muted": MUTED,
     "success": OK_COLOR,
     "warning": WARN,
-    "error": "#e58282",
+    "error": DANGER,
     "accent": ACCENT,
+    "info": BLUE,
+    "objective": OBJECTIVE,
 }
 
 
@@ -146,7 +163,7 @@ def _info_button(
         highlightthickness=1,
         highlightbackground=BORDER_STRONG,
         highlightcolor=ACCENT,
-        font=("Segoe UI", 8, "bold"),
+        font=(UI_FONT, 8, "bold"),
         width=2,
         padx=0,
         pady=0,
@@ -172,8 +189,11 @@ class CollapsibleSection:
         *,
         open: bool = True,
         info_command: Any | None = None,
+        on_change: Any | None = None,
     ) -> None:
         self.title = title
+        self._on_change = on_change
+        self._summary = ""
         self.frame = tk.Frame(
             parent,
             bg=PANEL,
@@ -193,7 +213,7 @@ class CollapsibleSection:
             relief="flat",
             bd=0,
             anchor="w",
-            font=("Segoe UI", 10, "bold"),
+            font=(UI_FONT, 10, "bold"),
             padx=8,
             pady=7,
             cursor="hand2",
@@ -206,17 +226,41 @@ class CollapsibleSection:
             _info_button(self.header, info_command, bg=RAISED).pack(
                 side="right", padx=(0, 8)
             )
+        self.summary_label = tk.Label(
+            self.header,
+            text="",
+            bg=RAISED,
+            fg=MUTED,
+            font=(UI_FONT, 8),
+            anchor="e",
+        )
+        self.summary_label.pack(side="right", padx=(4, 4))
         self.content = tk.Frame(self.frame, bg=PANEL)
         self._open = bool(open)
         self._render()
+
+    def set_summary(self, text: str) -> None:
+        summary = str(text or "").strip()
+        if summary == self._summary:
+            return
+        self._summary = summary
+        try:
+            self.summary_label.configure(text=summary)
+        except tk.TclError:
+            pass
 
     def _render(self) -> None:
         arrow = "▾" if self._open else "▸"
         self.toggle_button.configure(text=f"{arrow}  {self.title}")
         if self._open:
-            self.content.pack(fill="x", padx=10, pady=(2, 10))
+            self.content.pack(fill="x", padx=SPACING["md"], pady=(2, 10))
         else:
             self.content.pack_forget()
+        if callable(self._on_change):
+            try:
+                self._on_change()
+            except Exception:  # noqa: BLE001, S110 - layout callback best effort
+                pass
 
     def set_open(self, open: bool) -> None:
         self._open = bool(open)
@@ -316,6 +360,11 @@ class BotApp:
         self._xp_fraction = 0.0
         self._xp_fill_color = OK_COLOR
         self._util_active_fraction = 0.0
+        self._canvas_sync_after: str | None = None
+        self._syncing_canvas = False
+        self._canvas_last_size: tuple[int, int] = (0, 0)
+        self._reason_visible = False
+        self._break_visible = False
         self.current_view: SessionView | None = None
         self.telemetry: Telemetry | None = None
         try:
@@ -383,23 +432,48 @@ class BotApp:
             )
         self._refresh_status()
         self._refresh_dashboard()
+        self._schedule_canvas_sync()
         self.root.after(POLL_MS, self._poll_queue)
         self.root.after(STATUS_MS, self._status_loop)
         self.root.after(TIMER_MS, self._timer_loop)
 
     # ------------------------------------------------------------- scrolling
     def _on_content_configure(self, _event: object = None) -> None:
-        try:
-            self.canvas.configure(scrollregion=self.canvas.bbox("all"))
-        except tk.TclError:
-            pass
+        self._schedule_canvas_sync()
 
     def _on_canvas_configure(self, event: tk.Event) -> None:
+        width = int(getattr(event, "width", 0) or 0)
+        self._apply_responsive_layout(width)
+        self._schedule_canvas_sync()
+
+    def _schedule_canvas_sync(self) -> None:
+        if getattr(self, "_canvas_sync_after", None) is not None:
+            return
         try:
-            self.canvas.itemconfigure(self._content_window, width=event.width)
+            self._canvas_sync_after = self.root.after_idle(self._sync_canvas_height)
+        except tk.TclError:
+            self._canvas_sync_after = None
+
+    def _sync_canvas_height(self) -> None:
+        self._canvas_sync_after = None
+        if getattr(self, "_syncing_canvas", False) or not hasattr(self, "canvas"):
+            return
+        try:
+            width = max(1, int(self.canvas.winfo_width()))
+            view_height = max(1, int(self.canvas.winfo_height()))
+            natural_height = max(1, int(self.content.winfo_reqheight()))
+            target_height = max(view_height, natural_height)
+            self._syncing_canvas = True
+            if (width, target_height) != self._canvas_last_size:
+                self._canvas_last_size = (width, target_height)
+                self.canvas.itemconfigure(
+                    self._content_window, width=width, height=target_height
+                )
+            self.canvas.configure(scrollregion=(0, 0, width, target_height))
         except tk.TclError:
             pass
-        self._apply_responsive_layout(int(getattr(event, "width", 0) or 0))
+        finally:
+            self._syncing_canvas = False
 
     def _on_mousewheel(self, event: tk.Event) -> None:
         widget = getattr(event, "widget", None)
@@ -432,49 +506,47 @@ class BotApp:
             background=FIELD,
             foreground=MUTED,
             padding=(16, 6),
-            font=("Segoe UI", 10, "bold"),
+            font=(UI_FONT, 10, "bold"),
         )
         style.map(
             "TNotebook.Tab",
-            background=[("selected", PANEL), ("active", "#3f444d")],
+            background=[("selected", PANEL), ("active", FIELD_HOVER)],
             foreground=[("selected", FG), ("active", FG)],
         )
+        style.configure("TLabel", background=PANEL, foreground=FG, font=(UI_FONT, 10))
         style.configure(
-            "TLabel", background=PANEL, foreground=FG, font=("Segoe UI", 10)
+            "Muted.TLabel", background=PANEL, foreground=MUTED, font=(UI_FONT, 9)
         )
         style.configure(
-            "Muted.TLabel", background=PANEL, foreground=MUTED, font=("Segoe UI", 9)
-        )
-        style.configure(
-            "Header.TLabel", background=BG, foreground=FG, font=("Segoe UI", 18, "bold")
+            "Header.TLabel", background=BG, foreground=FG, font=(UI_FONT, 18, "bold")
         )
         style.configure(
             "PageHeader.TLabel",
             background=BG,
             foreground=FG,
-            font=("Segoe UI", 15, "bold"),
+            font=(UI_FONT, 15, "bold"),
         )
         style.configure(
-            "Sub.TLabel", background=BG, foreground=MUTED, font=("Segoe UI", 10)
+            "Sub.TLabel", background=BG, foreground=MUTED, font=(UI_FONT, 10)
         )
         style.configure(
-            "Warning.TLabel", background=PANEL, foreground=WARN, font=("Segoe UI", 9)
+            "Warning.TLabel", background=PANEL, foreground=WARN, font=(UI_FONT, 9)
         )
         style.configure("TLabelframe", background=PANEL, bordercolor=BORDER)
         style.configure(
             "TLabelframe.Label",
             background=PANEL,
             foreground=MUTED,
-            font=("Segoe UI", 9, "bold"),
+            font=(UI_FONT, 9, "bold"),
         )
         style.configure(
-            "TRadiobutton", background=PANEL, foreground=FG, font=("Segoe UI", 10)
+            "TRadiobutton", background=PANEL, foreground=FG, font=(UI_FONT, 10)
         )
         style.map(
             "TRadiobutton", background=[("active", PANEL)], foreground=[("active", FG)]
         )
         style.configure(
-            "TCheckbutton", background=PANEL, foreground=FG, font=("Segoe UI", 10)
+            "TCheckbutton", background=PANEL, foreground=FG, font=(UI_FONT, 10)
         )
         style.map(
             "TCheckbutton", background=[("active", PANEL)], foreground=[("active", FG)]
@@ -501,7 +573,7 @@ class BotApp:
         self.root.option_add("*TCombobox*Listbox.background", FIELD)
         self.root.option_add("*TCombobox*Listbox.foreground", FG)
         self.root.option_add("*TCombobox*Listbox.selectBackground", ACCENT)
-        self.root.option_add("*TCombobox*Listbox.selectForeground", "#ffffff")
+        self.root.option_add("*TCombobox*Listbox.selectForeground", BG)
         style.configure(
             "Small.TButton",
             background=FIELD,
@@ -509,10 +581,10 @@ class BotApp:
             bordercolor=BORDER,
             lightcolor=FIELD,
             darkcolor=FIELD,
-            font=("Segoe UI", 9),
+            font=(UI_FONT, 9),
             padding=(8, 3),
         )
-        style.map("Small.TButton", background=[("active", "#3f444d")])
+        style.map("Small.TButton", background=[("active", FIELD_HOVER)])
         style.configure(
             "Dashboard.TNotebook",
             background=PANEL,
@@ -524,7 +596,7 @@ class BotApp:
             background=PANEL,
             foreground=MUTED,
             padding=(14, 7),
-            font=("Segoe UI", 10, "bold"),
+            font=(UI_FONT, 10, "bold"),
             borderwidth=0,
         )
         style.map(
@@ -541,18 +613,18 @@ class BotApp:
             lightcolor=SURFACE_ALT,
             darkcolor=SURFACE_ALT,
             rowheight=24,
-            font=("Segoe UI", 9),
+            font=(UI_FONT, 9),
         )
         style.configure(
             "Dashboard.Treeview.Heading",
             background=RAISED,
             foreground=MUTED,
-            font=("Segoe UI", 9, "bold"),
+            font=(UI_FONT, 9, "bold"),
             relief="flat",
         )
         style.map(
             "Dashboard.Treeview",
-            background=[("selected", "#3a3f47")],
+            background=[("selected", FIELD_HOVER)],
             foreground=[("selected", FG)],
         )
         style.configure(
@@ -580,25 +652,35 @@ class BotApp:
         *,
         bg: str = ACCENT,
         active: str = ACCENT_HOVER,
+        fg: str | None = None,
+        active_fg: str | None = None,
         font_size: int = 10,
         padx: int = 16,
         pady: int = 7,
     ) -> tk.Button:
+        if fg is None:
+            fg = BG if bg in {ACCENT, ACCENT_HOVER, START_BG, START_HOVER} else FG
+        if active_fg is None:
+            active_fg = fg
         return tk.Button(
             parent,
             text=text,
             command=command,
             bg=bg,
-            fg="#ffffff",
+            fg=fg,
             activebackground=active,
-            activeforeground="#ffffff",
-            disabledforeground="#8a938d",
+            activeforeground=active_fg,
+            disabledforeground=DISABLED,
             relief="flat",
-            font=("Segoe UI", font_size, "bold"),
+            font=(UI_FONT, font_size, "bold"),
             padx=padx,
             pady=pady,
             cursor="hand2",
             bd=0,
+            highlightthickness=1,
+            highlightbackground=bg,
+            highlightcolor=ACCENT,
+            takefocus=1,
         )
 
     # ---------------------------------------------------------------- header
@@ -615,22 +697,22 @@ class BotApp:
             text="OSRS Agent",
             bg=PANEL,
             fg=FG,
-            font=("Segoe UI", 14, "bold"),
+            font=(UI_FONT, 14, "bold"),
         ).pack(side="left")
         tk.Label(
             inner,
             text="Activity",
             bg=PANEL,
-            fg=MUTED,
-            font=("Segoe UI", 9),
+            fg=ACCENT,
+            font=(UI_FONT, 8, "bold"),
         ).pack(side="left", padx=(22, 6))
         self.activity_combo = ttk.Combobox(
             inner,
             textvariable=self._activity_var,
             state="readonly",
-            width=14,
+            width=16,
             values=list(self._activity_by_label),
-            font=("Segoe UI", 9),
+            font=(UI_FONT, 10, "bold"),
         )
         self.activity_combo.pack(side="left")
         self.activity_combo.bind("<<ComboboxSelected>>", self._on_activity_selected)
@@ -640,7 +722,7 @@ class BotApp:
             text="● Checking RuneLite…",
             bg=PANEL,
             fg=MUTED,
-            font=("Segoe UI", 9, "bold"),
+            font=(UI_FONT, 9, "bold"),
         )
         self.connection_label.pack(side="left", padx=(0, 10))
         _info_button(
@@ -662,9 +744,9 @@ class BotApp:
                     "PREVIEW FIXTURE  ·  Simulated telemetry for UI review only — "
                     "not connected to RuneLite and no game actions can be started."
                 ),
-                bg="#33291b",
+                bg=ACCENT_SURFACE,
                 fg=ACCENT,
-                font=("Segoe UI", 9, "bold"),
+                font=(UI_FONT, 9, "bold"),
                 anchor="w",
                 padx=18,
                 pady=5,
@@ -699,6 +781,8 @@ class BotApp:
             self._on_stop,
             bg=STOP_BG,
             active=STOP_HOVER,
+            fg=DANGER,
+            active_fg=DANGER_HOVER,
             font_size=10,
             padx=18,
             pady=6,
@@ -710,15 +794,15 @@ class BotApp:
             text="F12 stops a running session",
             bg=RAISED,
             fg=MUTED,
-            font=("Segoe UI", 9),
+            font=(UI_FONT, 9),
         ).pack(side="left", padx=(14, 0))
         tk.Frame(inner, bg=RAISED).pack(side="left", fill="x", expand=True)
         self.stats_label = tk.Label(
-            inner, text="", bg=RAISED, fg=MUTED, font=("Segoe UI", 9)
+            inner, text="", bg=RAISED, fg=MUTED, font=(UI_FONT, 9)
         )
         self.stats_label.pack(side="right", padx=(12, 0))
         self.state_label = tk.Label(
-            inner, text="Idle", bg=RAISED, fg=MUTED, font=("Segoe UI", 10, "bold")
+            inner, text="Idle", bg=RAISED, fg=MUTED, font=(UI_FONT, 10, "bold")
         )
         self.state_label.pack(side="right")
 
@@ -764,8 +848,41 @@ class BotApp:
     def _build_timer_card(self) -> None:
         card = self._panel(self.left_column)
         card.pack(fill="x")
+        identity = tk.Frame(card, bg=PANEL)
+        identity.pack(fill="x", padx=16, pady=(9, 0))
+        identity_left = tk.Frame(identity, bg=PANEL)
+        identity_left.pack(side="left", fill="x", expand=True)
+        self.activity_identity_name = tk.Label(
+            identity_left,
+            text="",
+            bg=PANEL,
+            fg=ACCENT,
+            font=(UI_FONT, 11, "bold"),
+            anchor="w",
+        )
+        self.activity_identity_name.pack(anchor="w")
+        self.activity_identity_tagline = tk.Label(
+            identity_left,
+            text="",
+            bg=PANEL,
+            fg=MUTED,
+            font=(UI_FONT, 8),
+            anchor="w",
+            justify="left",
+        )
+        self.activity_identity_tagline.pack(anchor="w")
+        self.flow_badge_label = tk.Label(
+            identity,
+            text="CONFIGURE",
+            bg=SURFACE_ALT,
+            fg=BLUE,
+            font=(UI_FONT, 8, "bold"),
+            padx=8,
+            pady=2,
+        )
+        self.flow_badge_label.pack(side="right", anchor="ne")
         row = tk.Frame(card, bg=PANEL)
-        row.pack(fill="x", padx=16, pady=(12, 8))
+        row.pack(fill="x", padx=16, pady=(4, 6))
         for column in range(3):
             row.columnconfigure(column, weight=1, uniform="timer")
         elapsed_box = tk.Frame(row, bg=PANEL)
@@ -775,16 +892,16 @@ class BotApp:
             text="TOTAL ELAPSED",
             bg=PANEL,
             fg=MUTED,
-            font=("Segoe UI", 9, "bold"),
+            font=(UI_FONT, 8, "bold"),
         ).pack(anchor="w")
         self.elapsed_label = tk.Label(
             elapsed_box,
             text="00:00:00",
             bg=PANEL,
             fg=FG,
-            font=("Consolas", 20, "bold"),
+            font=(MONO_FONT, 20, "bold"),
         )
-        self.elapsed_label.pack(anchor="w", pady=(2, 0))
+        self.elapsed_label.pack(anchor="w", pady=(1, 0))
         active_box = tk.Frame(row, bg=PANEL)
         active_box.grid(row=0, column=1, sticky="w")
         tk.Label(
@@ -792,16 +909,16 @@ class BotApp:
             text="ACTIVE",
             bg=PANEL,
             fg=MUTED,
-            font=("Segoe UI", 9, "bold"),
+            font=(UI_FONT, 8, "bold"),
         ).pack(anchor="w")
         self.active_label = tk.Label(
             active_box,
             text="00:00:00",
             bg=PANEL,
             fg=OK_COLOR,
-            font=("Consolas", 15, "bold"),
+            font=(MONO_FONT, 15, "bold"),
         )
-        self.active_label.pack(anchor="w", pady=(4, 0))
+        self.active_label.pack(anchor="w", pady=(3, 0))
         inactive_box = tk.Frame(row, bg=PANEL)
         inactive_box.grid(row=0, column=2, sticky="w")
         inactive_title = tk.Frame(inactive_box, bg=PANEL)
@@ -811,7 +928,7 @@ class BotApp:
             text="INACTIVE",
             bg=PANEL,
             fg=MUTED,
-            font=("Segoe UI", 9, "bold"),
+            font=(UI_FONT, 8, "bold"),
         ).pack(side="left")
         _info_button(
             inactive_title,
@@ -828,13 +945,13 @@ class BotApp:
             text="00:00:00",
             bg=PANEL,
             fg=FG,
-            font=("Consolas", 15, "bold"),
+            font=(MONO_FONT, 15, "bold"),
         )
-        self.inactive_label.pack(anchor="w", pady=(4, 0))
+        self.inactive_label.pack(anchor="w", pady=(3, 0))
         self.util_canvas = tk.Canvas(
             card,
             height=5,
-            bg=FIELD,
+            bg=THEME["inactive_surface"],
             highlightthickness=0,
             bd=0,
         )
@@ -845,37 +962,39 @@ class BotApp:
             text="",
             bg=PANEL,
             fg=WARN,
-            font=("Segoe UI", 9, "bold"),
+            font=(UI_FONT, 9, "bold"),
             anchor="w",
         )
-        self.break_label.pack(fill="x", padx=16, pady=(0, 8))
+        self._break_visible = False
 
     def _build_state_card(self) -> None:
         card = self._panel(self.left_column)
-        card.pack(fill="x", pady=(10, 0))
+        card.pack(fill="x", pady=(8, 0))
         title_row = tk.Frame(card, bg=PANEL)
-        title_row.pack(fill="x", padx=16, pady=(10, 0))
+        title_row.pack(fill="x", padx=16, pady=(8, 0))
         tk.Label(
             title_row,
             text="SESSION STATE",
             bg=PANEL,
             fg=MUTED,
-            font=("Segoe UI", 9, "bold"),
+            font=(UI_FONT, 9, "bold"),
         ).pack(side="left")
         _info_button(
             title_row,
             lambda: self._show_help(
-                "Runtime health",
-                "Lifecycle, phase, operation, time in state and runtime health "
-                "are shown independently. Health is never inferred from a "
-                "fresh heartbeat alone: stale heartbeats, disconnected clients, "
-                "stale/unavailable Target Lens observations and stalled "
-                "verified progress each have their own state.",
+                "Session state & runtime health",
+                "Lifecycle, phase, current operation, state age and runtime "
+                "health are shown independently. State age is the time since "
+                "the latest runtime Telemetry state change (state_change / "
+                "session_start in the session journal; fallback "
+                "status.updated_epoch), not activity progress age. A fresh "
+                "heartbeat never marks stalled progress, a stale feed or a "
+                "disconnected client healthy.",
             ),
             bg=PANEL,
         ).pack(side="left", padx=(6, 0))
         grid = tk.Frame(card, bg=PANEL)
-        grid.pack(fill="x", padx=16, pady=(8, 4))
+        grid.pack(fill="x", padx=16, pady=(5, 2))
         for column, weight in ((0, 1), (1, 1), (2, 2), (3, 1), (4, 1)):
             grid.columnconfigure(column, weight=weight)
 
@@ -887,43 +1006,43 @@ class BotApp:
                 text=label,
                 bg=PANEL,
                 fg=MUTED,
-                font=("Segoe UI", 8, "bold"),
+                font=(UI_FONT, 8, "bold"),
             ).pack(anchor="w")
             value = tk.Label(
                 box,
                 text="—",
                 bg=PANEL,
                 fg=FG,
-                font=("Segoe UI", 10, "bold"),
+                font=(UI_FONT, 10, "bold"),
                 anchor="w",
                 justify="left",
                 wraplength=190 if column == 2 else 150,
             )
-            value.pack(anchor="w", pady=(2, 0))
+            value.pack(anchor="w", pady=(1, 0))
             return value
 
         self.lifecycle_value = field(0, "LIFECYCLE")
         self.phase_value = field(1, "PHASE")
         self.operation_value = field(2, "CURRENT OPERATION")
-        self.state_duration_value = field(3, "TIME IN STATE")
+        self.state_duration_value = field(3, "STATE AGE")
         self.health_value = field(4, "RUNTIME HEALTH")
         self.health_reason_label = tk.Label(
             card,
             text="",
             bg=PANEL,
             fg=MUTED,
-            font=("Segoe UI", 9),
+            font=(UI_FONT, 9),
             anchor="w",
             justify="left",
             wraplength=760,
         )
-        self.health_reason_label.pack(fill="x", padx=16, pady=(0, 10))
+        self._reason_visible = False
 
     def _build_activity_card(self) -> None:
         card = self._panel(self.left_column)
-        card.pack(fill="x", pady=(10, 0))
+        card.pack(fill="x", pady=(8, 0))
         header = tk.Frame(card, bg=PANEL)
-        header.pack(fill="x", padx=16, pady=(12, 4))
+        header.pack(fill="x", padx=16, pady=(9, 2))
         icon_box = tk.Frame(
             header,
             bg=SURFACE_ALT,
@@ -936,20 +1055,20 @@ class BotApp:
             text="—",
             bg=SURFACE_ALT,
             fg=MUTED,
-            font=("Segoe UI", 9, "bold"),
+            font=(UI_FONT, 9, "bold"),
             width=5,
             height=2,
             compound="center",
         )
         self.skill_icon_label.pack(padx=3, pady=3)
         names = tk.Frame(header, bg=PANEL)
-        names.pack(side="left", fill="x", expand=True, padx=(12, 0))
+        names.pack(side="left", fill="x", expand=True, padx=(10, 0))
         self.skill_name_label = tk.Label(
             names,
             text="Activity",
             bg=PANEL,
             fg=FG,
-            font=("Segoe UI", 13, "bold"),
+            font=(UI_FONT, 12, "bold"),
             anchor="w",
         )
         self.skill_name_label.pack(anchor="w")
@@ -958,40 +1077,40 @@ class BotApp:
             text="Level unavailable",
             bg=PANEL,
             fg=MUTED,
-            font=("Segoe UI", 9),
+            font=(UI_FONT, 8),
             anchor="w",
         )
-        self.skill_level_label.pack(anchor="w", pady=(2, 0))
+        self.skill_level_label.pack(anchor="w", pady=(1, 0))
         self.skill_pct_label = tk.Label(
             header,
             text="—",
             bg=PANEL,
             fg=ACCENT,
-            font=("Segoe UI", 11, "bold"),
+            font=(UI_FONT, 10, "bold"),
         )
         self.skill_pct_label.pack(side="right", anchor="e")
         self.xp_bar = tk.Canvas(
             card,
-            height=9,
-            bg=FIELD,
+            height=8,
+            bg=THEME["inactive_surface"],
             highlightthickness=0,
             bd=0,
         )
-        self.xp_bar.pack(fill="x", padx=16, pady=(8, 4))
+        self.xp_bar.pack(fill="x", padx=16, pady=(6, 3))
         self.xp_bar.bind("<Configure>", lambda _e: self._draw_xp_bar())
         self.xp_progress_label = tk.Label(
             card,
             text="XP telemetry unavailable",
             bg=PANEL,
             fg=MUTED,
-            font=("Segoe UI", 9),
+            font=(UI_FONT, 8),
             anchor="w",
             justify="left",
             wraplength=760,
         )
         self.xp_progress_label.pack(fill="x", padx=16)
         stats = tk.Frame(card, bg=PANEL)
-        stats.pack(fill="x", padx=16, pady=(8, 12))
+        stats.pack(fill="x", padx=16, pady=(5, 9))
         for column in range(3):
             stats.columnconfigure(column, weight=1, uniform="stat")
 
@@ -1007,7 +1126,7 @@ class BotApp:
                 text=title,
                 bg=PANEL,
                 fg=MUTED,
-                font=("Segoe UI", 9),
+                font=(UI_FONT, 8),
             )
             title_label.pack(side="left")
             self._stat_title_labels = getattr(self, "_stat_title_labels", {})
@@ -1023,9 +1142,9 @@ class BotApp:
                 text="—",
                 bg=PANEL,
                 fg=FG,
-                font=("Segoe UI", 13, "bold"),
+                font=(UI_FONT, 12, "bold"),
             )
-            value.pack(anchor="w", pady=(2, 0))
+            value.pack(anchor="w", pady=(1, 0))
             return value
 
         self.xp_gain_value = stat(
@@ -1045,11 +1164,11 @@ class BotApp:
         )
         self.count_value_label = stat(2, "KILLS")
         self.extra_skills_frame = tk.Frame(card, bg=PANEL)
-        self.extra_skills_frame.pack(fill="x", padx=16, pady=(0, 10))
+        self.extra_skills_frame.pack(fill="x", padx=16, pady=(0, 8))
 
     def _build_workspace(self) -> None:
         panel = self._panel(self.left_column)
-        panel.pack(fill="both", expand=True, pady=(10, 0))
+        panel.pack(fill="both", expand=True, pady=(8, 0))
         self.bottom_tabs = ttk.Notebook(panel, style="Dashboard.TNotebook")
         self.bottom_tabs.pack(fill="both", expand=True, padx=2, pady=2)
         log_tab = tk.Frame(self.bottom_tabs, bg=SURFACE_ALT)
@@ -1065,7 +1184,7 @@ class BotApp:
         filters = tk.Frame(toolbar, bg=SURFACE_ALT)
         filters.pack(fill="x")
         tk.Label(
-            filters, text="Severity", bg=SURFACE_ALT, fg=MUTED, font=("Segoe UI", 9)
+            filters, text="Severity", bg=SURFACE_ALT, fg=MUTED, font=(UI_FONT, 9)
         ).pack(side="left")
         self.log_level_combo = ttk.Combobox(
             filters,
@@ -1073,12 +1192,12 @@ class BotApp:
             values=("All levels", "INFO", "DEBUG", "WARN", "ERROR"),
             state="readonly",
             width=10,
-            font=("Segoe UI", 9),
+            font=(UI_FONT, 9),
         )
         self.log_level_combo.pack(side="left", padx=(4, 10))
         self.log_level_combo.bind("<<ComboboxSelected>>", self._on_log_filter_changed)
         tk.Label(
-            filters, text="Source", bg=SURFACE_ALT, fg=MUTED, font=("Segoe UI", 9)
+            filters, text="Source", bg=SURFACE_ALT, fg=MUTED, font=(UI_FONT, 9)
         ).pack(side="left")
         self.log_source_combo = ttk.Combobox(
             filters,
@@ -1086,12 +1205,12 @@ class BotApp:
             values=("All sources",),
             state="readonly",
             width=12,
-            font=("Segoe UI", 9),
+            font=(UI_FONT, 9),
         )
         self.log_source_combo.pack(side="left", padx=(4, 10))
         self.log_source_combo.bind("<<ComboboxSelected>>", self._on_log_filter_changed)
         tk.Label(
-            filters, text="Search", bg=SURFACE_ALT, fg=MUTED, font=("Segoe UI", 9)
+            filters, text="Search", bg=SURFACE_ALT, fg=MUTED, font=(UI_FONT, 9)
         ).pack(side="left")
         self.log_search_entry = tk.Entry(
             filters,
@@ -1103,7 +1222,7 @@ class BotApp:
             highlightthickness=1,
             highlightbackground=BORDER,
             highlightcolor=ACCENT,
-            font=("Segoe UI", 9),
+            font=(UI_FONT, 9),
         )
         self.log_search_entry.pack(side="left", fill="x", expand=True, padx=(4, 0))
         self._log_search_var.trace_add(
@@ -1150,7 +1269,7 @@ class BotApp:
             textvariable=self._log_count_var,
             bg=SURFACE_ALT,
             fg=MUTED,
-            font=("Segoe UI", 8),
+            font=(UI_FONT, 8),
         ).pack(side="right")
 
         tree_frame = tk.Frame(parent, bg=SURFACE_ALT)
@@ -1159,7 +1278,7 @@ class BotApp:
             tree_frame,
             columns=("time", "level", "source", "message"),
             show="headings",
-            height=7,
+            height=6,
             selectmode="browse",
             style="Dashboard.Treeview",
         )
@@ -1175,10 +1294,10 @@ class BotApp:
         self.log_tree.column(
             "message", width=420, minwidth=160, anchor="w", stretch=True
         )
-        self.log_tree.tag_configure("INFO", foreground=FG)
-        self.log_tree.tag_configure("DEBUG", foreground=DEBUG_COLOR)
+        self.log_tree.tag_configure("INFO", foreground=BLUE)
+        self.log_tree.tag_configure("DEBUG", foreground=MUTED)
         self.log_tree.tag_configure("WARN", foreground=WARN)
-        self.log_tree.tag_configure("ERROR", foreground="#e58282")
+        self.log_tree.tag_configure("ERROR", foreground=DANGER)
         log_scroll = ttk.Scrollbar(
             tree_frame, orient="vertical", command=self.log_tree.yview
         )
@@ -1192,7 +1311,7 @@ class BotApp:
             text="OpenCVBot observability + Target Lens feed",
             bg=SURFACE_ALT,
             fg=MUTED,
-            font=("Segoe UI", 8),
+            font=(UI_FONT, 8),
             anchor="w",
             justify="left",
             wraplength=700,
@@ -1231,7 +1350,7 @@ class BotApp:
             text="Read-only diagnostics — no recovery actions",
             bg=SURFACE_ALT,
             fg=MUTED,
-            font=("Segoe UI", 8),
+            font=(UI_FONT, 8),
         ).pack(side="right")
 
     # ----------------------------------------------------------- configuration
@@ -1243,7 +1362,7 @@ class BotApp:
             text="Configuration",
             bg=BG,
             fg=FG,
-            font=("Segoe UI", 12, "bold"),
+            font=(UI_FONT, 12, "bold"),
         ).pack(side="left")
         _info_button(
             header,
@@ -1262,6 +1381,7 @@ class BotApp:
             "Activity configuration",
             open=True,
             info_command=self._show_activity_info,
+            on_change=self._schedule_canvas_sync,
         )
         self.options_section.frame.pack(fill="x", pady=(0, 8))
         self.options_content = tk.Frame(self.options_section.content, bg=PANEL)
@@ -1272,6 +1392,7 @@ class BotApp:
             "Antiban & timing",
             open=False,
             info_command=self._show_antiban_info,
+            on_change=self._schedule_canvas_sync,
         )
         self.antiban_section.frame.pack(fill="x", pady=(0, 8))
         self.antiban_content = tk.Frame(self.antiban_section.content, bg=PANEL)
@@ -1282,6 +1403,7 @@ class BotApp:
             "RuneLite client & connection",
             open=True,
             info_command=self._show_client_info,
+            on_change=self._schedule_canvas_sync,
         )
         self.client_section.frame.pack(fill="x", pady=(0, 8))
         self._build_client_controls(self.client_section.content)
@@ -1292,7 +1414,7 @@ class BotApp:
             text="Checking RuneLite…",
             bg=PANEL,
             fg=FG,
-            font=("Segoe UI", 9),
+            font=(UI_FONT, 9),
             anchor="w",
             justify="left",
             wraplength=320,
@@ -1306,7 +1428,7 @@ class BotApp:
             text="RuneLite client",
             bg=PANEL,
             fg=MUTED,
-            font=("Segoe UI", 9),
+            font=(UI_FONT, 9),
         ).pack(anchor="w")
         combo_row = tk.Frame(parent, bg=PANEL)
         combo_row.pack(fill="x", pady=(3, 0))
@@ -1315,7 +1437,7 @@ class BotApp:
             textvariable=self._client_var,
             state="disabled",
             width=30,
-            font=("Segoe UI", 9),
+            font=(UI_FONT, 9),
         )
         self.client_combo.pack(side="left", fill="x", expand=True)
         self.client_combo.bind("<<ComboboxSelected>>", self._on_client_selected)
@@ -1331,7 +1453,7 @@ class BotApp:
             text="",
             bg=PANEL,
             fg=MUTED,
-            font=("Segoe UI", 8),
+            font=(UI_FONT, 8),
             anchor="w",
             justify="left",
             wraplength=320,
@@ -1355,7 +1477,7 @@ class BotApp:
             text="",
             bg=PANEL,
             fg=MUTED,
-            font=("Segoe UI", 8),
+            font=(UI_FONT, 8),
             anchor="w",
             justify="left",
             wraplength=210,
@@ -1467,7 +1589,7 @@ class BotApp:
                 activebackground=RAISED,
                 activeforeground=FG,
                 relief="flat",
-                font=("Segoe UI", 8),
+                font=(UI_FONT, 8),
                 padx=8,
                 pady=3,
                 cursor="hand2",
@@ -1491,7 +1613,7 @@ class BotApp:
             text=field.label,
             bg=PANEL,
             fg=FG,
-            font=("Segoe UI", 9),
+            font=(UI_FONT, 9),
             anchor="w",
             justify="left",
             wraplength=190,
@@ -1514,7 +1636,7 @@ class BotApp:
                 state="readonly",
                 width=16,
                 values=choices,
-                font=("Segoe UI", 9),
+                font=(UI_FONT, 9),
             )
             default = str(saved_value)
             if default and default in choices:
@@ -1537,7 +1659,7 @@ class BotApp:
                 highlightthickness=1,
                 highlightbackground=BORDER,
                 highlightcolor=ACCENT,
-                font=("Segoe UI", 9),
+                font=(UI_FONT, 9),
             )
             entry.pack(side="right", anchor="e")
             entry.bind("<FocusOut>", lambda _event: self._save_settings())
@@ -1590,7 +1712,7 @@ class BotApp:
             highlightthickness=1,
             highlightbackground=BORDER,
             highlightcolor=ACCENT,
-            font=("Segoe UI", 9),
+            font=(UI_FONT, 9),
             justify="center",
         )
         entry.bind("<FocusOut>", lambda _event: self._save_settings())
@@ -1643,7 +1765,7 @@ class BotApp:
             text="Humanisation & break policy",
             bg=PANEL,
             fg=MUTED,
-            font=("Segoe UI", 9, "bold"),
+            font=(UI_FONT, 9, "bold"),
         ).pack(side="left")
         _info_button(
             details_row,
@@ -1670,9 +1792,9 @@ class BotApp:
         self.mode_var = tk.StringVar(
             value=mode_saved if mode_saved in {"cursor", "background"} else "cursor"
         )
-        tk.Label(
-            parent, text="Input mode", bg=PANEL, fg=MUTED, font=("Segoe UI", 9)
-        ).pack(anchor="w", pady=(4, 0))
+        tk.Label(parent, text="Input mode", bg=PANEL, fg=MUTED, font=(UI_FONT, 9)).pack(
+            anchor="w", pady=(4, 0)
+        )
         ttk.Radiobutton(
             parent,
             text="Cursor — SendInput (moves real mouse)",
@@ -1692,7 +1814,7 @@ class BotApp:
             text="Background mode frees your mouse but is not a lower-risk input method; keep the cursor off RuneLite while it runs.",
             bg=PANEL,
             fg=WARN,
-            font=("Segoe UI", 8),
+            font=(UI_FONT, 8),
             wraplength=300,
             justify="left",
             anchor="w",
@@ -1711,7 +1833,7 @@ class BotApp:
             text="Scheduled long break",
             bg=PANEL,
             fg=MUTED,
-            font=("Segoe UI", 9, "bold"),
+            font=(UI_FONT, 9, "bold"),
         ).pack(side="left")
         _info_button(
             break_title,
@@ -1723,30 +1845,30 @@ class BotApp:
         ).pack(side="left", padx=(4, 0))
         break_row = tk.Frame(parent, bg=PANEL)
         break_row.pack(fill="x", pady=(4, 0))
-        tk.Label(break_row, text="After", bg=PANEL, fg=FG, font=("Segoe UI", 9)).pack(
+        tk.Label(break_row, text="After", bg=PANEL, fg=FG, font=(UI_FONT, 9)).pack(
             side="left"
         )
         self._entry(break_row, self.break_after_min_var, 4).pack(
             side="left", padx=(4, 2)
         )
-        tk.Label(break_row, text="to", bg=PANEL, fg=MUTED, font=("Segoe UI", 9)).pack(
+        tk.Label(break_row, text="to", bg=PANEL, fg=MUTED, font=(UI_FONT, 9)).pack(
             side="left"
         )
         self._entry(break_row, self.break_after_max_var, 4).pack(
             side="left", padx=(2, 4)
         )
-        tk.Label(break_row, text="min", bg=PANEL, fg=MUTED, font=("Segoe UI", 9)).pack(
+        tk.Label(break_row, text="min", bg=PANEL, fg=MUTED, font=(UI_FONT, 9)).pack(
             side="left"
         )
         break_row2 = tk.Frame(parent, bg=PANEL)
         break_row2.pack(fill="x", pady=(4, 0))
-        tk.Label(break_row2, text="For", bg=PANEL, fg=FG, font=("Segoe UI", 9)).pack(
+        tk.Label(break_row2, text="For", bg=PANEL, fg=FG, font=(UI_FONT, 9)).pack(
             side="left"
         )
         self._entry(break_row2, self.break_for_min_var, 4).pack(
             side="left", padx=(4, 2)
         )
-        tk.Label(break_row2, text="to", bg=PANEL, fg=MUTED, font=("Segoe UI", 9)).pack(
+        tk.Label(break_row2, text="to", bg=PANEL, fg=MUTED, font=(UI_FONT, 9)).pack(
             side="left"
         )
         self._entry(break_row2, self.break_for_max_var, 4).pack(
@@ -1757,7 +1879,7 @@ class BotApp:
             text="min (both 0 = off)",
             bg=PANEL,
             fg=MUTED,
-            font=("Segoe UI", 9),
+            font=(UI_FONT, 9),
         ).pack(side="left")
 
         self.idle_after_var = tk.StringVar(value=_run_text("idle_after", "4"))
@@ -1769,7 +1891,7 @@ class BotApp:
             text="Short idle break",
             bg=PANEL,
             fg=MUTED,
-            font=("Segoe UI", 9, "bold"),
+            font=(UI_FONT, 9, "bold"),
         ).pack(side="left")
         _info_button(
             idle_title,
@@ -1781,16 +1903,16 @@ class BotApp:
         ).pack(side="left", padx=(4, 0))
         idle_row = tk.Frame(parent, bg=PANEL)
         idle_row.pack(fill="x", pady=(4, 0))
-        tk.Label(idle_row, text="After", bg=PANEL, fg=FG, font=("Segoe UI", 9)).pack(
+        tk.Label(idle_row, text="After", bg=PANEL, fg=FG, font=(UI_FONT, 9)).pack(
             side="left"
         )
         self._entry(idle_row, self.idle_after_var, 4).pack(side="left", padx=(4, 2))
-        tk.Label(
-            idle_row, text="min, for", bg=PANEL, fg=MUTED, font=("Segoe UI", 9)
-        ).pack(side="left")
+        tk.Label(idle_row, text="min, for", bg=PANEL, fg=MUTED, font=(UI_FONT, 9)).pack(
+            side="left"
+        )
         self._entry(idle_row, self.idle_for_var, 4).pack(side="left", padx=(2, 2))
         tk.Label(
-            idle_row, text="s (0 = off)", bg=PANEL, fg=MUTED, font=("Segoe UI", 9)
+            idle_row, text="s (0 = off)", bg=PANEL, fg=MUTED, font=(UI_FONT, 9)
         ).pack(side="left")
 
         self.camera_rotation_var = tk.BooleanVar(
@@ -1824,14 +1946,14 @@ class BotApp:
             text="PLAYERSENSE",
             bg=SURFACE_ALT,
             fg=MUTED,
-            font=("Segoe UI", 8, "bold"),
+            font=(UI_FONT, 8, "bold"),
         ).pack(anchor="w", padx=8, pady=(6, 0))
         tk.Label(
             sense_card,
             textvariable=self._sense_summary_var,
             bg=SURFACE_ALT,
             fg=FG,
-            font=("Segoe UI", 8),
+            font=(UI_FONT, 8),
             wraplength=280,
             justify="left",
             anchor="w",
@@ -1841,7 +1963,7 @@ class BotApp:
             text="Per-account behavioural profile saved in player_sense.json.",
             bg=SURFACE_ALT,
             fg=MUTED,
-            font=("Segoe UI", 8),
+            font=(UI_FONT, 8),
             wraplength=280,
             justify="left",
             anchor="w",
@@ -2309,8 +2431,16 @@ class BotApp:
                 self.break_label.configure(
                     text=f"Break {format_hms(max(0.0, break_remaining))} left"
                 )
+                if not self._break_visible:
+                    self.break_label.pack(fill="x", padx=16, pady=(0, 7))
+                    self._break_visible = True
+                    self._schedule_canvas_sync()
             else:
                 self.break_label.configure(text="")
+                if self._break_visible:
+                    self.break_label.pack_forget()
+                    self._break_visible = False
+                    self._schedule_canvas_sync()
             self._util_active_fraction = (
                 max(0.0, min(1.0, float(active) / float(elapsed)))
                 if elapsed > 0
@@ -2319,6 +2449,73 @@ class BotApp:
             self._draw_utilization()
         except tk.TclError:
             pass
+
+    def _set_health_reason(self, reason: str, color: str) -> None:
+        label = getattr(self, "health_reason_label", None)
+        if label is None:
+            return
+        try:
+            if reason:
+                label.configure(text=f"Reason: {reason}", fg=color)
+                if not self._reason_visible:
+                    label.pack(fill="x", padx=16, pady=(0, 8))
+                    self._reason_visible = True
+                    self._schedule_canvas_sync()
+            else:
+                label.configure(text="", fg=MUTED)
+                if self._reason_visible:
+                    label.pack_forget()
+                    self._reason_visible = False
+                    self._schedule_canvas_sync()
+        except tk.TclError:
+            pass
+
+    def _activity_config_summary(self) -> str:
+        spec = self.spec
+        if spec is None:
+            return ""
+        values = {}
+        for field in spec.options:
+            var = self.option_vars.get(field.key)
+            if var is None:
+                continue
+            try:
+                values[field.key] = var.get()
+            except tk.TclError:
+                continue
+        if spec.id == "combat":
+            target = str(values.get("monster", "") or "").strip() or "no target"
+            radius = str(values.get("kill_radius", "") or "").strip()
+            return f"Target: {target}" + (f" · radius {radius}" if radius else "")
+        if spec.id == "woodcutting":
+            tree = str(values.get("tree_word", "") or "").strip() or "any"
+            radius = str(values.get("search_radius", "") or "").strip()
+            return f"Trees: {tree}" + (f" · radius {radius}" if radius else "")
+        if spec.id == "fishing":
+            action = str(values.get("spot_action", "") or "").strip() or "any"
+            return f"Spots: {action}"
+        if spec.id == "travel":
+            route = str(values.get("route", "") or "").strip()
+            return f"Route: {route}" if route else "No route selected"
+        return ""
+
+    def _antiban_summary(self) -> str:
+        mode = getattr(self, "mode_var", None)
+        mode_text = "Cursor"
+        try:
+            if mode is not None and mode.get() == "background":
+                mode_text = "Background"
+        except tk.TclError:
+            pass
+        low = high = None
+        try:
+            low = float(self.break_after_min_var.get().strip() or "0")
+            high = float(self.break_after_max_var.get().strip() or "0")
+        except (AttributeError, tk.TclError, ValueError):
+            pass
+        if low and high and high > 0:
+            return f"{mode_text} · breaks {low:g}-{high:g}m"
+        return f"{mode_text} · breaks off"
 
     def _update_timer_label(
         self,
@@ -2676,7 +2873,7 @@ class BotApp:
             )
             row.pack(fill="x", pady=(0, 4))
             icon_label = tk.Label(
-                row, bg=SURFACE_ALT, fg=MUTED, font=("Segoe UI", 8, "bold")
+                row, bg=SURFACE_ALT, fg=MUTED, font=(UI_FONT, 8, "bold")
             )
             icon_label.pack(side="left", padx=(6, 6), pady=4)
             photo = None
@@ -2716,7 +2913,7 @@ class BotApp:
                 text=text,
                 bg=SURFACE_ALT,
                 fg=WARN if skill.stale else (FG if skill.available else MUTED),
-                font=("Segoe UI", 8),
+                font=(UI_FONT, 8),
                 anchor="w",
                 justify="left",
                 wraplength=460,
@@ -2726,30 +2923,57 @@ class BotApp:
         self._apply_timer_values(
             view.elapsed_s, view.active_s, view.inactive_s, view.break_remaining_s
         )
+        if hasattr(self, "activity_identity_name"):
+            spec = self.spec
+            self.activity_identity_name.configure(
+                text=spec.name if spec is not None else view.activity_name,
+                fg=ACCENT,
+            )
+            self.activity_identity_tagline.configure(
+                text=spec.tagline if spec is not None else ""
+            )
+        flow_styles = {
+            "configure": (BLUE, INFO_SURFACE),
+            "monitor": (ACCENT, ACCENT_SURFACE),
+            "review": (OK_COLOR, OK_SURFACE),
+        }
+        flow_fg, flow_bg = flow_styles.get(view.flow_stage, (MUTED, SURFACE_ALT))
+        if hasattr(self, "flow_badge_label"):
+            self.flow_badge_label.configure(
+                text=view.flow_label.upper(), fg=flow_fg, bg=flow_bg
+            )
         if hasattr(self, "state_label") and not view.preview:
             state_colors = {
                 "healthy": OK_COLOR,
                 "running": OK_COLOR,
-                "stalled": WARN,
-                "disconnected": "#e58282",
+                "stalled": DANGER,
+                "disconnected": DANGER,
                 "stale": WARN,
                 "unavailable": MUTED,
                 "starting": WARN,
                 "stopping": WARN,
-                "error": "#e58282",
+                "error": DANGER,
+                "stopped": MUTED,
+                "idle": MUTED,
+                "completed": OK_COLOR,
             }
             try:
                 self.state_label.configure(
-                    text=view.lifecycle_label,
-                    fg=state_colors.get(view.health, MUTED)
-                    if view.lifecycle in {"starting", "running", "stopping", "error"}
-                    else state_colors.get(view.lifecycle, MUTED),
+                    text=(
+                        f"{view.health_glyph} {view.lifecycle_label}"
+                        if view.flow_stage == "monitor"
+                        else view.lifecycle_label
+                    ),
+                    fg=state_colors.get(
+                        view.health,
+                        state_colors.get(view.lifecycle, MUTED),
+                    ),
                 )
             except tk.TclError:
                 pass
         self.lifecycle_value.configure(
             text=view.lifecycle_label,
-            fg=TONE_COLORS.get("error" if view.lifecycle == "error" else "normal", FG),
+            fg=DANGER if view.lifecycle == "error" else FG,
         )
         self.phase_value.configure(
             text=view.phase_label, fg=FG if view.phase_label != "—" else MUTED
@@ -2762,13 +2986,21 @@ class BotApp:
             fg=FG if view.state_duration_s is not None else MUTED,
         )
         health_color = TONE_COLORS.get(view.health_tone, FG)
-        self.health_value.configure(text=f"● {view.health_label}", fg=health_color)
-        if view.reason:
-            self.health_reason_label.configure(
-                text=f"Reason: {view.reason}", fg=health_color
-            )
-        else:
-            self.health_reason_label.configure(text="", fg=MUTED)
+        self.health_value.configure(
+            text=f"{view.health_glyph} {view.health_label}", fg=health_color
+        )
+        self._set_health_reason(view.reason, health_color)
+        if hasattr(self, "options_section"):
+            self.options_section.set_summary(self._activity_config_summary())
+        if hasattr(self, "antiban_section"):
+            self.antiban_section.set_summary(self._antiban_summary())
+        if hasattr(self, "client_section"):
+            client_summary = view.client.label
+            if view.client.pid:
+                client_summary += f" · PID {view.client.pid}"
+            if view.preview:
+                client_summary = "Preview fixture"
+            self.client_section.set_summary(client_summary)
 
         skill = view.primary_skill
         self._set_skill_icon(skill)
@@ -2781,6 +3013,7 @@ class BotApp:
                 fg=MUTED,
             )
             self._xp_fraction = 0.0
+            self._xp_fill_color = MUTED
             self._draw_xp_bar()
             self.xp_gain_value.configure(text="—", fg=MUTED)
             self.xp_rate_value.configure(text="—", fg=MUTED)
@@ -2805,7 +3038,7 @@ class BotApp:
                 f"{skill.progress_pct:.1f}%" if skill.progress_pct is not None else "—"
             )
             self.skill_pct_label.configure(
-                text=pct_text, fg=WARN if skill.stale else ACCENT
+                text=pct_text, fg=WARN if skill.stale else OK_COLOR
             )
             self._xp_fraction = max(0.0, min(1.0, (skill.progress_pct or 0.0) / 100.0))
             self._xp_fill_color = WARN if skill.stale else OK_COLOR
@@ -2831,7 +3064,7 @@ class BotApp:
             progress_text = f"Level 99 · {format_number(skill.xp)} total XP (max level)"
         self.xp_progress_label.configure(
             text=progress_text,
-            fg=WARN if skill.stale or not skill.available else MUTED,
+            fg=WARN if skill.stale else MUTED,
         )
         self._draw_xp_bar()
         if skill.session_xp is not None:
@@ -2907,7 +3140,7 @@ class BotApp:
                     text=row.label,
                     bg=SURFACE_ALT,
                     fg=MUTED,
-                    font=("Segoe UI", 9),
+                    font=(UI_FONT, 9),
                     anchor="w",
                     justify="left",
                 ).grid(row=index, column=0, sticky="w", pady=3, padx=(0, 10))
@@ -2916,7 +3149,7 @@ class BotApp:
                     text="—",
                     bg=SURFACE_ALT,
                     fg=FG,
-                    font=("Segoe UI", 9),
+                    font=(UI_FONT, 9),
                     anchor="e",
                     justify="right",
                     wraplength=430,
@@ -3161,7 +3394,7 @@ class BotApp:
             text=str(title),
             bg=PANEL,
             fg=ACCENT,
-            font=("Segoe UI", 11, "bold"),
+            font=(UI_FONT, 11, "bold"),
             anchor="w",
         ).pack(fill="x", padx=14, pady=(12, 4))
         tk.Label(
@@ -3169,7 +3402,7 @@ class BotApp:
             text=str(text),
             bg=PANEL,
             fg=FG,
-            font=("Segoe UI", 9),
+            font=(UI_FONT, 9),
             justify="left",
             anchor="w",
             wraplength=460,
@@ -3354,7 +3587,7 @@ class BotApp:
             text=f"PlayerSense for {sense.account}",
             bg=BG,
             fg=FG,
-            font=("Segoe UI", 12, "bold"),
+            font=(UI_FONT, 12, "bold"),
         ).pack(anchor="w", padx=16, pady=(12, 2))
         info_var = tk.StringVar(
             value="Multipliers around 1.00 tune timing/mouse speed for this account. "
@@ -3365,7 +3598,7 @@ class BotApp:
             textvariable=info_var,
             bg=BG,
             fg=MUTED,
-            font=("Segoe UI", 9),
+            font=(UI_FONT, 9),
             wraplength=520,
             justify="left",
         ).pack(anchor="w", padx=16, pady=(0, 8))
@@ -3380,7 +3613,7 @@ class BotApp:
                 anchor="w",
                 bg=BG,
                 fg=FG,
-                font=("Segoe UI", 9),
+                font=(UI_FONT, 9),
             ).pack(side="left")
             var = tk.DoubleVar(value=sense.trait(name))
             trait_vars[name] = var
@@ -3400,14 +3633,14 @@ class BotApp:
                 highlightthickness=0,
                 bd=0,
                 sliderrelief="flat",
-                font=("Consolas", 8),
+                font=(MONO_FONT, 8),
             ).pack(side="left", padx=(8, 0))
             tk.Label(
                 row,
                 text=f"{low:.2f}-{high:.2f}",
                 bg=BG,
                 fg=MUTED,
-                font=("Consolas", 8),
+                font=(MONO_FONT, 8),
             ).pack(side="left", padx=(6, 0))
 
         def close() -> None:
@@ -3460,10 +3693,10 @@ class BotApp:
             command=close,
             bg=FIELD,
             fg=FG,
-            activebackground="#3f444d",
+            activebackground=FIELD_HOVER,
             activeforeground=FG,
             relief="flat",
-            font=("Segoe UI", 9),
+            font=(UI_FONT, 9),
             padx=12,
             pady=5,
             cursor="hand2",
@@ -3979,7 +4212,7 @@ class BotApp:
         self._record_kind = kind
         self._record_refresh_key = refresh_key
 
-        tk.Label(dlg, text=title, bg=PANEL, fg=FG, font=("Segoe UI", 12, "bold")).pack(
+        tk.Label(dlg, text=title, bg=PANEL, fg=FG, font=(UI_FONT, 12, "bold")).pack(
             anchor="w", padx=14, pady=(12, 4)
         )
         steps = (
@@ -3989,11 +4222,11 @@ class BotApp:
             "3. Press F9 (or Stop & save) when you arrive."
         )
         tk.Label(
-            dlg, text=steps, bg=PANEL, fg=MUTED, font=("Segoe UI", 9), justify="left"
+            dlg, text=steps, bg=PANEL, fg=MUTED, font=(UI_FONT, 9), justify="left"
         ).pack(anchor="w", padx=14)
         name_row = tk.Frame(dlg, bg=PANEL)
         name_row.pack(fill="x", padx=14, pady=(10, 4))
-        tk.Label(name_row, text="Name", bg=PANEL, fg=FG, font=("Segoe UI", 10)).pack(
+        tk.Label(name_row, text="Name", bg=PANEL, fg=FG, font=(UI_FONT, 10)).pack(
             side="left"
         )
         default_name = "Lumbridge to Draynor"
@@ -4009,11 +4242,11 @@ class BotApp:
             highlightthickness=1,
             highlightbackground=BORDER,
             highlightcolor=ACCENT,
-            font=("Segoe UI", 10),
+            font=(UI_FONT, 10),
         )
         name_entry.pack(side="left", padx=(10, 0))
         count_label = tk.Label(
-            dlg, text="0 clicks recorded", bg=PANEL, fg=MUTED, font=("Consolas", 9)
+            dlg, text="0 clicks recorded", bg=PANEL, fg=MUTED, font=(MONO_FONT, 9)
         )
         count_label.pack(anchor="w", padx=14, pady=(6, 2))
         btn_row = tk.Frame(dlg, bg=PANEL)
@@ -4069,10 +4302,10 @@ class BotApp:
             command=cancel,
             bg=FIELD,
             fg=FG,
-            activebackground="#3f444d",
+            activebackground=FIELD_HOVER,
             activeforeground=FG,
             relief="flat",
-            font=("Segoe UI", 9),
+            font=(UI_FONT, 9),
             padx=10,
             pady=5,
             cursor="hand2",

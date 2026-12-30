@@ -10,6 +10,7 @@ from opencvbot import dashboard as dash
 from opencvbot.dashboard import (
     PREVIEW_SCENARIOS,
     SKILL_ICON_DIR,
+    THEME,
     ClientHealth,
     FeedHealth,
     LogStore,
@@ -644,3 +645,33 @@ def test_preview_fixtures_cover_scenarios_without_fabricating_unavailable_fields
         pass
     else:  # pragma: no cover
         raise AssertionError("unknown preview scenario must be rejected")
+
+
+def test_semantic_design_tokens_flow_stage_and_health_glyphs() -> None:
+    assert THEME["success"] == "#83ca91"
+    assert THEME["accent"] == "#eda54d"
+    assert THEME["warning"] == "#eda54d"
+    assert THEME["error"] == "#e58282"
+    assert THEME["info"] == "#7da9dc"
+    assert THEME["objective"] == "#b5a0df"
+    assert THEME["muted"] == "#a1a6af"
+    now = 1_700_000_000.0
+    idle = _view(
+        now, _status(now, state="idle", phase="idle"), expected_skill="Strength"
+    )
+    running = _view(now, _status(now), expected_skill="Strength")
+    stopped = _view(
+        now,
+        _status(now, state="idle", phase="idle", outcome="stopped"),
+        expected_skill="Strength",
+    )
+    assert (idle.flow_stage, idle.flow_label) == ("configure", "Configure")
+    assert (running.flow_stage, running.flow_label) == ("monitor", "Monitor")
+    assert (stopped.flow_stage, stopped.flow_label) == ("review", "Review")
+    stalled = _view(now, _status(now, progress_age=241.0), expected_skill="Strength")
+    assert stalled.health == "stalled"
+    assert stalled.health_tone == "error"
+    assert stalled.health_glyph == "\u25b2"
+    assert running.health_glyph == "\u25cf"
+    assert _feed_active().tone == "info"
+    assert stalled.health_glyph != running.health_glyph

@@ -24,27 +24,53 @@ from typing import Any
 
 from opencvbot.observability import sanitize_text, sanitize_value, utc_iso
 
+UI_FONT = "Segoe UI"
+MONO_FONT = "Consolas"
+
+# Shared semantic design tokens. Keep colours here rather than scattering hex
+# literals through widgets; the accompanying docs/ui-draft/design-tokens.md
+# documents their intended meaning.
 THEME = {
     "window": "#15171a",
     "surface": "#202328",
     "surface_alt": "#1c1f23",
     "raised": "#272a30",
     "input": "#30343a",
+    "input_hover": "#3a3f47",
+    "selection": "#3a2f1c",
     "border": "#383c43",
     "border_strong": "#484d55",
     "text": "#e2e4e7",
     "muted": "#a1a6af",
+    "disabled": "#7a8089",
     "accent": "#eda54d",
-    "warning": "#eda54d",
+    "accent_hover": "#f3b76a",
+    "accent_surface": "#33291b",
     "success": "#83ca91",
+    "success_surface": "#1f3327",
+    "warning": "#eda54d",
+    "warning_surface": "#33291b",
     "error": "#e58282",
-    "debug": "#9ba9c0",
-    "start": "#315e40",
-    "start_hover": "#3b704c",
-    "stop": "#753b40",
-    "stop_hover": "#8a464c",
-    "info": "#6f9ed8",
+    "error_hover": "#f09a9a",
+    "error_surface": "#3a2326",
+    "info": "#7da9dc",
+    "info_surface": "#1f2d3d",
+    "objective": "#b5a0df",
+    "objective_surface": "#2b2440",
+    "debug": "#a1a6af",
+    "inactive": "#a1a6af",
+    "unavailable": "#a1a6af",
+    "inactive_surface": "#292c31",
+    "start": "#eda54d",
+    "start_hover": "#f3b76a",
+    "stop": "#3a2326",
+    "stop_hover": "#4a2c30",
 }
+
+# Spacing scale (px) for layout code and documentation.
+SPACING = {"xs": 4, "sm": 8, "md": 12, "lg": 16, "xl": 24}
+RADIUS_PX = 5  # Tk widgets use flat frames/highlights; documented target token.
+LOG_BUFFER_LIMIT = 1000
 
 SKILL_ICON_DIR = Path(__file__).resolve().parent / "assets" / "skills"
 SKILL_ICON_DIR_NAME = "opencvbot/assets/skills"
@@ -131,7 +157,7 @@ HEALTH_LABELS = {
 
 HEALTH_TONES = {
     "healthy": "success",
-    "stalled": "warning",
+    "stalled": "error",
     "disconnected": "error",
     "stale": "warning",
     "unavailable": "muted",
@@ -139,6 +165,24 @@ HEALTH_TONES = {
     "stopped": "muted",
     "completed": "success",
     "error": "error",
+}
+
+HEALTH_GLYPHS = {
+    "healthy": "●",
+    "stalled": "▲",
+    "disconnected": "✕",
+    "stale": "◌",
+    "unavailable": "—",
+    "idle": "○",
+    "stopped": "■",
+    "completed": "✓",
+    "error": "✕",
+}
+
+FLOW_LABELS = {
+    "configure": "Configure",
+    "monitor": "Monitor",
+    "review": "Review",
 }
 
 
@@ -281,7 +325,7 @@ class FeedHealth:
     @property
     def tone(self) -> str:
         if self.active:
-            return "success"
+            return "info"
         if self.status == "stale":
             return "warning"
         return "muted"
@@ -762,6 +806,22 @@ class SessionView:
     error_count: int
     telemetry_available: bool
     status_dict: Mapping[str, Any] = field(default_factory=dict, repr=False)
+
+    @property
+    def flow_stage(self) -> str:
+        if self.lifecycle in {"starting", "running", "stopping", "logging_in"}:
+            return "monitor"
+        if self.lifecycle in {"stopped", "completed", "error"}:
+            return "review"
+        return "configure"
+
+    @property
+    def flow_label(self) -> str:
+        return FLOW_LABELS[self.flow_stage]
+
+    @property
+    def health_glyph(self) -> str:
+        return HEALTH_GLYPHS.get(self.health, "—")
 
     def to_dict(self) -> dict[str, Any]:
         return {
