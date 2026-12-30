@@ -1,9 +1,9 @@
 # Offline CV Knowledge Report
 
 - **Schema version:** 1
-- **Updated:** 2026-12-28T13:55:00Z
-- **Entries:** 137 (research_finding=27, algorithm_description=12, hypothesis=6, validated_finding=27, failed_approach=9, known_limitation=19, architectural_decision=17, open_question=20)
-- **Experiments referenced:** color-distance-v1, color-generalization-v1, cooks-assistant-quest-harness-v1, crosscode-environment-observations-v1, crosscode-login-handler-v1, illumination-robustness-v1, opencvbot-target-lens-targeting-v1, quest-grounding-benchmark-v1, ti-001-runescape-guide-benchmark-v1, ti-002-tutorial-island-evaluation-v1, ti-003-shared-session-infrastructure-v1, ti-004-continuous-curriculum-evaluation-v1, ti-005-real-tutorial-island-evidence-v1
+- **Updated:** 2026-12-30T03:55:00Z
+- **Entries:** 144 (research_finding=27, algorithm_description=12, hypothesis=6, validated_finding=30, failed_approach=10, known_limitation=21, architectural_decision=18, open_question=20)
+- **Experiments referenced:** color-distance-v1, color-generalization-v1, cooks-assistant-quest-harness-v1, crosscode-environment-observations-v1, crosscode-login-handler-v1, illumination-robustness-v1, opencvbot-target-lens-targeting-v1, qe-005-romeo-juliet-questlens-v2, quest-grounding-benchmark-v1, ti-001-runescape-guide-benchmark-v1, ti-002-tutorial-island-evaluation-v1, ti-003-shared-session-infrastructure-v1, ti-004-continuous-curriculum-evaluation-v1, ti-005-real-tutorial-island-evidence-v1
 
 This registry separates observations from interpretations. Entries marked `validated_finding` must cite one or more persisted experiments; failed approaches and negative results are preserved.
 
@@ -477,6 +477,39 @@ This registry separates observations from interpretations. Entries marked `valid
 
 ## Validated findings
 
+### QE5-VAL-001 — Quest Lens v2 toolkit completed Romeo & Juliet with independently verified reward, but exceeded all performance targets and had one automatic compaction
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Using Quest Lens v2 observation/planning/interface primitives plus an experiment-local helper, the agent completed Romeo & Juliet on the authorized live client and independently verified the reward interface (5 Quest Points, Antique Lamp, Total Quest Points 12), but missed elapsed, request, token, screenshot and compaction targets.
+- **Observation:** Live execution window 2026-12-29 19:29:38-21:52:03 local on RuneLite PID 33328 (AzDestroy0r, World 326): wall 8544.8 s (142.4 min; ~49.1 min after excluding 5599.7 s user-wait), 158 assistant requests, 74,799,834 prompt tokens (74,544,896 cache-read + 254,938 uncached), 65,576 output, 89,856 reasoning, 174 tool calls (136 shell, 17 read, 20 edit, 1 write), 13 tool image reads + 2 user screenshots = 15 screenshot inspections, 5 human messages, 1 automatic compaction, 2 interrupted assistant steps. Reward interface detected live with six notices including "You have completed Romeo & Juliet!" and "5 Quest Points"; inventory Antique lamp=1; evidence snapshot and screenshot captured.
+- **Interpretation:** The v2 toolkit is sufficient for end-to-end quest completion and semantic verification, but efficiency regressed versus RM/Ernest because of Varrock navigation failures, map/object click-point ambiguity, a long user pause/interruption, and one auto compaction. Correctness preserved; performance optimization targets remain unmet.
+- **Source refs:** `experiments/quest_lens/romeo_juliet/qe005_latest.json`, `tutorial_island_data/quest_lens_romeo_juliet/evidence/quest_reward_state.json`, `outputs/RomeoJuliet_QuestLens_v2_Report.zip`
+- **Experiment refs:** `qe-005-romeo-juliet-questlens-v2`
+- **Related:** `QE5-VAL-002`, `QE5-VAL-003`, `QE5-FAIL-001`, `QE5-LIM-001`, `QE5-LIM-002`
+- **Limitations:** Zero human gameplay assistance is unverified: two player-state transitions were not attributable to logged tool actions, although no user message reported direct gameplay input.; Single quest run on fixed-classic layout; no cross-client/layout generalization.; Metrics include an 87-minute user-wait gap and reporting-excluded cutoff at evidence capture.
+
+### QE5-VAL-002 — Live quest organically validated Quest Lens v2 group-193 handoffs, reward interface, floor transitions, instanced cutscenes, door state and inventory changes
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** The v2 collector exposed sprite dialogue group 193 item handoffs, quest reward interface notices, staircase floor changes, instanced cutscene scenes, door action/world identity changes and live inventory transitions during Romeo & Juliet.
+- **Observation:** During the live quest: (1) Juliet handed over the Message via widget group 193 (id 12648448); Apothecary handoff "The Apothecary gives you a Cadava potion." (id 12648448/12648450, group 193); inventory showed Message 1 then {} then Cadava berries 753:1 then Cadava potion 756:1 then {} then Antique lamp 1. (2) Reward interface quest_reward=true with notices Congratulations! / You have completed Romeo & Juliet! / Total Quest Points: 12 / You are awarded: 5 Quest Points, An Antique Lamp. (3) Staircase Climb-up [3157,3435,0] moved player from plane 0 to [3158,3426,1]; Climb-down [3156,3435,1] returned to plane 0 [3159,3435,0]. (4) Cutscene instances reported scene.instance=true with bases [11608,14424] and [11800,14424], returned to overworld. (5) Door at [3159,3442] changed Open to Close/[3159,3441] after opening. (6) Cadava berries validated via Pick-from scenery bush, not ground-item pickup.
+- **Interpretation:** All eight scheduled live-validation opportunities were exercised naturally except ground-item pickup specifically; Cadava berries validated inventory acquisition from a scenery object. Group-193 live coverage resolves the prior RM sprite-dialogue gap.
+- **Source refs:** `experiments/quest_lens/romeo_juliet/qe005_latest.json`, `tutorial_island_data/quest_lens_romeo_juliet/actions.jsonl`, `opencvbot/tests/test_questlens_v2.py`
+- **Experiment refs:** `qe-005-romeo-juliet-questlens-v2`
+- **Related:** `QE5-VAL-001`, `QE5-LIM-001`
+- **Limitations:** Ground-item pickup was not exercised: Cadava berries were obtained by Pick-from on a Cadava bush object.; One cutscene handoff briefly reported Please wait... as an option row and inventory lagged until cutscene end.; Validation ran on fixed-classic client only.
+
+### QE5-VAL-003 — Shared v2 navigation solver removed RM start-node backtracking, but live long-distance walk_to still failed in Varrock and indoor/stairs contexts
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** The v2 deterministic multi-source planner improved all four replayed routes and produced forward route previews live, yet global webwalk.walk_to still wandered/failed in Varrock and local planning has no multi-floor traversal.
+- **Observation:** Preflight replay route lengths improved 360.48->352.047, 285.851->280.235, 378.028->377.663, 103.387->100.887 with local warm speedups 5.4-9.8x; post-quest webwalk.world_route median 5.49 ms / max 8.62 ms and walk_stepwise produced usable route previews. Live logged global walk attempts succeeded 0/3 (positions ended [3282,3429], [3163,3481], [3219,3405]); walk_stepwise short legs succeeded when endpoints were reachable (e.g., Apothecary, Romeo, Cadava) but failed with no_progress/no_local_route near stairs/blocked tiles 4/7 calls; route to [3157,3435] returned blocked_tile.
+- **Interpretation:** The scoring fix addresses the observed RM route-selection defect, not general-purpose long-distance indoor/obstacle navigation. Short collision-checked legs plus explicit door/staircase interactions are currently required.
+- **Source refs:** `experiments/quest_lens/romeo_juliet/qe005_latest.json`, `opencvbot/webwalk.py`, `tutorial_island_data/quest_lens_romeo_juliet/evidence/actions.jsonl`
+- **Experiment refs:** `qe-005-romeo-juliet-questlens-v2`
+- **Related:** `QE5-FAIL-001`, `QE5-VAL-001`
+- **Limitations:** Live route checks used a fixed-classic 765x503 client; click calibration may differ on resizable/stretched layouts.; No multi-floor traversal planner exists; stairs require explicit object interaction.
+
 ### QH-VAL-001 — Verified QH-001 harness achieved 1.0 annotation accuracy on 11 Cook's Assistant demonstration episodes and 39 observations
 
 - **Evidence kind:** `observation` | **Status:** `supported`
@@ -809,6 +842,17 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Related:** `HYP-005`, `VAL-002`
 - **Limitations:** Pixel AP can still be useful for ranking/retrieval experiments where a threshold is not fixed.
 
+### QE5-FAIL-001 — Global webwalk.walk_to as primary Varrock quest travel repeatedly wandered or stopped short
+
+- **Evidence kind:** `observation` | **Status:** `recorded`
+- **Statement:** Using webwalk.walk_to for long Varrock travel during live QE-005 produced detours, blocked approaches and zero logged successful trips; replacing it with short collision-checked local legs and explicit interactions was necessary.
+- **Observation:** actions.jsonl records 5,6,12: global walks targeting [3152,3428] and [3213,3426] returned ok=false with final positions [3282,3429], [3163,3481], [3219,3405]. walk_stepwise against [3254,3483] initially returned no_local_route>no_progress; local legs later reached Father Lawrence, Apothecary and Romeo when targeting reachable nearby tiles.
+- **Interpretation:** Global graph walking is not reliable inside dense Varrock building clusters with closed/ambiguous doors and multi-floor targets; local collision routes plus explicit object interactions should be preferred when route target is indoor/upper-floor.
+- **Source refs:** `experiments/quest_lens/romeo_juliet/qe005_latest.json`, `tutorial_island_data/quest_lens_romeo_juliet/evidence/actions.jsonl`
+- **Experiment refs:** `qe-005-romeo-juliet-questlens-v2`
+- **Related:** `QE5-VAL-003`
+- **Limitations:** Only 3 global walk attempts were explicitly logged; time lost estimates are approximate.; Foreground app switches and user interruptions may have contributed to interrupted walks.
+
 ### QH-FAIL-001 — Action-acknowledgement-only completion advances or declares success without verified semantic state
 
 - **Evidence kind:** `observation` | **Status:** `supported`
@@ -981,6 +1025,28 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Source refs:** `docs/RUNELITE_AUTH_DEV_MODE.md`, `runelite-plugin/run_dev_client.ps1`
 - **Related:** `RF-013`, `ADR-009`
 - **Limitations:** The end-to-end Jagex login, character list and Play Now flow were not verified by the agent.; Account/session state is managed by RuneLite/Jagex and intentionally not inspected.
+
+### QE5-LIM-001 — Entity projection bounds center is not a guaranteed clickable point; overlapping NPC/player and stairs cause move-instead-of-interact
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Quest Lens v2 bounds do not expose a validated clickable interaction point, so center clicks can hit floor/overlap and move the player instead of triggering Talk-to or Climb-up.
+- **Observation:** Staircase [3157,3435,0] bounds center clicks repeatedly failed or moved player east/west; clicking Juliet/Romeo while overlapping their tile moved onto the NPC tile without opening dialogue; only after stepping adjacent and clicking fresh center did Talk-to open. Background posted right-click menus auto-close because the real cursor stays outside the menu.
+- **Interpretation:** A typed clickable-point/reachability-adjacent targeting primitive and menu-safe interaction path are needed; until then helpers must validate NPC visibility/overlap and retry with fresh projection.
+- **Source refs:** `experiments/quest_lens/romeo_juliet/qe005_latest.json`, `questlens/observation.py`
+- **Experiment refs:** `qe-005-romeo-juliet-questlens-v2`
+- **Related:** `QE5-VAL-002`, `QE5-LIM-002`
+- **Limitations:** No rendered pixel/hull clickability verification exists in Quest Lens plugin (occlusion unknown).; Right-click menu behavior differs between focus and background posted input.
+
+### QE5-LIM-002 — Bounded observation retries help but do not eliminate feed unavailable/transition lag; auto compaction and screenshot budget were exceeded
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Transient world observation unavailable still surfaced in helper loops, plane/inventory transitions lagged across snapshots, one automatic compaction occurred mid-quest, and 15 screenshot inspections exceeded the <15 target.
+- **Observation:** ObservationError world observation unavailable occurred after world-map close and during the second staircase climb loop; later retries succeeded. Between staircase clicks, observed positions jumped [3157,3437,0]->[3165,3434,0]->[3158,3426,1]; cutscene inventory retained Cadava potion until cutscene exit. One automatic compaction message recorded at 21:42:22 (reason auto). Image inspections: 13 tool reads + 2 user attachments = 15.
+- **Interpretation:** Retry bounds reduce failures but tool loops must catch ObservationError per step and wait for plane/inventory settle; auto compaction triggers need earlier context discipline or smaller phase resets; visual inspection budget needs stricter crop/state queries.
+- **Source refs:** `experiments/quest_lens/romeo_juliet/qe005_latest.json`, `tutorial_island_data/quest_lens_romeo_juliet/evidence/telemetry_summary.json`, `opencvbot/tests/test_questlens_v2.py`
+- **Experiment refs:** `qe-005-romeo-juliet-questlens-v2`
+- **Related:** `QE5-VAL-001`, `QE5-LIM-001`
+- **Limitations:** Some transition lag may be external client input or server tick timing, not only feed latency.; Auto compaction counts from OpenCode DB assistant/session messages, not per-request token usage.
 
 ### QH-LIM-001 — Cook's Assistant QH-001 benchmark uses synthetic/curated semantic observations rather than pixel CV, OCR or live client captures
 
@@ -1173,6 +1239,17 @@ This registry separates observations from interpretations. Entries marked `valid
 - **Source refs:** `runelite-plugin/run_dev_client.ps1`, `runelite-plugin/README.md`, `docs/RUNELITE_AUTH_DEV_MODE.md`
 - **Related:** `RF-013`, `LIM-010`
 - **Limitations:** First launch requires network access if the Git-ignored jar cache is absent; -JagexAuthJar can supply a local copy.; The harness does not automate credential entry, read session files, or alter account security controls.
+
+### QE5-ADR-001 — Keep QE-005 engineering changes scoped to validated v2 commit 6bc8ec1 plus experiment-local helper; defer EXE rebuild and architectural expansion
+
+- **Evidence kind:** `observation` | **Status:** `supported`
+- **Statement:** Quest Lens v2 implementation was committed separately as 6bc8ec1; subsequent QE-005 artifacts are experiment-local evidence/registry/ledger only, and the helper qrtool.py remains ignored under tutorial_island_data rather than core bot code.
+- **Observation:** Commit 6bc8ec1 touched 14 files (+1321/-151) covering questlens observation/planning/tools/outcomes/diagnostics, webwalk planner, plugin group-193/interface/write retries and regression tests. Preflight validation: Ruff clean, 148 focused tests, 372 passed/1 skipped full suite, Java stub and real API build passed, jar installed 17241 bytes. During execution no core source changes were made; only qrtool.py helper patches (background input, sprite continue, local stepping) were used.
+- **Interpretation:** The evaluation demonstrated no need for another quest-specific framework; next work should address demonstrated click-point/navigation/observation gaps narrowly and only after direct evidence.
+- **Source refs:** `experiments/quest_lens/romeo_juliet/qe005_latest.json`, `tutorial_island_data/quest_lens_romeo_juliet/evidence/source_changes/commit_stat.txt`
+- **Experiment refs:** `qe-005-romeo-juliet-questlens-v2`
+- **Related:** `QE5-VAL-001`, `QE5-VAL-003`
+- **Limitations:** Helper behavior changes are not part of core tests; qrtool.py is experiment-local and ignored.; Windows EXE was intentionally not rebuilt per task instruction.
 
 ### QH-ADR-001 — Implement QH-001 as an isolated clean-room experiments.quest_harness package with GPLv3 boundary and no live control
 

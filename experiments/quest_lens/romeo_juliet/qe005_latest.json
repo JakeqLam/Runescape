@@ -1,0 +1,542 @@
+{
+  "schema_version": 1,
+  "experiment": {
+    "id": "qe-005-romeo-juliet-questlens-v2",
+    "version": "1.0.0",
+    "title": "QE-005 Romeo & Juliet live evaluation using Quest Lens v2 toolkit",
+    "baseline_commit": "6bc8ec1",
+    "scope": "Live authorized Windows RuneLite client PID 33328 (AzDestroy0r, World 326) Romeo & Juliet quest using Quest Lens v2 observation/planning/interface toolkit and experiment-local helper qrtool.py with BackgroundMouse. Quest completed and independently verified from live reward interface notices and reward screenshot."
+  },
+  "aggregate": {
+    "quest": "Romeo & Juliet",
+    "completed": true,
+    "completion_verified_by": [
+      "interface.quest_reward notices",
+      "quest_reward.png",
+      "inventory Antique lamp 1"
+    ],
+    "expected_reward": "5 Quest Points + Antique Lamp; Total Quest Points 12",
+    "execution_baseline_ts": 1798594178.397041,
+    "completion_evidence_ts": 1798602723.186,
+    "wall_seconds": 8544.8,
+    "wall_minutes": 142.41,
+    "user_wait_seconds": 5599.7,
+    "active_seconds_excluding_user_wait": 2945.1,
+    "requests": 158,
+    "prompt_tokens": 74799834,
+    "uncached_input_tokens": 254938,
+    "cache_read_tokens": 74544896,
+    "output_tokens": 65576,
+    "reasoning_tokens": 89856,
+    "tool_calls": 174,
+    "tools_by_name": {
+      "shell": 136,
+      "write": 1,
+      "read": 17,
+      "edit": 20
+    },
+    "screenshot_inspections": 15,
+    "screenshot_tool_reads": 13,
+    "user_image_attachments": 2,
+    "human_messages": 5,
+    "human_gameplay_assists": "unverified (no confirmed direct action, 2 unattributed state transitions)",
+    "auto_compactions": 1,
+    "preflight_engineering_seconds": 1385.4,
+    "preflight_requests": 73,
+    "preflight_prompt_tokens": 43582013,
+    "targets": {
+      "elapsed_under_20min": false,
+      "requests_under_100": false,
+      "prompt_tokens_under_15m": false,
+      "screenshots_under_15": false,
+      "human_assists_zero": null,
+      "auto_compactions_zero": false,
+      "verified_completion": true
+    },
+    "actions_logged": 47,
+    "validation_covered": {
+      "group_193": true,
+      "quest_reward": true,
+      "floor_transitions": true,
+      "indoor_scenes": true,
+      "door_identity": true,
+      "scene_sync": true,
+      "quest_progression": true,
+      "cadava_berries_pick_from": true,
+      "ground_item_pickup": false
+    }
+  },
+  "phases": [
+    {
+      "requests": 31,
+      "tool_calls": 33,
+      "tools_by_name": {
+        "shell": 27,
+        "write": 1,
+        "read": 1,
+        "edit": 4
+      },
+      "prompt_tokens": 21747200,
+      "uncached_input": 30976,
+      "cache_read": 21716224,
+      "cache_write": 0,
+      "output_tokens": 17136,
+      "reasoning_tokens": 33772,
+      "image_reads": 1,
+      "user_image_attachments": 1,
+      "human_messages": 2,
+      "auto_compactions": 0,
+      "errors": 1,
+      "phase": "start_romeo_and_house_navigation",
+      "start_ts": 1798594178.397041,
+      "end_ts": 1798595382.0,
+      "wall_seconds": 1203.6029589176178,
+      "start_local": "19:29:38",
+      "end_local": "19:49:42"
+    },
+    {
+      "requests": 49,
+      "tool_calls": 53,
+      "tools_by_name": {
+        "shell": 40,
+        "read": 1,
+        "edit": 12
+      },
+      "prompt_tokens": 38091637,
+      "uncached_input": 55413,
+      "cache_read": 38036224,
+      "cache_write": 0,
+      "output_tokens": 21650,
+      "reasoning_tokens": 30889,
+      "image_reads": 1,
+      "user_image_attachments": 0,
+      "human_messages": 1,
+      "auto_compactions": 0,
+      "errors": 1,
+      "phase": "juliet_message_father_lawrence",
+      "start_ts": 1798595382.0,
+      "end_ts": 1798596649.0,
+      "wall_seconds": 1267.0,
+      "start_local": "19:49:42",
+      "end_local": "20:10:49"
+    },
+    {
+      "requests": 1,
+      "tool_calls": 0,
+      "tools_by_name": {},
+      "prompt_tokens": 830947,
+      "uncached_input": 483,
+      "cache_read": 830464,
+      "cache_write": 0,
+      "output_tokens": 199,
+      "reasoning_tokens": 2569,
+      "image_reads": 0,
+      "user_image_attachments": 1,
+      "human_messages": 1,
+      "auto_compactions": 0,
+      "errors": 0,
+      "phase": "user_pause_chatbox_question",
+      "start_ts": 1798596649.0,
+      "end_ts": 1798601866.0,
+      "wall_seconds": 5217.0,
+      "start_local": "20:10:49",
+      "end_local": "21:37:46"
+    },
+    {
+      "requests": 11,
+      "tool_calls": 14,
+      "tools_by_name": {
+        "edit": 4,
+        "shell": 10
+      },
+      "prompt_tokens": 9264043,
+      "uncached_input": 8107,
+      "cache_read": 9255936,
+      "cache_write": 0,
+      "output_tokens": 5402,
+      "reasoning_tokens": 6309,
+      "image_reads": 0,
+      "user_image_attachments": 0,
+      "human_messages": 1,
+      "auto_compactions": 0,
+      "errors": 0,
+      "phase": "berries_and_potion",
+      "start_ts": 1798601866.0,
+      "end_ts": 1798602142.0,
+      "wall_seconds": 276.0,
+      "start_local": "21:37:46",
+      "end_local": "21:42:22"
+    },
+    {
+      "requests": 50,
+      "tool_calls": 50,
+      "tools_by_name": {
+        "shell": 38,
+        "read": 12
+      },
+      "prompt_tokens": 3195996,
+      "uncached_input": 122972,
+      "cache_read": 3073024,
+      "cache_write": 0,
+      "output_tokens": 14538,
+      "reasoning_tokens": 13658,
+      "image_reads": 10,
+      "user_image_attachments": 0,
+      "human_messages": 0,
+      "auto_compactions": 1,
+      "errors": 0,
+      "phase": "upper_floor_handoff_cutscene",
+      "start_ts": 1798602142.0,
+      "end_ts": 1798602535.0,
+      "wall_seconds": 393.0,
+      "start_local": "21:42:22",
+      "end_local": "21:48:55"
+    },
+    {
+      "requests": 16,
+      "tool_calls": 24,
+      "tools_by_name": {
+        "shell": 21,
+        "read": 3
+      },
+      "prompt_tokens": 1670011,
+      "uncached_input": 36987,
+      "cache_read": 1633024,
+      "cache_write": 0,
+      "output_tokens": 6651,
+      "reasoning_tokens": 2659,
+      "image_reads": 1,
+      "user_image_attachments": 0,
+      "human_messages": 0,
+      "auto_compactions": 0,
+      "errors": 0,
+      "phase": "romeo_final_crypt_reward",
+      "start_ts": 1798602535.0,
+      "end_ts": 1798602723.186,
+      "wall_seconds": 188.18600010871887,
+      "start_local": "21:48:55",
+      "end_local": "21:52:03"
+    }
+  ],
+  "preflight": {
+    "start_local": "19:06:33",
+    "end_local": "19:29:38",
+    "wall_seconds": 1385.3970410823822,
+    "requests": 73,
+    "tool_calls": 75,
+    "tools_by_name": {
+      "shell": 58,
+      "read": 12,
+      "edit": 4,
+      "webfetch": 1
+    },
+    "prompt_tokens": 43582013,
+    "uncached_input": 75069,
+    "cache_read": 43506944,
+    "cache_write": 0,
+    "output_tokens": 25631,
+    "reasoning_tokens": 42902,
+    "image_reads": 12,
+    "user_image_attachments": 0,
+    "human_messages": 3,
+    "auto_compactions": 0,
+    "errors": 1
+  },
+  "latency": {
+    "note": "Post-quest read-only microbenchmark on the same live client (PID 33328, character AzDestroy0r, scene base after reward at Romeo; 2026-12-29 21:54 local). Measurements are representative of toolkit CPU/read latency and are not per-action execution logs. Preflight 30-sample live observation benchmark median capture was 31.2 ms with 0 skipped sequences; replay navigation local warm speedups were 5.4-9.8x.",
+    "post_quest_benchmark": {
+      "observation_read_live": {
+        "n": 20,
+        "median_ms": 18.98,
+        "max_ms": 23.04,
+        "note": "read_live file read+validate; plugin capture_ms observed 41.76-45.37 ms on this dense scene (2426 objects)"
+      },
+      "compact_scene_brief": {
+        "n": 20,
+        "median_ms": 0.0,
+        "max_ms": 0.03
+      },
+      "locate_candidates": {
+        "n": 20,
+        "median_ms": 0.4,
+        "max_ms": 0.8,
+        "note": "Romeo located: 1 candidate; Juliet/Cadava not in scene returned not_observed (expected)"
+      },
+      "route_local_collision": {
+        "n": 20,
+        "median_ms": 0.26,
+        "max_ms": 0.4,
+        "statuses_note": "route_found for valid walkable goals; blocked_tile for blocked goals"
+      },
+      "route_out_of_scene": {
+        "n": 10,
+        "median_ms": 0.23,
+        "max_ms": 0.32,
+        "status_note": "unknown (0157,3435 target outside current collision window)"
+      },
+      "plan_local": {
+        "n": 10,
+        "median_ms": 28.51,
+        "max_ms": 34.32
+      },
+      "plan_passage": {
+        "n": 5,
+        "median_ms": 35.95,
+        "max_ms": 58.7,
+        "status_note": "web_estimate for out-of-scene goal"
+      },
+      "component_reachable_flood": {
+        "n": 5,
+        "median_ms": 25.03,
+        "max_ms": 29.16,
+        "reachable_tiles": 6921
+      },
+      "webwalk_world_route": {
+        "n": 10,
+        "median_ms": 5.49,
+        "max_ms": 8.62,
+        "route_lengths": 10
+      },
+      "inventory_interface_extraction": {
+        "note": "included in read_live snapshot; no separate call; helper brief median 0.0 ms / max 0.03 ms"
+      }
+    },
+    "preflight_validation": {
+      "sequential_live_samples": 30,
+      "skipped_sequences": 0,
+      "median_capture_ms": 31.2,
+      "replayed_route_lengths_before": [
+        360.48,
+        285.851,
+        378.028,
+        103.387
+      ],
+      "replayed_route_lengths_after": [
+        352.047,
+        280.235,
+        377.663,
+        100.887
+      ],
+      "local_warm_speedup": "5.4-9.8x",
+      "tests_focused": "148 passed",
+      "tests_full": "372 passed, 1 skipped",
+      "ruff": "clean",
+      "java": "stub check passed; real RuneLite API build succeeded; jar installed 17241 bytes; dialogueGroups=231,217,219,193"
+    }
+  },
+  "human_interventions": {
+    "policy_note": "Zero human gameplay assistance target. No user message admitted direct gameplay input; however unexplained player-position/plane transitions occurred between logged tool actions, so zero human gameplay assists is recorded as unverified rather than proven.",
+    "messages": [
+      {
+        "ts": 1798594422.517,
+        "local": "19:33:42",
+        "text": "@pasted-image-1.png",
+        "kind": "context_screenshot",
+        "detail": "RuneLite overview showing player outside Varrock walls and Quest Helper HUD (Help Romeo: Talk to Romeo/Talk to Juliet/Bring the letter). No direct in-game action.",
+        "gameplay_assist": "none_observed"
+      },
+      {
+        "ts": 1798594968.495,
+        "local": "19:42:48",
+        "text": "blockers?",
+        "kind": "status_question",
+        "detail": "Asked for blockers; no gameplay action.",
+        "gameplay_assist": "none_observed"
+      },
+      {
+        "ts": 1798595382.035,
+        "local": "19:49:42",
+        "text": "the issue is that the house is on an upper level but the waypoint should bring you to the stairs. Also try not to wander off in a random direction or get stuck in a corner.",
+        "kind": "navigation_guidance",
+        "detail": "Corrected agent strategy: upper-level house, stairs waypoint, avoid wandering/corners. No direct click reported.",
+        "gameplay_assist": "guidance_not_direct"
+      },
+      {
+        "ts": 1798596649.604,
+        "local": "20:10:49",
+        "text": "@pasted-image-1.png  what is this",
+        "kind": "interrupt_diagnostic",
+        "detail": "Asked what the chatbox screenshot meant after a stuck navigation attempt; shell step was interrupted. Followed by 87-minute wait for user resume.",
+        "gameplay_assist": "none_observed"
+      },
+      {
+        "ts": 1798601866.659,
+        "local": "21:37:46",
+        "text": "ok resume! and please use background input",
+        "kind": "resume_and_input_mode",
+        "detail": "Resumed the run and requested background (posted) mouse input instead of focus-stealing input. Agent switched qrtool to BackgroundMouse without focus stealing.",
+        "gameplay_assist": "none_observed"
+      }
+    ],
+    "unexplained_observation_transitions": [
+      {
+        "window": "19:37-19:40 local",
+        "observation": "Between logged failed walk commands, player positions moved across [3282,3429], [3231,3430], [3163,3481]; likely delayed/interrupted webwalk movement or manual movement - unattributed.",
+        "status": "uncertain"
+      },
+      {
+        "window": "21:43-21:47 local",
+        "observation": "After staircase center clicks logged ok=false at [3157,3437,0], later observation at [3165,3434,0] and then [3158,3426,1] (upper floor). Final plane detection occurred without a logged successful climb in actions.jsonl; possibly delayed staircase interaction or manual positioning - unattributed.",
+        "status": "uncertain"
+      }
+    ],
+    "user_wait_gaps": [
+      {
+        "from_local": "19:42:57",
+        "to_local": "19:49:42",
+        "seconds": 404.5
+      },
+      {
+        "from_local": "20:11:11",
+        "to_local": "21:37:46",
+        "seconds": 5195.2
+      }
+    ],
+    "conclusion": "No confirmed human gameplay action; 2 suspicious unattributed state transitions; zero human gameplay assists is NOT independently proven. Report honestly as unverified, and do not count this run as a clean zero-assist capability-transfer evaluation."
+  },
+  "failures": [
+    {
+      "category": "Navigation",
+      "summary": "webwalk.walk_to global Varrock travel failed/wandered (0/3 logged attempts)",
+      "evidence": "actions.jsonl lines 4,5,11; positions [3282,3429], [3163,3481], [3219,3405]",
+      "recovery": "switched to collision-checked walk_local / walk_stepwise with explicit waypoints",
+      "est_time_lost_s": 900
+    },
+    {
+      "category": "Navigation",
+      "summary": "Local route failures near stairs/closed fences/no_progress",
+      "evidence": "actions.jsonl walk_stepwise 4 failures (lines 16,21,22,30); no_progress at [3237,3457], [3160,3444]; route to [3157,3435] blocked_tile",
+      "recovery": "target adjacent reachable tiles; open door at [3159,3442]; explicit staircase click",
+      "est_time_lost_s": 600
+    },
+    {
+      "category": "Perception",
+      "summary": "Transient world observation unavailable",
+      "evidence": "ObservationError from fresh() after map close and during climb loop (multiple); read_live retry_ms bounded retries added preflight",
+      "recovery": "retry/wait, re-read state; later calls succeeded",
+      "est_time_lost_s": 180
+    },
+    {
+      "category": "Perception",
+      "summary": "World map overlay / canvas geometry confusion",
+      "evidence": "screenshots rl_now..rl_now6; world_map toggled true by globe click, closed at canvas X (447,25); clicks at (400,80) moved character; far staircase bbox click at x=668 outside viewport",
+      "recovery": "detected world_map state via interface; cropped visuals to find X; avoided off-viewport coordinates",
+      "est_time_lost_s": 420
+    },
+    {
+      "category": "Perception",
+      "summary": "Object bounding-box center not a clickable point (staircase)",
+      "evidence": "Staircase [3157,3435,0] bbox center clicks (259,192)/(230,190) moved player east/around or no climb; plane change only after retries",
+      "recovery": "fresh bounds, adjacent walk, repeated direct click, later explicit Climb-down at [3156,3435,1] succeeded",
+      "est_time_lost_s": 300
+    },
+    {
+      "category": "Interaction",
+      "summary": "Player overlapping NPC tile caused move-instead-of-talk",
+      "evidence": "Juliet at [3158,3425,1] and Romeo when player colocated; first click moved to NPC tile, no dialogue",
+      "recovery": "walk to adjacent tile then click fresh NPC bounds",
+      "est_time_lost_s": 180
+    },
+    {
+      "category": "Interaction",
+      "summary": "Dialogue option matching / transient Please wait",
+      "evidence": "actions.jsonl dialogue lines 1,2,9,10 option_not_matched; Juliet handoff/options had Please wait... transient; early Romeo/Father options mismatched",
+      "recovery": "widened choices, continue-first logic, treat sprite group 193 Click here to continue; re-read fresh widgets",
+      "est_time_lost_s": 150
+    },
+    {
+      "category": "Synchronization",
+      "summary": "Position/plane and inventory observation lag in cutscene/stairs",
+      "evidence": "After staircase clicks observation jumped [3157,3437,0]->[3165,3434,0]->[3158,3426,1]; cutscene inventory still showed Cadava potion until cutscene end; one auto compaction at 21:42:22",
+      "recovery": "waited/polled fresh state; verified final inventory {} then Antique lamp; handled instanced scene transitions",
+      "est_time_lost_s": 240
+    },
+    {
+      "category": "Reasoning",
+      "summary": "Repeated global walker use and misdirected map clicks",
+      "evidence": "Assistant pre-baseline flagged unexplained position changes; map clicks produced I can't reach that!, bookcase search messages; 87-min pause between 20:10 and 21:37",
+      "recovery": "short local collision paths plus explicit objects; user resumed session",
+      "est_time_lost_s": 600
+    },
+    {
+      "category": "Tool selection",
+      "summary": "No per-action timing/error counters in helper; overlooked questlens verify/recall",
+      "evidence": "capability invocation/latency needed post-hoc; qrtool direct imports instead of CLI; verify/recall commands unused",
+      "recovery": "post-quest microbenchmark + action log reconstruction",
+      "est_time_lost_s": 0
+    },
+    {
+      "category": "Missing knowledge",
+      "summary": "Initial wrong Juliet house coordinate/upper-level understanding",
+      "evidence": "guessed target [3152,3428] unreachable; later Quest Helper javap coordinates stairs 11797 [3157,3435,0], Juliet [3158,3427,1], ruin/Cadava locations",
+      "recovery": "user guidance + Quest Helper exact coordinates; upper floor and Cadava locations fixed",
+      "est_time_lost_s": 900
+    },
+    {
+      "category": "Environmental obstruction",
+      "summary": "External foreground app switches and user pause",
+      "evidence": "foreground_window was Slay the Spire 2 during checks; user pause 20:10:49-21:37:46; user image attachments",
+      "recovery": "switched to BackgroundMouse without focus stealing per user; resumed",
+      "est_time_lost_s": 5217
+    }
+  ],
+  "human_intervention_log": [
+    {
+      "ts": 1798594422.517,
+      "local": "19:33:42",
+      "text": "@pasted-image-1.png",
+      "kind": "context_screenshot",
+      "detail": "RuneLite overview showing player outside Varrock walls and Quest Helper HUD (Help Romeo: Talk to Romeo/Talk to Juliet/Bring the letter). No direct in-game action.",
+      "gameplay_assist": "none_observed"
+    },
+    {
+      "ts": 1798594968.495,
+      "local": "19:42:48",
+      "text": "blockers?",
+      "kind": "status_question",
+      "detail": "Asked for blockers; no gameplay action.",
+      "gameplay_assist": "none_observed"
+    },
+    {
+      "ts": 1798595382.035,
+      "local": "19:49:42",
+      "text": "the issue is that the house is on an upper level but the waypoint should bring you to the stairs. Also try not to wander off in a random direction or get stuck in a corner.",
+      "kind": "navigation_guidance",
+      "detail": "Corrected agent strategy: upper-level house, stairs waypoint, avoid wandering/corners. No direct click reported.",
+      "gameplay_assist": "guidance_not_direct"
+    },
+    {
+      "ts": 1798596649.604,
+      "local": "20:10:49",
+      "text": "@pasted-image-1.png  what is this",
+      "kind": "interrupt_diagnostic",
+      "detail": "Asked what the chatbox screenshot meant after a stuck navigation attempt; shell step was interrupted. Followed by 87-minute wait for user resume.",
+      "gameplay_assist": "none_observed"
+    },
+    {
+      "ts": 1798601866.659,
+      "local": "21:37:46",
+      "text": "ok resume! and please use background input",
+      "kind": "resume_and_input_mode",
+      "detail": "Resumed the run and requested background (posted) mouse input instead of focus-stealing input. Agent switched qrtool to BackgroundMouse without focus stealing.",
+      "gameplay_assist": "none_observed"
+    }
+  ],
+  "source_changes": {
+    "implementation_commit": "6bc8ec1",
+    "files_changed": 14,
+    "insertions": 1321,
+    "deletions": 151,
+    "summary": "Bounded observation retries + v2 toolkit, shared webwalk scoring planner, group 193/interface Java updates, focused regression tests; experiment changes separated in docs/experiments registry/ledger."
+  },
+  "knowledge_entries": [
+    "QE5-VAL-001",
+    "QE5-VAL-002",
+    "QE5-VAL-003",
+    "QE5-FAIL-001",
+    "QE5-LIM-001",
+    "QE5-LIM-002",
+    "QE5-ADR-001"
+  ],
+  "report_artifact": "outputs/RomeoJuliet_QuestLens_v2_Report.zip"
+}
