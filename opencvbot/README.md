@@ -329,6 +329,18 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
 
 ## Control panel (`gui.py`)
 
+- **Interface modes (UX-003):** `Modern V2` is the default single-session
+  dashboard; `Legacy V1` restores the original bot-picker/tabbed bot-page
+  interface from the pre-modernization revision and is feature-frozen (no
+  skill XP, loot/GP, modern diagnostics/review or activity visualizations
+  backported). Both inherit the same `RuntimeControllerMixin` runtime,
+  settings, clients, controllers, telemetry and observers. Switch via the
+  **Interface** selector visible in both UIs (blocked while a session is
+  active; restarts the UI cleanly), or override for one run with
+  `--interface legacy|modern`. The preference persists in
+  `gui_settings.json["interface"]`; new installations default to Modern V2.
+  Existing settings, options, client binding and legacy break ranges load in
+  either interface. `--preview` fixtures remain Modern V2 only.
 - **Single-session OSRS Agent dashboard:** header with app name, activity
   selector, connection status and contextual help; **Total elapsed** is the
   primary metric with **Active** and **Inactive** (antiban) time shown as
