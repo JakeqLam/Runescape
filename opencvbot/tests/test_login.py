@@ -732,7 +732,7 @@ def test_world_hop_clicks_logout_switcher_and_safe_world_row() -> None:
                 canvas_screen=ORIGIN,
                 player=FeedPlayer(name="Test"),
                 world=301,
-                world_candidates=(302, 303),
+                world_candidates=(303, 302),
                 world_ui=FeedWorldUi(switcher=(100, 100, 40, 20), rows=()),
                 world_supported=True,
                 read_at=time.monotonic(),
@@ -762,7 +762,7 @@ def test_world_hop_clicks_logout_switcher_and_safe_world_row() -> None:
                     ),
                 )
             elif len(self.clicks) == 3:
-                self.feed.snapshot = replace(self.feed.snapshot, world=302)
+                self.feed.snapshot = replace(self.feed.snapshot, world=303)
             return ok
 
     feed = HopFeed()
@@ -778,9 +778,9 @@ def test_world_hop_clicks_logout_switcher_and_safe_world_row() -> None:
         clock=time.monotonic,
         sleep=lambda _s: None,
     )
-    assert handler.world_hop(log=logs.append) == 302
+    assert handler.world_hop(log=logs.append) == 303
     # 1) open logout panel via door; 2) world switcher button centre;
-    # 3) row 302 (world_candidates preferred over 303, 320 unsafe skipped).
-    assert mouse.clicks == [(688, 545), (164, 171), (204, 271)]
-    assert any("world hop: clicking world 302" in line for line in logs)
-    assert any("now on world 302" in line for line in logs)
+    # 3) row 303 (first candidate, preferred over 302; 320 unsafe skipped).
+    assert mouse.clicks == [(688, 545), (164, 171), (70, 131)]
+    assert any("world hop: clicking world 303" in line for line in logs)
+    assert any("now on world 303" in line for line in logs)

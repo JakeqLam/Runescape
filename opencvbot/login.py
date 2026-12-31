@@ -450,20 +450,30 @@ class LoginHandler:
                 if int(row.world_id) != current_world
                 and bool(getattr(row, "safe", True))
             ]
-            if safe_rows:
-                candidates = {
-                    int(value)
-                    for value in (getattr(fresh, "world_candidates", ()) or ())
-                }
-                preferred = [
-                    row for row in safe_rows if int(row.world_id) in candidates
-                ]
-                chosen_row = min(preferred or safe_rows, key=lambda row: row.world_id)
-                chosen_snapshot = fresh
+            candidates = [
+                int(value) for value in (getattr(fresh, "world_candidates", ()) or ())
+            ]
+            if safe_rows and not candidates:
+                raise LoginError(
+                    "Target Lens world list is not ready yet (no safe world "
+                    "candidates) - try again shortly."
+                )
+            rows_by_world = {int(row.world_id): row for row in safe_rows}
+            # Respect the plugin's preference order (least-populated safe
+            # free-to-play worlds first) instead of blindly picking any row.
+            for candidate in candidates:
+                row = rows_by_world.get(candidate)
+                if row is not None:
+                    chosen_row = row
+                    chosen_snapshot = fresh
+                    break
+            if chosen_row is not None:
                 break
             if rows and self.clock() >= rows_deadline:
                 raise LoginError(
-                    "World switcher list has no different safe world row available."
+                    "World switcher list has no different safe free-to-play "
+                    "world row visible (members-only, Total Level and "
+                    "wilderness worlds are excluded)."
                 )
             if self.clock() >= rows_deadline:
                 raise LoginError(

@@ -106,8 +106,11 @@ ticks, including when the window is covered.
   posts/clicks).
 - `game_state` is the RuneLite `GameState` name; the bot only trusts
   `LOGGED_IN`. `ts` is wall-clock milliseconds. `world` is
-  `client.getWorld()`; `world_candidates` lists normal (no special
-  `WorldType`) worlds refreshed at ~1 Hz; `world_ui` is read-only widget
+  `client.getWorld()`; `world_candidates` lists normal free-to-play worlds
+  (no `WorldType` flags at all - excludes members-only, Total Level/Skill
+  Total, wilderness/PvP/High Risk/Bounty, seasonal/restricted and full worlds)
+  from RuneLite's official world list, refreshed in the background every 30 s
+  and ordered least-populated first; `world_ui` is read-only widget
   metadata while the logout panel is open: `{"switcher": [x,y,w,h] | null,
   "rows": [{"world": 301, "bounds": [x,y,w,h], "safe": true}, ...]}` in
   logical game-canvas coordinates. `player.dead` mirrors `Player.isDead()`

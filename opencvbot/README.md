@@ -280,9 +280,13 @@ are ignored by the bot.
 - **World hopping:** the Antiban tab has **Hop to a new world after each
   scheduled break** plus a fixed **Hop timer: every [min] min (0 = off)**.
   Both use the in-game logout-panel World Switcher via read-only widget bounds
-  exported by the updated Target Lens feed; the bot picks a different safe
-  non-members world, waits for combat/logout delay, and resumes after the new
-  world's game feed is live. A failed hop is logged and the session continues.
+  exported by the updated Target Lens feed. The plugin reads RuneLite's
+  official world list in the background and only marks normal free-to-play
+  worlds as safe (excluding members-only, Total Level/Skill Total, wilderness,
+  PvP/High Risk/Bounty, Deadman/seasonal/restricted and full worlds); the bot
+  picks a different safe world, waits for combat/logout delay, and resumes
+  after the new world's game feed is live. A failed hop is logged and the
+  session continues.
 - **Death failsafe:** every bot checks the Target Lens feed for the local
   player being dead (`player.dead`, zero health where the plugin provides it,
   or zero boosted Hitpoints). On death it logs a `DEATH:` line, logs out with

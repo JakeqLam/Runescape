@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -52,8 +53,6 @@ import net.runelite.api.Tile;
 import net.runelite.api.TileItem;
 import net.runelite.api.TileObject;
 import net.runelite.api.WallObject;
-import net.runelite.api.World;
-import net.runelite.api.WorldType;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
@@ -62,9 +61,11 @@ import net.runelite.api.widgets.Widget;
 import net.runelite.api.widgets.WidgetInfo;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.game.WorldService;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.http.api.worlds.WorldResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -110,8 +111,15 @@ public class TargetLensPlugin extends Plugin
 	// Skills change much less often than movement; sample at ~1 Hz so the
 	// client thread cost stays negligible and expose the observation time.
 	private static final long SKILL_REFRESH_NS = 1_000_000_000L;
-	// World list metadata changes rarely; 1 Hz is plenty for world hopping.
-	private static final long WORLD_REFRESH_NS = 1_000_000_000L;
+	// RuneLite's official world list (same metadata as the World Switcher)
+	// refreshes player counts at its own cadence; we re-read it slowly in the
+	// background so the client thread only copies the cached safe id list.
+	private static final long WORLD_METADATA_REFRESH_MS = 30_000L;
+	private static final Set<String> UNSAFE_WORLD_ACTIVITY_WORDS = Set.of(
+		"members", "wilderness", "pvp", "bounty", "deadman", "total level",
+		"skill total", "speedrun", "high risk", "last man", "lms",
+		"hardcore", "seasonal", "tournament", "fresh start", "beta",
+		"legacy", "eoc", "soul wars");
 	private static final Pattern WORLD_ID_PATTERN = Pattern.compile("(?:^|\\D)([3-5]\\d\\d)(?:\\D|$)");
 	private static final Skill[] SKILL_VALUES = Skill.values();
 
@@ -124,8 +132,12 @@ public class TargetLensPlugin extends Plugin
 	@Inject
 	private OverlayManager overlayManager;
 
+	@Inject
+	private WorldService worldService;
+
 	private TargetLensOverlay overlay;
 	private ScheduledExecutorService writer;
+	private ScheduledExecutorService worldMetadataExecutor;
 	private volatile Snapshot snapshot;
 	private final Object fileLock = new Object();
 	private byte[] pendingJson;
@@ -146,9 +158,8 @@ public class TargetLensPlugin extends Plugin
 	private long cachedSkillsAtMs;
 	private long lastSkillsNs;
 	private String cachedSkillsPlayer;
-	private final List<Integer> cachedSafeWorlds = new ArrayList<>();
-	private final Set<Integer> cachedSafeWorldSet = new HashSet<>();
-	private long lastWorldNs;
+	private volatile List<Integer> cachedSafeWorlds = Collections.emptyList();
+	private volatile Set<Integer> cachedSafeWorldSet = Collections.emptySet();
 	private long lastErrorLogNs;
 	private String lastError = "";
 
@@ -376,9 +387,8 @@ public class TargetLensPlugin extends Plugin
 		cachedSkillsAtMs = 0L;
 		cachedSkillsPlayer = null;
 		lastSkillsNs = 0L;
-		cachedSafeWorlds.clear();
-		cachedSafeWorldSet.clear();
-		lastWorldNs = 0L;
+		cachedSafeWorlds = Collections.emptyList();
+		cachedSafeWorldSet = Collections.emptySet();
 		writer = Executors.newSingleThreadScheduledExecutor(r ->
 		{
 			Thread thread = new Thread(r, "target-lens-writer");
@@ -386,6 +396,17 @@ public class TargetLensPlugin extends Plugin
 			return thread;
 		});
 		writer.scheduleWithFixedDelay(this::flushFile, 40L, 40L, TimeUnit.MILLISECONDS);
+		worldMetadataExecutor = Executors.newSingleThreadScheduledExecutor(r ->
+		{
+			Thread thread = new Thread(r, "target-lens-world-metadata");
+			thread.setDaemon(true);
+			return thread;
+		});
+		worldMetadataExecutor.scheduleWithFixedDelay(
+			this::refreshSafeWorlds,
+			0L,
+			WORLD_METADATA_REFRESH_MS,
+			TimeUnit.MILLISECONDS);
 	}
 
 	@Override
@@ -401,6 +422,13 @@ public class TargetLensPlugin extends Plugin
 			writer.shutdownNow();
 			writer = null;
 		}
+		if (worldMetadataExecutor != null)
+		{
+			worldMetadataExecutor.shutdownNow();
+			worldMetadataExecutor = null;
+		}
+		cachedSafeWorlds = Collections.emptyList();
+		cachedSafeWorldSet = Collections.emptySet();
 		snapshot = null;
 		log.info("Target Lens stopped");
 	}
@@ -1722,6 +1750,91 @@ public class TargetLensPlugin extends Plugin
 		return names;
 	}
 
+	private void refreshSafeWorlds()
+	{
+		try
+		{
+			WorldService service = worldService;
+			if (service == null)
+			{
+				return;
+			}
+			WorldResult result = service.getWorlds();
+			if (result == null || result.getWorlds() == null)
+			{
+				return;
+			}
+			List<net.runelite.http.api.worlds.World> safeWorlds = new ArrayList<>();
+			for (net.runelite.http.api.worlds.World world : result.getWorlds())
+			{
+				if (world != null && isSafeWorld(world))
+				{
+					safeWorlds.add(world);
+				}
+			}
+			// Prefer the least-populated safe worlds first; Python preserves
+			// this preference order while matching visible switcher rows.
+			safeWorlds.sort(Comparator
+				.comparingInt(net.runelite.http.api.worlds.World::getPlayers)
+				.thenComparingInt(net.runelite.http.api.worlds.World::getId));
+			List<Integer> ids = new ArrayList<>();
+			Set<Integer> idSet = new HashSet<>();
+			for (net.runelite.http.api.worlds.World world : safeWorlds)
+			{
+				int id = world.getId();
+				if (id > 0 && idSet.add(id))
+				{
+					ids.add(id);
+				}
+			}
+			cachedSafeWorlds = Collections.unmodifiableList(ids);
+			cachedSafeWorldSet = Collections.unmodifiableSet(idSet);
+		}
+		catch (Throwable ignored)
+		{
+			// world metadata is best-effort and must never crash the client
+		}
+	}
+
+	private static boolean isSafeWorld(net.runelite.http.api.worlds.World world)
+	{
+		try
+		{
+			// Fail closed: RuneLite's official world list marks members-only,
+			// PvP/wilderness, High Risk, Bounty, Total Level/Skill Total,
+			// speedrunning, seasonal and other restricted worlds with flags.
+			// Only a completely untagged normal free-to-play world is eligible,
+			// so a non-member / low-total account can always join it and it is
+			// never a dangerous wilderness variant.
+			EnumSet<net.runelite.http.api.worlds.WorldType> types = world.getTypes();
+			if (types == null || !types.isEmpty())
+			{
+				return false;
+			}
+			if (world.getPlayers() >= 1900)
+			{
+				return false;
+			}
+			String activity = world.getActivity();
+			if (activity != null)
+			{
+				String lower = activity.toLowerCase(Locale.ROOT);
+				for (String keyword : UNSAFE_WORLD_ACTIVITY_WORDS)
+				{
+					if (lower.contains(keyword))
+					{
+						return false;
+					}
+				}
+			}
+			return true;
+		}
+		catch (Throwable ignored)
+		{
+			return false;
+		}
+	}
+
 	private void captureWorldInfo(Snapshot snap)
 	{
 		try
@@ -1734,53 +1847,12 @@ public class TargetLensPlugin extends Plugin
 		}
 		try
 		{
-			long nowNs = System.nanoTime();
-			if (lastWorldNs == 0L || nowNs - lastWorldNs >= WORLD_REFRESH_NS)
-			{
-				lastWorldNs = nowNs;
-				cachedSafeWorlds.clear();
-				cachedSafeWorldSet.clear();
-				World[] worlds = client.getWorldList();
-				if (worlds != null)
-				{
-					for (World world : worlds)
-					{
-						if (world == null || !isSafeWorld(world))
-						{
-							continue;
-						}
-						int id = world.getId();
-						if (id <= 0 || !cachedSafeWorldSet.add(id))
-						{
-							continue;
-						}
-						cachedSafeWorlds.add(id);
-					}
-					cachedSafeWorlds.sort(Comparator.naturalOrder());
-				}
-			}
 			snap.worldCandidates.addAll(cachedSafeWorlds);
 			captureWorldUi(snap);
 		}
 		catch (Throwable ignored)
 		{
 			// world metadata is best-effort/read-only
-		}
-	}
-
-	private static boolean isSafeWorld(World world)
-	{
-		try
-		{
-			EnumSet<WorldType> types = world.getTypes();
-			// Normal free-to-play worlds carry no special WorldType flags; every
-			// other flag (members, PvP, high-risk, seasonal, ...) is excluded so
-			// the hopper only picks a world the current account can join safely.
-			return types == null || types.isEmpty();
-		}
-		catch (Throwable ignored)
-		{
-			return false;
 		}
 	}
 
@@ -1806,7 +1878,8 @@ public class TargetLensPlugin extends Plugin
 			if (list != null && !list.isHidden())
 			{
 				Map<Integer, WorldRow> rows = new HashMap<>();
-				collectWorldRows(list, rows, 0);
+				Set<Integer> safeWorlds = cachedSafeWorldSet;
+				collectWorldRows(list, rows, safeWorlds, 0);
 				if (!rows.isEmpty())
 				{
 					snap.hasWorldUi = true;
@@ -1821,7 +1894,10 @@ public class TargetLensPlugin extends Plugin
 	}
 
 	private void collectWorldRows(
-		Widget widget, Map<Integer, WorldRow> rows, int depth)
+		Widget widget,
+		Map<Integer, WorldRow> rows,
+		Set<Integer> safeWorlds,
+		int depth)
 	{
 		if (widget == null || depth > 8 || widget.isHidden())
 		{
@@ -1846,7 +1922,7 @@ public class TargetLensPlugin extends Plugin
 						row.y = rect.y;
 						row.width = rect.width;
 						row.height = rect.height;
-						row.safe = cachedSafeWorldSet.contains(id);
+						row.safe = safeWorlds != null && safeWorlds.contains(id);
 						WorldRow previous = rows.get(id);
 						if (previous == null
 							|| (long) row.width * row.height
@@ -1862,7 +1938,7 @@ public class TargetLensPlugin extends Plugin
 			{
 				for (Widget child : staticChildren)
 				{
-					collectWorldRows(child, rows, depth + 1);
+					collectWorldRows(child, rows, safeWorlds, depth + 1);
 				}
 			}
 			Widget[] dynamicChildren = widget.getDynamicChildren();
@@ -1870,7 +1946,7 @@ public class TargetLensPlugin extends Plugin
 			{
 				for (Widget child : dynamicChildren)
 				{
-					collectWorldRows(child, rows, depth + 1);
+					collectWorldRows(child, rows, safeWorlds, depth + 1);
 				}
 			}
 		}
