@@ -155,3 +155,28 @@ Baseline milestone: `7d090b6` — initial single-session dashboard draft.
   (intermittent Tk `init.tcl` init error; passed in targeted rerun).
 - No correctness corrections were required; report and evidence are in
   [`obs-002-live-acceptance.md`](obs-002-live-acceptance.md) and `obs-002/`.
+
+
+## REL-001 - UI modernization release candidate
+
+- Preserved OBS-002 acceptance milestone `02d2c0b`; reviewed the complete
+  branch diff from `0cbce28` and excluded all unrelated working-tree files.
+- Fixed missing 24th-skill coverage: added OSRS Wiki `sailing.png` asset
+  (23x23, attributed) and `Sailing` mapping; icon test now verifies all 24
+  observed skills and the rebuilt exe archive contains `sailing.png`.
+- Fixed Modern V2 final review semantics: final skill observation is frozen
+  per session on `idle` + `stopped`/`completed`/`error`, so later manual
+  gameplay/feed changes cannot rewrite completed-session final XP; baseline is
+  reset on new session/character. Tests cover freeze, later XP, missing feed
+  and reset.
+- Confirmed Legacy V1 feature freeze, method preservation from base GUI,
+  dependency/config compatibility (no dependency/lock changes), and rebuilt
+  packaged exe (`dist/OSRS OpenCV Bot.exe`, 71,580,598 bytes, 2026-12-31
+  09:57:31) smoke-tested for Modern, Legacy override, preview and persisted
+  legacy restart. No gameplay started.
+- Documented intermittent Tk `init.tcl` environment skip and unrelated
+  untracked `test_player_observer.py` lint/test exclusion; REL-001 runs passed
+  **423 project tests** and **465 full tests**, with clean format/ruff checks.
+- Release candidate package:
+  [`rel-001-release-candidate.md`](rel-001-release-candidate.md) and
+  [`rel-001/`](rel-001/).

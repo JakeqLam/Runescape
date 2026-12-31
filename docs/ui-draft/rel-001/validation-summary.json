@@ -1,0 +1,73 @@
+{
+  "branch": "draft/session-dashboard",
+  "base_commit": "0cbce2872a5685b87f3e9de2dd5bb585c7b3a719",
+  "preserved_obs002_milestone": "02d2c0b",
+  "rel001_fix_commit": "db595fd",
+  "branch_commits": [
+    "7d090b6 feat(ui): add single-session OSRS Agent dashboard draft",
+    "9312e11 refactor(ui): refine design tokens and compact dashboard layout",
+    "0d40dff feat(ui): add session review and observable diagnostics details",
+    "d2f4b45 feat(ui): polish scope-aware dashboard, docs, and validation evidence",
+    "a797b3d feat(ui): add legacy V1 and modern V2 interface modes (UX-003)",
+    "333c714 feat(obs): add read-only skill telemetry to modern dashboard (OBS-001)",
+    "02d2c0b docs(obs): add OBS-002 live skill telemetry acceptance evidence",
+    "db595fd fix(ui): cover Sailing icon and freeze final review skill observation"
+  ],
+  "diff_paths_under_expected_directories": true,
+  "changed_files_before_release_docs": 72,
+  "unrelated_working_tree_excluded": [
+    ".gitignore",
+    "docs/research/obs-001-player-observer.md",
+    "docs/research/obs-001a-calibration-defect.md",
+    "docs/research/obs-001b-context-recognition.md",
+    "experiments/player_observer/",
+    "experiments/tutorial_island/curriculum/tutorial_island_stages_v1.json",
+    "opencvbot/tests/test_player_observer.py",
+    "playerobserver/"
+  ],
+  "dependency_files_unchanged": true,
+  "method_preservation_missing": [],
+  "skill_icon_coverage": {
+    "observed_live_skills": 24,
+    "icons_present": 24,
+    "sailing_icon": "opencvbot/assets/skills/sailing.png"
+  },
+  "release_blocking_fixes": [
+    {
+      "issue": "24th live observed skill Sailing lacked display mapping and icon asset",
+      "commit": "db595fd"
+    },
+    {
+      "issue": "Modern V2 review skill observation could drift with later live/manual XP after session stop",
+      "commit": "db595fd"
+    }
+  ],
+  "tests": {
+    "project_suite_excluding_untracked_concurrent": {
+      "command": "uv run --locked pytest -q opencvbot/tests --ignore=opencvbot/tests/test_player_observer.py",
+      "result": "423 passed"
+    },
+    "full_suite_including_untracked_concurrent": {
+      "command": "uv run --locked pytest -q opencvbot/tests",
+      "result": "465 passed"
+    },
+    "targeted_affected_suites": {
+      "command": "uv run --locked pytest -q opencvbot/tests/test_plugin_feed.py opencvbot/tests/test_dashboard.py opencvbot/tests/test_gui.py opencvbot/tests/test_ui_modes.py opencvbot/tests/test_gui_settings.py",
+      "result": "61 passed (immediate rerun; one prior run had intermittent Tk init.tcl skip)"
+    }
+  },
+  "lint": {
+    "format_check": "uv run --locked ruff format --check opencvbot --exclude opencvbot/tests/test_player_observer.py -> 86 files already formatted",
+    "check_excluding_untracked": "all checks passed",
+    "full_check": "uv run --locked ruff check opencvbot --no-cache --output-format concise -> all checks passed"
+  },
+  "packaged_exe": {
+    "path": "dist/OSRS OpenCV Bot.exe",
+    "built_after_fixes": true,
+    "bytes": 71580598,
+    "smoke_evidence": "docs/ui-draft/rel-001/packaged-exe-smoke.json",
+    "no_gameplay_started": true
+  },
+  "intermittent_tk_issue": "Occasionally a Tk GUI test skips when uv Python cannot load its Tcl init.tcl in that process (observed test_gui.py:318 test_dashboard_responsive_layout_and_activity_lock). Immediate reruns and REL-001 full project/full suite runs pass; environment issue, not UI regression.",
+  "lint_exclusion_note": "opencvbot/tests/test_player_observer.py is pre-existing untracked concurrent work from another stream; excluded from project test/lint counts and never staged. Full ruff check currently passes too."
+}

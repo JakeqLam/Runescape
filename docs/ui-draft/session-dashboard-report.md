@@ -22,6 +22,7 @@ rewrite, no database/service/scheduler.
 - Telemetry discovery and availability matrix:
   [`telemetry-availability-matrix.md`](telemetry-availability-matrix.md).
 - Improvement changelog: [`changelog.md`](changelog.md).
+- Release candidate package: [`rel-001-release-candidate.md`](rel-001-release-candidate.md) (REL-001).
 - Validation: launcher-only/preview fixtures plus unit/GUI tests; no live
   gameplay actions were initiated.
 
@@ -134,7 +135,7 @@ from existing Win32/Target Lens/observability sources.
 | Verified outcomes | Explicit progress callbacks (`kill`, `chop`, `cast`, `fish`, `route`, `login`) only | `completed_work` / `progress_seq`; no verified outcomes → explicit text, not fabricated |
 | Client connection | `win32.list_game_windows()` selection, `_selected_hwnd`, `get_client_rect`, `is_foreground`, `is_minimized` | Connected PID/size/state or Disconnected reason |
 | Target Lens feed / observation freshness | `TargetFeed.read()` + `inspect_feed()` on `~/.runelite/target-lens.json` (`ts`, `game_state`, `player`) | Active if age ≤5 s (info blue); stale retains last known game state marked stale; missing/invalid/other-client unavailable |
-| Skill XP observations | Live Target Lens `skills` block (`ts`, `entries: {skill: {xp, level, boosted}}`, ~1 Hz read-only cache) read by Modern V2 `_feed_skill_observations`, keyed by session/character baseline; optional `status.metrics.skills` / `details.skills` observations remain supported | Exact OSRS XP table; session XP = xp - baseline for matching session/player; XP/hr uses total elapsed; last-known values stay visible as `STALE` when feed/observation ages out; missing baseline/invalid/negative -> `No baseline`/unavailable; no fabricated attribution; Legacy V1 omits skill presentation |
+| Skill XP observations | Live Target Lens `skills` block (`ts`, `entries: {skill: {xp, level, boosted}}`, ~1 Hz read-only cache) read by Modern V2 `_feed_skill_observations`, keyed by session/character baseline; final observation frozen per completed session for Review; optional `status.metrics.skills` / `details.skills` observations remain supported | Exact OSRS XP table; 24 bundled skill icons including Sailing; session XP = xp - baseline for matching session/player; XP/hr uses total elapsed; last-known values stay visible as `STALE` while monitoring if feed/observation ages out; missing baseline/invalid/negative -> `No baseline`/unavailable; no fabricated attribution; Legacy V1 omits skill presentation |
 | Activity log | `_append_log` → bounded `LogStore` (1000) + existing `Telemetry.log` → `logs/app.log` + session journal | Structured view only; clear leaves persisted files intact; exports sanitized/redacted |
 | Diagnostics / export | `diagnostic_rows()` + `build_diagnostic_bundle()` | Grouped; explicit `Unavailable — not measured`; account names/secrets redacted; paths reduced to filenames |
 | Recognition FPS / CPU / RSS | None currently measured | Explicit `Unavailable — not measured`; never treated as healthy |
