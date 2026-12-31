@@ -1,0 +1,89 @@
+{
+  "captured_wall_epoch": 1798731500.8681498,
+  "capture_screenshot": "live-runelite-xp-tracker.png",
+  "capture_crop": "live-runelite-xp-tracker-crop.png",
+  "feed_snapshot_stable_before_after": true,
+  "feed": {
+    "feed_ts": 1798731500851,
+    "skills_ts": 1798731500563,
+    "player": "MisoHapi",
+    "game_state": "LOGGED_IN",
+    "hitpoints": {
+      "xp": 2080,
+      "level": 13,
+      "boosted": 11
+    },
+    "magic": {
+      "xp": 1291,
+      "level": 10,
+      "boosted": 10
+    },
+    "total_xp_excl_overall": 4826
+  },
+  "runeLite_interface_reading": {
+    "source": "RuneLite XP tracker sidebar on live RuneLite PID 25188 (MisoHapi), manual gameplay in progress",
+    "hitpoints": {
+      "level": 13,
+      "next_level": 14,
+      "xp_left": 27,
+      "progress_pct": 90.14,
+      "xp_gained_tracker_session": 33,
+      "tracker_xp_per_hour": 998
+    },
+    "magic": {
+      "level": 10,
+      "next_level": 11,
+      "xp_left": 67,
+      "progress_pct": 67.15,
+      "xp_gained_tracker_session": 100,
+      "tracker_xp_per_hour": 3025,
+      "top_left_current_magic_xp": 1291
+    },
+    "tracker_total_gained": 3672,
+    "tracker_per_hour": 881
+  },
+  "reconciliation": {
+    "hitpoints": {
+      "feed_xp": 2080,
+      "feed_reported_level": 13,
+      "feed_boosted": 11,
+      "derived_level": 13,
+      "derived_next_level": 14,
+      "derived_xp_left": 27,
+      "derived_progress_pct": 90.15,
+      "runeLite_displayed_level": 13,
+      "runeLite_displayed_xp_left": 27,
+      "runeLite_displayed_progress_pct": 90.14,
+      "runeLite_displayed_next_level": 14,
+      "level_matches": true,
+      "xp_left_matches": true,
+      "progress_matches_rounding": true
+    },
+    "magic": {
+      "feed_xp": 1291,
+      "feed_reported_level": 10,
+      "feed_boosted": 10,
+      "derived_level": 10,
+      "derived_next_level": 11,
+      "derived_xp_left": 67,
+      "derived_progress_pct": 67.16,
+      "runeLite_displayed_level": 10,
+      "runeLite_displayed_xp_left": 67,
+      "runeLite_displayed_progress_pct": 67.15,
+      "runeLite_displayed_next_level": 11,
+      "level_matches": true,
+      "xp_left_matches": true,
+      "progress_matches_rounding": true
+    }
+  },
+  "total_xp": {
+    "feed_total_xp_excl_overall": 4826,
+    "sum_of_skill_entries": 4826,
+    "entry_count": 24,
+    "overall_present": false
+  },
+  "notes": [
+    "RuneLite XP tracker session gains/rates are RuneLite-owned counters, not the OBS-001 session baseline; the acceptance baseline is captured separately in live-gui-session-evidence.json/live-samples-summary.json.",
+    "Levels, XP-left and progress percentages reconcile exactly against feed XP using the exact OSRS XP table (progress displayed by RuneLite is rounded/truncated to 2 decimals)."
+  ]
+}

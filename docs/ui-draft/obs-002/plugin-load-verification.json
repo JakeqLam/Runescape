@@ -1,0 +1,33 @@
+{
+  "bundled_jar": {
+    "path": "C:\\Users\\jlam2\\code\\Runescape\\opencvbot\\assets\\target-lens.jar",
+    "bytes": 35994,
+    "sha256": "2c905693f6d0424fb7c9a7dafca9d0cc36ec24b335b31f66f330b8b2442c4f3b",
+    "mtime": "2026-12-30 15:46:24"
+  },
+  "installed_sideloaded_jar": {
+    "path": "C:\\Users\\jlam2\\.runelite\\sideloaded-plugins\\target-lens.jar",
+    "bytes": 35994,
+    "sha256": "2c905693f6d0424fb7c9a7dafca9d0cc36ec24b335b31f66f330b8b2442c4f3b",
+    "mtime": "2026-12-30 15:46:24"
+  },
+  "installed_agent_jar": {
+    "path": "C:\\Users\\jlam2\\.runelite\\target-lens-libs\\target-lens-agent.jar",
+    "bytes": 1590,
+    "sha256": "f2e65daa419e9fb2ea0bc7db20804898f70371fc4856543c6f4381f5aa57393b",
+    "mtime": "2026-12-30 15:46:25"
+  },
+  "bundled_agent_jar": {
+    "path": "C:\\Users\\jlam2\\code\\Runescape\\opencvbot\\assets\\target-lens-agent.jar",
+    "bytes": 1590,
+    "sha256": "777afb834870020e08ab0e4a4552b66e5448fe7554f6e92f98d19d3243c588a2",
+    "mtime": "2026-12-30 15:46:56"
+  },
+  "verification": {
+    "bundled_equals_installed_sideloaded": true,
+    "bundled_agent_equals_installed_agent": false,
+    "live_feed_has_skills": true,
+    "live_feed_skill_count": 24,
+    "live_feed_player": "MisoHapi"
+  }
+}

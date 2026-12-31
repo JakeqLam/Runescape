@@ -114,3 +114,44 @@ Baseline milestone: `7d090b6` — initial single-session dashboard draft.
   bytes, 2026-12-30 15:46); smoke-tested `--interface legacy` and
   `--preview multiple-skills` without live gameplay; Legacy V1 confirmed to
   lack OBS-001 skill attributes.
+
+
+## Iteration 5 (OBS-002) - live skill telemetry acceptance
+
+- Verified RuneLite PID 25188 (restarted 2026-12-31 09:33:55) loaded the
+  rebuilt Target Lens jar and exported the read-only `skills` block for
+  `MisoHapi` (`LOGGED_IN`, 24 skills including `sailing`, excluding `OVERALL`).
+- Collected 298 passive live samples over 60.1 s with zero read errors:
+  total XP 4746 -> 4795 (+49), Magic 1230 -> 1268 (+38), Hitpoints
+  2061 -> 2072 (+11), skills refresh cadence median 1.037 s (1.000-1.076 s),
+  feed age <= 0.141 s, skills age <= 1.087 s.
+- Reconciled RuneLite XP tracker screenshot at 09:38:20: Hitpoints Lvl 13 /
+  XP Left 27 / 90.14% and Magic Lvl 10 / XP Left 67 / 67.15% matched feed XP
+  2080 / 1291 through the exact OSRS XP table (level, XP-left exact; progress
+  within 0.01 rounding); feed total 4826 = sum of 24 entries.
+- Live harness captured a baseline at 0.226 s observation age (2.5 ms call
+  latency); in 20.2 s of manual gameplay Magic gained +43 and Hitpoints +10
+  (Magic primary, Hitpoints extra row); review/stopped state retained the
+  baseline. Scaled 20 s XP/hr examples: 7666.28 Magic, 1782.86 Hitpoints.
+- Fixture validation at production 5 s feed age: stale feed retained last-known
+  skill values, marked all 24 stale (`24 observed ? 0 changed this session ?
+  24 stale`), reconnect preserved baseline, and simulated character change
+  reset baseline to the new character's XP.
+- Overhead benchmark: 24-skill refresh 4.242 us average (20.1 us cold),
+  cached per-sample copy 0.652 us, JSON serialization +1.371 us / +1160 bytes;
+  live skills block ~1064-1160 bytes (5.55% of 19,177-byte live snapshot),
+  update rate 16.06/s, estimated <0.005% of one CPU core and ~17-19 KB/s
+  additional JSON write.
+- Packaged exe compatibility verified with isolated `OPENCVBOT_DATA`:
+  fresh default Modern V2, temporary `--interface legacy` override, persisted
+  legacy/modern restart restore, preview fixture modern-only; no gameplay
+  started. Live screenshots captured for RuneLite XP tracker, Modern V2 idle
+  and Legacy V1.
+- Regression: format check clean; ruff check clean excluding unrelated
+  untracked `opencvbot/tests/test_player_observer.py` (which now also passes);
+  project suite excluding that file **422 passed, 1 skipped**; full suite
+  including it **464 passed, 1 skipped**; targeted affected suites 58 passed.
+  Skipped test: `test_gui.py:318` `test_dashboard_responsive_layout_and_activity_lock`
+  (intermittent Tk `init.tcl` init error; passed in targeted rerun).
+- No correctness corrections were required; report and evidence are in
+  [`obs-002-live-acceptance.md`](obs-002-live-acceptance.md) and `obs-002/`.
