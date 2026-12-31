@@ -33,7 +33,7 @@ import numpy as np
 
 from opencvbot import input as wininput
 from opencvbot import win32
-from opencvbot.antiban import BreakScheduler, LongBreakScheduler
+from opencvbot.antiban import BreakScheduler, LongBreakScheduler, WorldHopScheduler
 from opencvbot.bots.base import (
     TREE_WORD_THRESHOLDS,
     BotRunContext,
@@ -539,6 +539,7 @@ class _WoodcuttingRunner(WorldToolRunner):
             break_for_range=ctx.break_for_range,
         )
         short_breaks = BreakScheduler(ctx.rng, ctx.policy)
+        world_hops = WorldHopScheduler(ctx.world_hop_timer_minutes)
         if self.bank_when_full:
             log(
                 "banking: automatic nearest-bank trip when the inventory is full "
@@ -557,6 +558,21 @@ class _WoodcuttingRunner(WorldToolRunner):
                 break
             if ctx.max_actions and self.tally.actions >= ctx.max_actions:
                 break
+            if world_hops.due():
+                hop_snapshot = self.feed.read()
+                if ctx.check_death(hop_snapshot):
+                    break
+                world_hops.take()
+                log(
+                    f"world hop timer: hopping to a new world "
+                    f"(every {ctx.world_hop_timer_minutes:g} min)"
+                )
+                if ctx.world_hop(feed=self.feed) is None:
+                    log("world hop failed - continuing on current world")
+                self.selected_tree = None
+                self.awaiting_tree = None
+                idle_scans = 0
+                continue
             if long_breaks.due():
                 length = long_breaks.take()
                 self.tally.bump("breaks")
@@ -570,6 +586,16 @@ class _WoodcuttingRunner(WorldToolRunner):
                 if not ctx.long_break(length, feed=self.feed):
                     break
                 log("break finished - resuming")
+                if ctx.world_hop_after_break:
+                    log("world hop: hopping to a new world after break")
+                    if ctx.world_hop(feed=self.feed) is not None:
+                        world_hops.take()
+                    else:
+                        log(
+                            "world hop after break failed - continuing on current world"
+                        )
+                self.selected_tree = None
+                self.awaiting_tree = None
                 continue
             if short_breaks.due():
                 length = short_breaks.take()
@@ -591,6 +617,8 @@ class _WoodcuttingRunner(WorldToolRunner):
             scanner.set_offset((left, top))
 
             snapshot = self.feed.read()
+            if ctx.check_death(snapshot):
+                break
             player = (
                 snapshot.player if snapshot is not None and snapshot.logged_in else None
             )

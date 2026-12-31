@@ -1,0 +1,288 @@
+{
+  "capture_started_epoch": 1798731500.8681498,
+  "capture_finished_epoch": 1798731500.8878498,
+  "before": {
+    "feed_ts": 1798731500851,
+    "skills_ts": 1798731500563,
+    "player": "MisoHapi",
+    "game_state": "LOGGED_IN",
+    "hitpoints": {
+      "xp": 2080,
+      "level": 13,
+      "boosted": 11
+    },
+    "magic": {
+      "xp": 1291,
+      "level": 10,
+      "boosted": 10
+    },
+    "total_xp_excl_overall": 4826
+  },
+  "after": {
+    "feed_ts": 1798731500851,
+    "skills_ts": 1798731500563,
+    "player": "MisoHapi",
+    "game_state": "LOGGED_IN",
+    "hitpoints": {
+      "xp": 2080,
+      "level": 13,
+      "boosted": 11
+    },
+    "magic": {
+      "xp": 1291,
+      "level": 10,
+      "boosted": 10
+    },
+    "total_xp_excl_overall": 4826
+  },
+  "raw_skills_before": {
+    "ts": 1798731500563,
+    "entries": {
+      "attack": {
+        "xp": 256,
+        "level": 3,
+        "boosted": 3
+      },
+      "defence": {
+        "xp": 189,
+        "level": 3,
+        "boosted": 3
+      },
+      "strength": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "hitpoints": {
+        "xp": 2080,
+        "level": 13,
+        "boosted": 11
+      },
+      "ranged": {
+        "xp": 12,
+        "level": 1,
+        "boosted": 1
+      },
+      "prayer": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "magic": {
+        "xp": 1291,
+        "level": 10,
+        "boosted": 10
+      },
+      "cooking": {
+        "xp": 370,
+        "level": 4,
+        "boosted": 4
+      },
+      "woodcutting": {
+        "xp": 25,
+        "level": 1,
+        "boosted": 1
+      },
+      "fletching": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "fishing": {
+        "xp": 510,
+        "level": 5,
+        "boosted": 5
+      },
+      "firemaking": {
+        "xp": 40,
+        "level": 1,
+        "boosted": 1
+      },
+      "crafting": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "smithing": {
+        "xp": 18,
+        "level": 1,
+        "boosted": 1
+      },
+      "mining": {
+        "xp": 35,
+        "level": 1,
+        "boosted": 1
+      },
+      "herblore": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "agility": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "thieving": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "slayer": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "farming": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "runecraft": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "hunter": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "construction": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "sailing": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      }
+    }
+  },
+  "raw_skills_after": {
+    "ts": 1798731500563,
+    "entries": {
+      "attack": {
+        "xp": 256,
+        "level": 3,
+        "boosted": 3
+      },
+      "defence": {
+        "xp": 189,
+        "level": 3,
+        "boosted": 3
+      },
+      "strength": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "hitpoints": {
+        "xp": 2080,
+        "level": 13,
+        "boosted": 11
+      },
+      "ranged": {
+        "xp": 12,
+        "level": 1,
+        "boosted": 1
+      },
+      "prayer": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "magic": {
+        "xp": 1291,
+        "level": 10,
+        "boosted": 10
+      },
+      "cooking": {
+        "xp": 370,
+        "level": 4,
+        "boosted": 4
+      },
+      "woodcutting": {
+        "xp": 25,
+        "level": 1,
+        "boosted": 1
+      },
+      "fletching": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "fishing": {
+        "xp": 510,
+        "level": 5,
+        "boosted": 5
+      },
+      "firemaking": {
+        "xp": 40,
+        "level": 1,
+        "boosted": 1
+      },
+      "crafting": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "smithing": {
+        "xp": 18,
+        "level": 1,
+        "boosted": 1
+      },
+      "mining": {
+        "xp": 35,
+        "level": 1,
+        "boosted": 1
+      },
+      "herblore": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "agility": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "thieving": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "slayer": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "farming": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "runecraft": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "hunter": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "construction": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "sailing": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      }
+    }
+  }
+}

@@ -14,7 +14,7 @@ import time
 from typing import Any
 
 from opencvbot import win32
-from opencvbot.antiban import BreakScheduler, LongBreakScheduler
+from opencvbot.antiban import BreakScheduler, LongBreakScheduler, WorldHopScheduler
 from opencvbot.bots.base import (
     BotRunContext,
     BotSpec,
@@ -74,6 +74,7 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> Tally:
         break_for_range=ctx.break_for_range,
     )
     short_breaks = BreakScheduler(ctx.rng, ctx.policy)
+    world_hops = WorldHopScheduler(ctx.world_hop_timer_minutes)
     ctx.log(
         f"travelling: route {name!r} ({len(events)} clicks), repeat {repeat}, "
         f"{'cursor' if require_foreground else 'background'} input"
@@ -91,6 +92,18 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> Tally:
             break
         if deadline and time.monotonic() >= deadline:
             break
+        snapshot = ctx.feed.read() if ctx.feed is not None else None
+        if ctx.check_death(snapshot):
+            break
+        if world_hops.due():
+            world_hops.take()
+            ctx.log(
+                f"world hop timer: hopping to a new world "
+                f"(every {ctx.world_hop_timer_minutes:g} min)"
+            )
+            if ctx.world_hop(feed=ctx.feed) is None:
+                ctx.log("world hop failed - continuing on current world")
+            continue
         if long_breaks.due():
             length = long_breaks.take()
             tally.bump("breaks")
@@ -104,6 +117,14 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> Tally:
             if not ctx.long_break(length, feed=ctx.feed):
                 break
             ctx.log("break finished - resuming")
+            if ctx.world_hop_after_break:
+                ctx.log("world hop: hopping to a new world after break")
+                if ctx.world_hop(feed=ctx.feed) is not None:
+                    world_hops.take()
+                else:
+                    ctx.log(
+                        "world hop after break failed - continuing on current world"
+                    )
             continue
         if short_breaks.due():
             length = short_breaks.take()

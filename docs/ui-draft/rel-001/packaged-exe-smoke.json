@@ -1,0 +1,76 @@
+{
+  "exe": "C:\\Users\\jlam2\\code\\Runescape\\dist\\OSRS OpenCV Bot.exe",
+  "exe_bytes": 71580598,
+  "exe_mtime": "2026-12-31 09:57:31",
+  "isolated_data_dir": true,
+  "no_gameplay_started": true,
+  "sailing_png_in_packaged_archive": true,
+  "runs": [
+    {
+      "label": "fresh_default_modern",
+      "args": [],
+      "title": "OSRS Agent \u2014 OSRS OpenCV Bot",
+      "window_pid": 39136,
+      "exit_code": 0,
+      "saved_interface": null,
+      "settings_keys": [
+        "options",
+        "run",
+        "version"
+      ]
+    },
+    {
+      "label": "cli_legacy_temporary_override",
+      "args": [
+        "--interface",
+        "legacy"
+      ],
+      "title": "OSRS OpenCV Bot",
+      "window_pid": 4324,
+      "exit_code": 0,
+      "saved_interface": null,
+      "settings_keys": [
+        "options",
+        "run",
+        "version"
+      ]
+    },
+    {
+      "label": "preview_multiple_skills_modern",
+      "args": [
+        "--preview",
+        "multiple-skills"
+      ],
+      "title": "OSRS Agent \u2014 Preview Fixture",
+      "window_pid": 45284,
+      "exit_code": 0,
+      "saved_interface": null,
+      "settings_keys": [
+        "options",
+        "run",
+        "version"
+      ]
+    },
+    {
+      "label": "persisted_legacy_restart",
+      "args": [],
+      "title": "OSRS OpenCV Bot",
+      "window_pid": 42820,
+      "exit_code": 0,
+      "saved_interface": "legacy",
+      "settings_keys": [
+        "interface",
+        "options",
+        "run",
+        "version"
+      ]
+    }
+  ],
+  "checks": {
+    "fresh_defaults_modern": true,
+    "cli_legacy_temporary": true,
+    "preview_modern": true,
+    "persisted_legacy_restored": true,
+    "sailing_icon_packaged": true
+  }
+}

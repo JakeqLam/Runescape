@@ -32,6 +32,9 @@ ticks, including when the window is covered.
   "version": 1,
   "ts": 1798097573693,
   "game_state": "LOGGED_IN",
+  "world": 301,
+  "world_candidates": [302, 303, 304],
+  "world_ui": null,
   "canvas": {
     "w": 1243, "h": 781,
     "screen_x": 379, "screen_y": 166,
@@ -43,9 +46,17 @@ ticks, including when the window is covered.
     "bits": "<base64 bitmask of reachable scene tiles>"
   },
   "inventory": {"used": 28, "slots": 28},
+  "skills": {
+    "ts": 1798097573688,
+    "entries": {
+      "attack": {"xp": 123456, "level": 75, "boosted": 77},
+      "woodcutting": {"xp": 1584, "level": 12, "boosted": 12}
+    }
+  },
   "player": {
     "name": "Qwilogo", "world": [3222, 3219], "plane": 0,
-    "hp": 250, "hps": 255, "targeting": -1, "anim": -1,
+    "hp": 250, "hps": 255, "dead": false,
+    "targeting": -1, "anim": -1,
     "hull": [620, 360, 25, 55],
     "tile": [632, 430], "hit": [632, 388], "screen_hit": [1274, 612]
   },
@@ -94,7 +105,19 @@ ticks, including when the window is covered.
   desktop pixels through the canvas's `getLocationOnScreen()` (what the bot
   posts/clicks).
 - `game_state` is the RuneLite `GameState` name; the bot only trusts
-  `LOGGED_IN`. `ts` is wall-clock milliseconds.
+  `LOGGED_IN`. `ts` is wall-clock milliseconds. `world` is
+  `client.getWorld()`; `world_candidates` lists normal free-to-play worlds
+  (no `WorldType` flags at all - excludes members-only, Total Level/Skill
+  Total, wilderness/PvP/High Risk/Bounty, seasonal/restricted and full worlds)
+  from RuneLite's official world list, refreshed in the background every 30 s
+  and ordered least-populated first; `world_ui` is read-only widget
+  metadata while the logout panel/world switcher is open:
+  `{"switcher": [x,y,w,h] | null, "viewport": [x,y,w,h] | null,
+  "rows": [{"world": 301, "bounds": [x,y,w,h], "safe": true}, ...]}` in
+  logical game-canvas coordinates (`69:10` list rows, `69:17` visible
+  scrolling viewport). `player.dead` mirrors `Player.isDead()` (used by the
+  death failsafe). Older feeds without these fields stay backward-compatible
+  (`world_supported=false`).
 - `canvas.resized` mirrors `client.isResized()` (`false` for fixed mode,
   `true` for resizable); informational layout metadata.
 - `canvas.camera_*` are raw client camera values (14-bit angle: 16384 units
@@ -140,6 +163,14 @@ ticks, including when the window is covered.
   normalizes older truncated values to 28). The combat bot uses
   `used >= slots` to trigger an automatic nearest-bank trip even before the
   configured kill threshold.
+- `skills`: `null` while logged out, otherwise a read-only snapshot of every
+  skill (`OVERALL` excluded) sampled/cached at ~1 Hz on client tick with
+  `entries` keyed by lowercase RuneLite `Skill` names and exact client-reported
+  `xp`, real `level` and `boosted` level. `ts` is wall-clock milliseconds when
+  the cache was refreshed. The writer never reads or changes gameplay state,
+  and an older feed without this field stays compatible (`plugin_feed.py` marks
+  `skills_supported=false`). Rebuild/install the jar and restart RuneLite to
+  load it. Only the Modern V2 dashboard presents skill telemetry.
 - `reach`: `null` when the collision map is unavailable, otherwise the full
   flood-fill grid for the local scene: `x`/`y` base world tile, `w`/`h` grid
   size (usually 104x104), and `bits` a base64 bitmask in row-major world tile

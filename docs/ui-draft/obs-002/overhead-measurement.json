@@ -1,0 +1,31 @@
+{
+  "live_feed_total_bytes": 19177,
+  "skills_json_bytes_including_leading_comma": 1064,
+  "skills_share_pct": 5.55,
+  "update_count_4s": 64,
+  "updates_per_s": 16.06,
+  "update_gap_s_min": 0.0328,
+  "update_gap_s_median": 0.0737,
+  "update_gap_s_max": 0.0926,
+  "plugin_sample_interval_ms": 50,
+  "plugin_write_interval_default_ms": 50,
+  "benchmark": {
+    "skill_count": 24,
+    "cold_refresh_us": 20.1,
+    "refresh_avg_us": 4.242,
+    "cached_per_sample_avg_us": 0.652,
+    "json_serialize_delta_us": 1.371,
+    "json_bytes_with_skills": 1486,
+    "json_bytes_without_skills": 326,
+    "json_bytes_delta": 1160,
+    "estimated_refresh_cpu_share_pct_at_1hz": 0.000424,
+    "estimated_cached_cpu_share_pct_at_20hz": 0.001304,
+    "estimated_json_cpu_share_pct_at_20hz": 0.002742,
+    "additional_file_bytes_per_s_at_observed_rate": 18634.4,
+    "additional_live_skills_block_bytes_per_s": 17087.8
+  },
+  "notes": [
+    "Java microbenchmark uses proxy Client/Player fixtures against the built target-lens.jar; refresh path forces the 1 Hz cache miss, cached path measures per-sample copy within the 1 s cache window.",
+    "Live cadence/file size measured read-only from ~/.runelite/target-lens.json while RuneLite PID 25188 was running; file size also varies with NPC/object/item counts."
+  ]
+}

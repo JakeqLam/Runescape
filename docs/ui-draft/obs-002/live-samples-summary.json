@@ -1,0 +1,846 @@
+{
+  "collection": {
+    "started_utc": "2026-12-31T15:37:09.125634+00:00",
+    "ended_utc": "2026-12-31T15:38:09.012318+00:00",
+    "duration_s": 59.887,
+    "sample_count": 298,
+    "read_errors": 0,
+    "sample_interval_target_s": 0.2,
+    "source": "passive read-only polling of ~/.runelite/target-lens.json during live manual gameplay; no input/worker started"
+  },
+  "identity": {
+    "players": [
+      "MisoHapi"
+    ],
+    "game_states": [
+      "LOGGED_IN"
+    ],
+    "player_switches": 0
+  },
+  "freshness": {
+    "feed_age_s_min": 0.006,
+    "feed_age_s_median": 0.0537,
+    "feed_age_s_max": 0.1414,
+    "skills_age_s_min": 0.0152,
+    "skills_age_s_median": 0.5462,
+    "skills_age_s_max": 1.0873,
+    "observed_skills_refresh_interval_s": {
+      "unique_refresh_points": 59,
+      "min": 1.0,
+      "median": 1.037,
+      "max": 1.076
+    },
+    "distinct_skills": 24,
+    "skills_include_overall": false
+  },
+  "baseline_and_final": {
+    "baseline_skills": {
+      "agility": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "attack": {
+        "xp": 256,
+        "level": 3,
+        "boosted": 3
+      },
+      "construction": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "cooking": {
+        "xp": 370,
+        "level": 4,
+        "boosted": 4
+      },
+      "crafting": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "defence": {
+        "xp": 189,
+        "level": 3,
+        "boosted": 3
+      },
+      "farming": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "firemaking": {
+        "xp": 40,
+        "level": 1,
+        "boosted": 1
+      },
+      "fishing": {
+        "xp": 510,
+        "level": 5,
+        "boosted": 5
+      },
+      "fletching": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "herblore": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "hitpoints": {
+        "xp": 2061,
+        "level": 13,
+        "boosted": 12
+      },
+      "hunter": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "magic": {
+        "xp": 1230,
+        "level": 10,
+        "boosted": 10
+      },
+      "mining": {
+        "xp": 35,
+        "level": 1,
+        "boosted": 1
+      },
+      "prayer": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "ranged": {
+        "xp": 12,
+        "level": 1,
+        "boosted": 1
+      },
+      "runecraft": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "sailing": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "slayer": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "smithing": {
+        "xp": 18,
+        "level": 1,
+        "boosted": 1
+      },
+      "strength": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "thieving": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "woodcutting": {
+        "xp": 25,
+        "level": 1,
+        "boosted": 1
+      }
+    },
+    "final_skills": {
+      "agility": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "attack": {
+        "xp": 256,
+        "level": 3,
+        "boosted": 3
+      },
+      "construction": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "cooking": {
+        "xp": 370,
+        "level": 4,
+        "boosted": 4
+      },
+      "crafting": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "defence": {
+        "xp": 189,
+        "level": 3,
+        "boosted": 3
+      },
+      "farming": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "firemaking": {
+        "xp": 40,
+        "level": 1,
+        "boosted": 1
+      },
+      "fishing": {
+        "xp": 510,
+        "level": 5,
+        "boosted": 5
+      },
+      "fletching": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "herblore": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "hitpoints": {
+        "xp": 2072,
+        "level": 13,
+        "boosted": 12
+      },
+      "hunter": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "magic": {
+        "xp": 1268,
+        "level": 10,
+        "boosted": 10
+      },
+      "mining": {
+        "xp": 35,
+        "level": 1,
+        "boosted": 1
+      },
+      "prayer": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "ranged": {
+        "xp": 12,
+        "level": 1,
+        "boosted": 1
+      },
+      "runecraft": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "sailing": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "slayer": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "smithing": {
+        "xp": 18,
+        "level": 1,
+        "boosted": 1
+      },
+      "strength": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "thieving": {
+        "xp": 0,
+        "level": 1,
+        "boosted": 1
+      },
+      "woodcutting": {
+        "xp": 25,
+        "level": 1,
+        "boosted": 1
+      }
+    },
+    "initial_total_xp_excl_overall": 4746,
+    "final_total_xp_excl_overall": 4795,
+    "total_xp_delta": 49,
+    "elapsed_wall_s": 59.887,
+    "elapsed_feed_ts_s": 59.873,
+    "changed_skills": {
+      "hitpoints": {
+        "xp_delta": 11,
+        "xp_per_hour_total_elapsed_wall": 661.25,
+        "xp_per_hour_total_elapsed_feed": 661.4,
+        "level_before": 13,
+        "level_after": 13,
+        "boosted_observed": [
+          11,
+          12
+        ]
+      },
+      "magic": {
+        "xp_delta": 38,
+        "xp_per_hour_total_elapsed_wall": 2284.31,
+        "xp_per_hour_total_elapsed_feed": 2284.84,
+        "level_before": 10,
+        "level_after": 10,
+        "boosted_observed": [
+          10
+        ]
+      }
+    },
+    "per_skill_delta_arithmetic_valid": true
+  },
+  "refresh_series": [
+    {
+      "wall_epoch": 1798731429.1256337,
+      "feed_ts_ms": 1798731429089,
+      "skills_ts_ms": 1798731428279,
+      "skills_age_s": 0.8466,
+      "hitpoints_xp": 2061,
+      "magic_xp": 1230,
+      "total_xp_excl_overall": 4746
+    },
+    {
+      "wall_epoch": 1798731429.3273106,
+      "feed_ts_ms": 1798731429280,
+      "skills_ts_ms": 1798731429280,
+      "skills_age_s": 0.0473,
+      "hitpoints_xp": 2061,
+      "magic_xp": 1230,
+      "total_xp_excl_overall": 4746
+    },
+    {
+      "wall_epoch": 1798731430.5370605,
+      "feed_ts_ms": 1798731430459,
+      "skills_ts_ms": 1798731430340,
+      "skills_age_s": 0.1971,
+      "hitpoints_xp": 2061,
+      "magic_xp": 1230,
+      "total_xp_excl_overall": 4746
+    },
+    {
+      "wall_epoch": 1798731431.5453215,
+      "feed_ts_ms": 1798731431459,
+      "skills_ts_ms": 1798731431399,
+      "skills_age_s": 0.1463,
+      "hitpoints_xp": 2061,
+      "magic_xp": 1230,
+      "total_xp_excl_overall": 4746
+    },
+    {
+      "wall_epoch": 1798731432.550352,
+      "feed_ts_ms": 1798731432498,
+      "skills_ts_ms": 1798731432439,
+      "skills_age_s": 0.1114,
+      "hitpoints_xp": 2061,
+      "magic_xp": 1230,
+      "total_xp_excl_overall": 4746
+    },
+    {
+      "wall_epoch": 1798731433.5601194,
+      "feed_ts_ms": 1798731433513,
+      "skills_ts_ms": 1798731433515,
+      "skills_age_s": 0.0451,
+      "hitpoints_xp": 2061,
+      "magic_xp": 1230,
+      "total_xp_excl_overall": 4746
+    },
+    {
+      "wall_epoch": 1798731434.5650449,
+      "feed_ts_ms": 1798731434520,
+      "skills_ts_ms": 1798731434520,
+      "skills_age_s": 0.045,
+      "hitpoints_xp": 2061,
+      "magic_xp": 1230,
+      "total_xp_excl_overall": 4746
+    },
+    {
+      "wall_epoch": 1798731435.573806,
+      "feed_ts_ms": 1798731435522,
+      "skills_ts_ms": 1798731435523,
+      "skills_age_s": 0.0508,
+      "hitpoints_xp": 2066,
+      "magic_xp": 1243,
+      "total_xp_excl_overall": 4764
+    },
+    {
+      "wall_epoch": 1798731436.5793724,
+      "feed_ts_ms": 1798731436539,
+      "skills_ts_ms": 1798731436539,
+      "skills_age_s": 0.0404,
+      "hitpoints_xp": 2066,
+      "magic_xp": 1243,
+      "total_xp_excl_overall": 4764
+    },
+    {
+      "wall_epoch": 1798731437.7860014,
+      "feed_ts_ms": 1798731437760,
+      "skills_ts_ms": 1798731437580,
+      "skills_age_s": 0.206,
+      "hitpoints_xp": 2066,
+      "magic_xp": 1243,
+      "total_xp_excl_overall": 4764
+    },
+    {
+      "wall_epoch": 1798731438.791691,
+      "feed_ts_ms": 1798731438724,
+      "skills_ts_ms": 1798731438600,
+      "skills_age_s": 0.1917,
+      "hitpoints_xp": 2070,
+      "magic_xp": 1255,
+      "total_xp_excl_overall": 4780
+    },
+    {
+      "wall_epoch": 1798731439.80266,
+      "feed_ts_ms": 1798731439750,
+      "skills_ts_ms": 1798731439625,
+      "skills_age_s": 0.1777,
+      "hitpoints_xp": 2070,
+      "magic_xp": 1255,
+      "total_xp_excl_overall": 4780
+    },
+    {
+      "wall_epoch": 1798731440.8086274,
+      "feed_ts_ms": 1798731440740,
+      "skills_ts_ms": 1798731440680,
+      "skills_age_s": 0.1286,
+      "hitpoints_xp": 2070,
+      "magic_xp": 1255,
+      "total_xp_excl_overall": 4780
+    },
+    {
+      "wall_epoch": 1798731441.8138027,
+      "feed_ts_ms": 1798731441799,
+      "skills_ts_ms": 1798731441740,
+      "skills_age_s": 0.0738,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731442.8237936,
+      "feed_ts_ms": 1798731442780,
+      "skills_ts_ms": 1798731442781,
+      "skills_age_s": 0.0428,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731444.0297933,
+      "feed_ts_ms": 1798731443961,
+      "skills_ts_ms": 1798731443838,
+      "skills_age_s": 0.1918,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731445.0373614,
+      "feed_ts_ms": 1798731444950,
+      "skills_ts_ms": 1798731444879,
+      "skills_age_s": 0.1584,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731446.0427632,
+      "feed_ts_ms": 1798731445989,
+      "skills_ts_ms": 1798731445922,
+      "skills_age_s": 0.1208,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731447.0476537,
+      "feed_ts_ms": 1798731446999,
+      "skills_ts_ms": 1798731446939,
+      "skills_age_s": 0.1087,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731448.0540473,
+      "feed_ts_ms": 1798731447979,
+      "skills_ts_ms": 1798731447979,
+      "skills_age_s": 0.075,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731449.0597484,
+      "feed_ts_ms": 1798731448979,
+      "skills_ts_ms": 1798731448979,
+      "skills_age_s": 0.0807,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731450.0644886,
+      "feed_ts_ms": 1798731450022,
+      "skills_ts_ms": 1798731450022,
+      "skills_age_s": 0.0425,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731451.2700276,
+      "feed_ts_ms": 1798731451190,
+      "skills_ts_ms": 1798731451079,
+      "skills_age_s": 0.191,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731452.2764378,
+      "feed_ts_ms": 1798731452234,
+      "skills_ts_ms": 1798731452099,
+      "skills_age_s": 0.1774,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731453.281877,
+      "feed_ts_ms": 1798731453240,
+      "skills_ts_ms": 1798731453120,
+      "skills_age_s": 0.1619,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731454.2877417,
+      "feed_ts_ms": 1798731454200,
+      "skills_ts_ms": 1798731454139,
+      "skills_age_s": 0.1487,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731455.303212,
+      "feed_ts_ms": 1798731455223,
+      "skills_ts_ms": 1798731455159,
+      "skills_age_s": 0.1442,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731456.3133605,
+      "feed_ts_ms": 1798731456278,
+      "skills_ts_ms": 1798731456160,
+      "skills_age_s": 0.1534,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731457.3179996,
+      "feed_ts_ms": 1798731457261,
+      "skills_ts_ms": 1798731457200,
+      "skills_age_s": 0.118,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731458.3297584,
+      "feed_ts_ms": 1798731458280,
+      "skills_ts_ms": 1798731458211,
+      "skills_age_s": 0.1188,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731459.352246,
+      "feed_ts_ms": 1798731459263,
+      "skills_ts_ms": 1798731459263,
+      "skills_age_s": 0.0892,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731460.360368,
+      "feed_ts_ms": 1798731460297,
+      "skills_ts_ms": 1798731460297,
+      "skills_age_s": 0.0634,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731461.3715787,
+      "feed_ts_ms": 1798731461339,
+      "skills_ts_ms": 1798731461339,
+      "skills_age_s": 0.0326,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731462.5793564,
+      "feed_ts_ms": 1798731462520,
+      "skills_ts_ms": 1798731462400,
+      "skills_age_s": 0.1794,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731463.584597,
+      "feed_ts_ms": 1798731463540,
+      "skills_ts_ms": 1798731463413,
+      "skills_age_s": 0.1716,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731464.590443,
+      "feed_ts_ms": 1798731464520,
+      "skills_ts_ms": 1798731464450,
+      "skills_age_s": 0.1404,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731465.5960839,
+      "feed_ts_ms": 1798731465519,
+      "skills_ts_ms": 1798731465460,
+      "skills_age_s": 0.1361,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731466.6016572,
+      "feed_ts_ms": 1798731466531,
+      "skills_ts_ms": 1798731466531,
+      "skills_age_s": 0.0707,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731467.6112537,
+      "feed_ts_ms": 1798731467539,
+      "skills_ts_ms": 1798731467539,
+      "skills_age_s": 0.0723,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731468.6159577,
+      "feed_ts_ms": 1798731468610,
+      "skills_ts_ms": 1798731468540,
+      "skills_age_s": 0.076,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731469.8280692,
+      "feed_ts_ms": 1798731469781,
+      "skills_ts_ms": 1798731469600,
+      "skills_age_s": 0.2281,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731470.6331801,
+      "feed_ts_ms": 1798731470618,
+      "skills_ts_ms": 1798731470618,
+      "skills_age_s": 0.0152,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731471.8470333,
+      "feed_ts_ms": 1798731471785,
+      "skills_ts_ms": 1798731471661,
+      "skills_age_s": 0.186,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731472.8542168,
+      "feed_ts_ms": 1798731472771,
+      "skills_ts_ms": 1798731472699,
+      "skills_age_s": 0.1552,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731473.8756306,
+      "feed_ts_ms": 1798731473811,
+      "skills_ts_ms": 1798731473700,
+      "skills_age_s": 0.1756,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731474.8908606,
+      "feed_ts_ms": 1798731474850,
+      "skills_ts_ms": 1798731474720,
+      "skills_age_s": 0.1709,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731475.901927,
+      "feed_ts_ms": 1798731475840,
+      "skills_ts_ms": 1798731475724,
+      "skills_age_s": 0.1779,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731476.9124935,
+      "feed_ts_ms": 1798731476859,
+      "skills_ts_ms": 1798731476740,
+      "skills_age_s": 0.1725,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731477.917593,
+      "feed_ts_ms": 1798731477859,
+      "skills_ts_ms": 1798731477802,
+      "skills_age_s": 0.1156,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731478.9222665,
+      "feed_ts_ms": 1798731478880,
+      "skills_ts_ms": 1798731478822,
+      "skills_age_s": 0.1003,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731479.9276407,
+      "feed_ts_ms": 1798731479918,
+      "skills_ts_ms": 1798731479859,
+      "skills_age_s": 0.0686,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731481.134644,
+      "feed_ts_ms": 1798731481092,
+      "skills_ts_ms": 1798731480903,
+      "skills_age_s": 0.2316,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731482.1398075,
+      "feed_ts_ms": 1798731482060,
+      "skills_ts_ms": 1798731481940,
+      "skills_age_s": 0.1998,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731483.1469345,
+      "feed_ts_ms": 1798731483119,
+      "skills_ts_ms": 1798731483002,
+      "skills_age_s": 0.1449,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731484.1530788,
+      "feed_ts_ms": 1798731484139,
+      "skills_ts_ms": 1798731484020,
+      "skills_age_s": 0.1331,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731485.1703877,
+      "feed_ts_ms": 1798731485119,
+      "skills_ts_ms": 1798731485064,
+      "skills_age_s": 0.1064,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731486.1830034,
+      "feed_ts_ms": 1798731486153,
+      "skills_ts_ms": 1798731486102,
+      "skills_age_s": 0.081,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731487.1959436,
+      "feed_ts_ms": 1798731487160,
+      "skills_ts_ms": 1798731487160,
+      "skills_age_s": 0.0359,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1262,
+      "total_xp_excl_overall": 4789
+    },
+    {
+      "wall_epoch": 1798731488.2034447,
+      "feed_ts_ms": 1798731488178,
+      "skills_ts_ms": 1798731488180,
+      "skills_age_s": 0.0234,
+      "hitpoints_xp": 2072,
+      "magic_xp": 1268,
+      "total_xp_excl_overall": 4795
+    }
+  ],
+  "max_file_size_bytes": 18878,
+  "min_file_size_bytes": 15107
+}

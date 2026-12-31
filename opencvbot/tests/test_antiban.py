@@ -106,6 +106,58 @@ def test_break_scheduler_turns_due_and_reschedules() -> None:
     assert scheduler.due(210.0)
 
 
+def test_world_hop_scheduler_fixed_timer_and_disabled() -> None:
+    from opencvbot.antiban import WorldHopScheduler
+
+    off = WorldHopScheduler(0.0, now=0.0)
+    assert off.enabled is False and off.next_at == float("inf")
+    assert off.due(9999.0) is False and off.take(9999.0) == 0.0
+
+    scheduler = WorldHopScheduler(2.0, now=0.0)
+    assert scheduler.enabled is True and scheduler.next_at == 120.0
+    assert scheduler.due(119.9) is False
+    assert scheduler.due(120.0) is True
+    assert scheduler.take(now=120.0) == 120.0
+    assert scheduler.next_at == 240.0
+    # Negative/garbage intervals disable the timer instead of firing.
+    assert WorldHopScheduler(-5.0, now=0.0).enabled is False
+    assert WorldHopScheduler("bad", now=0.0).enabled is False
+
+
+def test_human_mouse_callbacks_report_positions_and_completion(monkeypatch) -> None:
+    import random as _random
+
+    from opencvbot import antiban
+
+    positions: list[tuple[int, int]] = []
+    completed: list[tuple[float, str]] = []
+    monkeypatch.setattr(
+        antiban, "human_path", lambda *a, **k: iter([(50.0, 50.0, 0.0)])
+    )
+    monkeypatch.setattr(antiban.wininput, "cursor_pos", lambda: (0, 0))
+    monkeypatch.setattr(
+        antiban.wininput,
+        "move_absolute",
+        lambda x, y: positions.append((int(x), int(y))),
+    )
+    mouse = HumanMouse(
+        guard=lambda: True,
+        rng=_random.Random(1),
+        on_move=lambda x, y: positions.append((x, y)),
+        on_move_complete=lambda distance, kind: completed.append((distance, kind)),
+    )
+    assert mouse.move_to(50, 50) is True
+    assert positions[-1] == (50, 50)
+    assert completed and completed[-1][1] == "move"
+    assert abs(completed[-1][0] - 70.71) < 0.1
+
+    positions.clear()
+    completed.clear()
+    monkeypatch.setattr(antiban, "human_path", lambda *a, **k: iter([(4.0, 3.0, 0.0)]))
+    assert mouse.move_to(4, 3, kind="drift") is True
+    assert completed[-1][1] == "drift"
+
+
 def test_loot_timing_defaults_are_human_paced() -> None:
     policy = AntibanPolicy()
     assert policy.loot_hover_speed[1] <= 1.0

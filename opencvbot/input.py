@@ -33,6 +33,7 @@ _MOUSEEVENTF_RIGHTDOWN = 0x0008
 _MOUSEEVENTF_RIGHTUP = 0x0010
 _MOUSEEVENTF_MIDDLEDOWN = 0x0020
 _MOUSEEVENTF_MIDDLEUP = 0x0040
+_MOUSEEVENTF_WHEEL = 0x0800
 _MOUSEEVENTF_ABSOLUTE = 0x8000
 _MOUSEEVENTF_VIRTUALDESK = 0x4000
 _KEYEVENTF_KEYUP = 0x0002
@@ -182,6 +183,13 @@ def move_absolute(x: int, y: int) -> None:
 def mouse_down(button: str = "left") -> None:
     _require_windows()
     _send_mouse(_BUTTON_FLAGS[button][0])
+
+
+def wheel(delta: int) -> None:
+    """Send a vertical mouse-wheel notch (positive = up, negative = down)."""
+    _require_windows()
+    value = int(delta)
+    _send_mouse(_MOUSEEVENTF_WHEEL, data=value & 0xFFFFFFFF)
 
 
 def mouse_up(button: str = "left") -> None:

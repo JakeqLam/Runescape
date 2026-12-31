@@ -86,6 +86,8 @@ class LoginHandler:
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
         capture: Any | None = None,
+        on_move: Callable[[int, int], None] | None = None,
+        on_move_complete: Callable[[float, str], None] | None = None,
     ) -> None:
         self.hwnd = int(hwnd)
         self.background = bool(background)
@@ -98,6 +100,8 @@ class LoginHandler:
         self.clock = clock
         self.sleep = sleep
         self._capture = capture
+        self.on_move = on_move
+        self.on_move_complete = on_move_complete
         if guard is None:
             if self.background:
                 guard = self._not_stopped
@@ -108,7 +112,12 @@ class LoginHandler:
         if self.mouse is None:
             if self.background:
                 inner_mouse: Any = BackgroundMouse(
-                    self.hwnd, guard=self.guard, rng=self.rng, speed=1.0
+                    self.hwnd,
+                    guard=self.guard,
+                    rng=self.rng,
+                    speed=1.0,
+                    on_move=on_move,
+                    on_move_complete=on_move_complete,
                 )
             else:
                 inner_mouse = HumanMouse(
@@ -116,6 +125,8 @@ class LoginHandler:
                     rng=self.rng,
                     speed=1.0,
                     policy=self.policy,
+                    on_move=on_move,
+                    on_move_complete=on_move_complete,
                 )
             # Clicks are computed in logical feed/canvas screen coordinates;
             # map them to physical pixels for the real input backend.
@@ -206,6 +217,17 @@ class LoginHandler:
         origin_x, origin_y, canvas_width, canvas_height = geometry
         ix, iy = auth_click_point(key, canvas_width, canvas_height)
         dx, dy = origin_x + ix, origin_y + iy
+        self._click_desktop_point(dx, dy, purpose, clicks, client=(ix, iy))
+
+    def _click_desktop_point(
+        self,
+        dx: int,
+        dy: int,
+        purpose: str,
+        clicks: list[dict[str, Any]],
+        *,
+        client: tuple[int, int] | None = None,
+    ) -> None:
         clicked = False
         for _attempt in range(2):
             if not self._not_stopped():
@@ -214,7 +236,7 @@ class LoginHandler:
                 self.focus_fn(self.hwnd)
             if not self.guard():
                 continue
-            if self.mouse.click(dx, dy):
+            if self.mouse.click(int(dx), int(dy)):
                 clicked = True
                 break
             if not self._not_stopped():
@@ -223,13 +245,13 @@ class LoginHandler:
             raise LoginError(
                 f"Could not click {purpose!r} at ({dx},{dy}); input was aborted or refused."
             )
-        clicks.append(
-            {
-                "purpose": purpose,
-                "client": {"x": ix, "y": iy},
-                "desktop": {"x": dx, "y": dy},
-            }
-        )
+        record: dict[str, Any] = {
+            "purpose": purpose,
+            "desktop": {"x": int(dx), "y": int(dy)},
+        }
+        if client is not None:
+            record["client"] = {"x": int(client[0]), "y": int(client[1])}
+        clicks.append(record)
 
     def is_logged_in(
         self,
@@ -318,6 +340,391 @@ class LoginHandler:
             return False
         say(f"break: logged in ({result.summary()})")
         return True
+
+    def world_hop(
+        self,
+        *,
+        timeout_s: float = 25.0,
+        poll_s: float = 0.25,
+        log: Callable[[str], None] | None = None,
+    ) -> int:
+        """Hop to a different safe world using the in-game world switcher.
+
+        Requires the updated Target Lens feed's read-only ``world_ui`` widget
+        coordinates (restart RuneLite after rebuilding the plugin jar).  Returns
+        the new world id once the feed reports it; raises ``LoginError`` if the
+        panel, a different safe world row, or the hop itself cannot be reached.
+        """
+
+        def say(message: str) -> None:
+            if log is not None:
+                log(message)
+
+        clicks: list[dict[str, Any]] = []
+        steps: list[str] = []
+        if not self._not_stopped():
+            raise LoginError("world hop aborted by stop request")
+        _, geometry, state, snapshot = self._observe()
+        steps.append(f"initial:{state}")
+        if state == "play_now":
+            raise LoginError("Cannot hop worlds while logged out.")
+        if state not in {"in_game", "logout_panel"}:
+            raise LoginError(f"Cannot hop worlds from screen state {state!r}.")
+        frame = None
+        for _attempt in range(20):
+            if not self._not_stopped():
+                raise LoginError("world hop aborted by stop request")
+            snapshot = self._read_feed()
+            if snapshot is not None and snapshot.world > 0:
+                break
+            self.sleep(max(0.01, poll_s))
+        current_world = int(getattr(snapshot, "world", 0) or 0) if snapshot else 0
+        if current_world <= 0:
+            raise LoginError(
+                "Target Lens feed has no current world id - restart RuneLite to "
+                "load the updated Target Lens jar."
+            )
+
+        def _ui(snap: Any) -> Any:
+            return getattr(snap, "world_ui", None) if snap is not None else None
+
+        def _world_viewport(fresh: Any, ui: Any) -> tuple[int, int, int, int]:
+            canvas_w = int(getattr(fresh, "canvas_w", 0) or 0)
+            canvas_h = int(getattr(fresh, "canvas_h", 0) or 0)
+            viewport = getattr(ui, "viewport", None) if ui is not None else None
+            if viewport is not None and viewport[2] > 0 and viewport[3] > 0:
+                vx, vy, vw, vh = (int(v) for v in viewport)
+            else:
+                vx, vy, vw, vh = 0, 0, canvas_w, canvas_h
+            if canvas_w > 0 and canvas_h > 0:
+                left = max(0, vx)
+                top = max(0, vy)
+                right = min(canvas_w, vx + vw)
+                bottom = min(canvas_h, vy + vh)
+                if right > left and bottom > top:
+                    return left, top, right - left, bottom - top
+                return 0, 0, canvas_w, canvas_h
+            return vx, vy, vw, vh
+
+        def _visible_candidate(
+            fresh: Any,
+        ) -> tuple[Any | None, Any | None]:
+            ui = _ui(fresh)
+            rows = list(getattr(ui, "rows", ()) or ()) if ui is not None else []
+            if not rows:
+                return None, fresh
+            candidates = [
+                int(value) for value in (getattr(fresh, "world_candidates", ()) or ())
+            ]
+            if not candidates:
+                raise LoginError(
+                    "Target Lens world list is not ready yet (no safe world "
+                    "candidates) - try again shortly."
+                )
+            vx, vy, vw, vh = _world_viewport(fresh, ui)
+            visible: dict[int, Any] = {}
+            for row in rows:
+                if not bool(getattr(row, "safe", True)):
+                    continue
+                world_id = int(row.world_id)
+                if world_id == current_world:
+                    continue
+                rx, ry, rw, rh = (int(v) for v in row.bounds)
+                cx = rx + rw / 2.0
+                cy = ry + rh / 2.0
+                if vx <= cx <= vx + vw and vy <= cy <= vy + vh:
+                    visible[world_id] = row
+            for candidate in candidates:
+                row = visible.get(candidate)
+                if row is not None:
+                    return row, fresh
+            return None, fresh
+
+        # The widget bounds are exported in logical game-canvas coordinates.
+        fresh = self._read_feed()
+        ui = _ui(fresh)
+        rows_open = bool(ui is not None and ui.rows)
+        if not rows_open:
+            if state == "in_game":
+                origin_x, origin_y, canvas_w, canvas_h = geometry
+                ix, iy = auth_click_point("logout_door", canvas_w, canvas_h)
+                self._click_desktop_point(
+                    origin_x + ix,
+                    origin_y + iy,
+                    "open_logout_panel",
+                    clicks,
+                    client=(ix, iy),
+                )
+                steps.append("clicked:open_logout_panel")
+            ui_deadline = self.clock() + min(max(timeout_s, 5.0), 6.0)
+            while True:
+                if not self._not_stopped():
+                    raise LoginError("world hop aborted by stop request")
+                fresh = self._read_feed()
+                ui = _ui(fresh)
+                if ui is not None and (ui.rows or ui.switcher):
+                    break
+                if self.clock() >= ui_deadline:
+                    raise LoginError(
+                        "Target Lens feed has no world-switcher widget coordinates - "
+                        "restart RuneLite to load the updated Target Lens jar."
+                    )
+                self.sleep(max(0.01, min(poll_s, 0.1)))
+
+        ui = _ui(fresh)
+        if ui is not None and not ui.rows and ui.switcher is not None:
+            if not self._not_stopped():
+                raise LoginError("world hop aborted by stop request")
+            _, geometry, _, snapshot = self._observe()
+            fresh_ui = _ui(self._read_feed()) or ui
+            switcher = getattr(fresh_ui, "switcher", None) or ui.switcher
+            sx, sy = self._widget_center_screen(switcher, geometry, snapshot)
+            self._click_desktop_point(sx, sy, "open_world_switcher", clicks)
+            steps.append(f"clicked:open_world_switcher:world={current_world}")
+        elif ui is not None and ui.rows:
+            steps.append("world_switcher:already_open")
+
+        rows_deadline = self.clock() + min(max(timeout_s, 6.0), 8.0)
+        while True:
+            if not self._not_stopped():
+                raise LoginError("world hop aborted by stop request")
+            fresh = self._read_feed()
+            fresh_ui = _ui(fresh)
+            rows = list(getattr(fresh_ui, "rows", ()) or ()) if fresh_ui else []
+            if rows:
+                break
+            if self.clock() >= rows_deadline:
+                raise LoginError(
+                    "World switcher list did not appear - no world rows exported."
+                )
+            self.sleep(max(0.01, min(poll_s, 0.1)))
+
+        chosen_row = None
+        chosen_snapshot: FeedSnapshot | None = None
+        chosen_row, chosen_snapshot = _visible_candidate(fresh)
+        scroll_deadline = self.clock() + max(12.0, min(timeout_s, 20.0))
+        while chosen_row is None:
+            if not self._not_stopped():
+                raise LoginError("world hop aborted by stop request")
+            fresh = self._read_feed()
+            fresh_ui = _ui(fresh)
+            if fresh is None or fresh_ui is None:
+                if self.clock() >= scroll_deadline:
+                    raise LoginError(
+                        "World switcher list disappeared while choosing a world."
+                    )
+                self.sleep(max(0.01, min(poll_s, 0.08)))
+                continue
+            chosen_row, chosen_snapshot = _visible_candidate(fresh)
+            if chosen_row is not None:
+                break
+            if self.clock() >= scroll_deadline:
+                raise LoginError(
+                    "World switcher list has no reachable safe free-to-play "
+                    "world row (members-only, Total Level and wilderness worlds "
+                    "are excluded)."
+                )
+            rows = list(getattr(fresh_ui, "rows", ()) or ())
+            candidates = [
+                int(value) for value in (getattr(fresh, "world_candidates", ()) or ())
+            ]
+            safe_by_id = {
+                int(row.world_id): row
+                for row in rows
+                if bool(getattr(row, "safe", True))
+                and int(row.world_id) != current_world
+            }
+            target_row = None
+            for candidate in candidates:
+                if candidate in safe_by_id:
+                    target_row = safe_by_id[candidate]
+                    break
+            if target_row is None:
+                self.sleep(max(0.01, min(poll_s, 0.08)))
+                continue
+            vx, vy, vw, vh = _world_viewport(fresh, fresh_ui)
+            if vw <= 0 or vh <= 0:
+                self.sleep(max(0.01, min(poll_s, 0.08)))
+                continue
+            _rx, ry, _rw, rh = (int(v) for v in target_row.bounds)
+            target_y = ry + rh / 2.0
+            viewport_top = float(vy)
+            viewport_bottom = float(vy + vh)
+            if viewport_bottom - 2 <= target_y <= viewport_bottom + 2:
+                # Borderline row; scroll one notch toward center.
+                direction = -1
+            elif target_y > viewport_bottom:
+                direction = -1
+            elif target_y < viewport_top:
+                direction = 1
+            else:
+                # Row is inside the viewport but was not accepted (e.g. feed
+                # just refreshed); retry the visible scan shortly.
+                self.sleep(max(0.01, min(poll_s, 0.08)))
+                continue
+            wheel_fn = getattr(self.mouse, "wheel", None)
+            if not callable(wheel_fn):
+                raise LoginError(
+                    "Current mouse backend cannot scroll the world switcher list."
+                )
+            origin_x = (
+                int(fresh.canvas_screen[0])
+                if fresh.canvas_screen is not None
+                else int(geometry[0])
+            )
+            origin_y = (
+                int(fresh.canvas_screen[1])
+                if fresh.canvas_screen is not None
+                else int(geometry[1])
+            )
+            center_x = round(origin_x + vx + vw / 2.0)
+            center_y = round(origin_y + vy + vh / 2.0)
+            distance = abs(target_y - (vy + vh / 2.0))
+            notches = 3 if distance > 160 else 1
+            if (
+                not wheel_fn(center_x, center_y, direction * 120 * notches)
+                and not self._not_stopped()
+            ):
+                raise LoginError("world hop aborted by stop request")
+            self.sleep(max(0.02, min(poll_s, 0.08)))
+
+        if chosen_snapshot is None:
+            raise LoginError("World switcher snapshot vanished before clicking.")
+        rows_geometry = self._canvas_geometry(
+            self._ensure_capture().grab(), chosen_snapshot
+        )
+        target_world = int(chosen_row.world_id)
+        rx, ry = self._widget_center_screen(
+            chosen_row.bounds, rows_geometry, chosen_snapshot
+        )
+        self._click_desktop_point(rx, ry, f"hop_to_world_{target_world}", clicks)
+        steps.append(f"clicked:hop_to_world_{target_world}")
+        say(f"world hop: clicking world {target_world} from world {current_world}")
+
+        hop_deadline = self.clock() + max(10.0, timeout_s)
+        last_confirm_at = -999.0
+        while True:
+            if not self._not_stopped():
+                raise LoginError("world hop aborted by stop request")
+            fresh = self._read_feed()
+            if fresh is not None:
+                fresh_world = int(getattr(fresh, "world", 0) or 0)
+                if fresh_world and fresh_world != current_world:
+                    if not fresh.logged_in:
+                        # Switching worlds briefly enters HOPPING/LOADING; wait
+                        # for the new world's in-game feed before resuming.
+                        if self.clock() >= hop_deadline:
+                            raise LoginError(
+                                f"World hop reached world {fresh_world} but did not "
+                                "return to the game in time."
+                            )
+                        self.sleep(max(0.01, poll_s))
+                        continue
+                    say(f"world hop: now on world {fresh_world}")
+                    return fresh_world
+            if self.clock() - last_confirm_at >= 0.6:
+                try:
+                    frame = self._ensure_capture().grab()
+                except Exception:  # noqa: BLE001 - normal transition frame
+                    frame = None
+                if frame is not None:
+                    confirm_point = self._find_world_switch_confirm(frame, fresh)
+                    if confirm_point is not None:
+                        self._click_desktop_point(
+                            confirm_point[0],
+                            confirm_point[1],
+                            "confirm_switch_world",
+                            clicks,
+                        )
+                        steps.append("clicked:confirm_switch_world")
+                        say("world hop: confirming Switch world")
+                        last_confirm_at = self.clock()
+                        self.sleep(max(0.05, min(poll_s, 0.15)))
+                        continue
+            if self.clock() >= hop_deadline:
+                raise LoginError(
+                    f"World hop to {target_world} did not complete in time."
+                )
+            self.sleep(max(0.01, min(poll_s, 0.15)))
+
+    def _find_world_switch_confirm(
+        self, frame: Any, snapshot: FeedSnapshot | None
+    ) -> tuple[int, int] | None:
+        """Locate the blue ``Switch world`` option in the confirmation chatbox."""
+        try:
+            geometry = self._canvas_geometry(frame, snapshot)
+            view = self._canvas_view(frame, geometry)
+            if view is None or view.ndim != 3 or view.shape[0] < 80:
+                return None
+            height, width = int(view.shape[0]), int(view.shape[1])
+            y0 = int(height * 0.55)
+            x1 = int(width * 0.78)
+            region = view[y0:height, 0:x1]
+            if region.size == 0:
+                return None
+            b = region[:, :, 0].astype(np.int16)
+            g = region[:, :, 1].astype(np.int16)
+            r = region[:, :, 2].astype(np.int16)
+            blue = (b >= 170) & (g <= 90) & (r <= 90)
+            red = (r >= 110) & (g <= 80) & (b <= 80)
+            row_counts = blue.sum(axis=1)
+            bands: list[tuple[int, int]] = []
+            start: int | None = None
+            last = -10
+            for index, count in enumerate(row_counts):
+                if int(count) > 2:
+                    if start is None:
+                        start = index
+                    last = index
+                elif start is not None and index - last > 2:
+                    bands.append((start, last))
+                    start = None
+            if start is not None:
+                bands.append((start, last))
+            for band_top, band_bottom in bands:
+                band_h = band_bottom - band_top + 1
+                if band_h > 24:
+                    continue
+                sub = blue[band_top : band_bottom + 1]
+                xs = np.where(sub.any(axis=0))[0]
+                if len(xs) == 0:
+                    continue
+                x_min, x_max = int(xs.min()), int(xs.max())
+                if x_max - x_min + 1 < 28:
+                    continue
+                red_top = max(0, band_top - 3)
+                red_bottom = min(region.shape[0], band_bottom + 4)
+                red_sub = red[red_top:red_bottom]
+                if int(red_sub.sum()) < 8:
+                    continue
+                cx = (x_min + x_max) / 2.0
+                cy = float((band_top + band_bottom) / 2.0)
+                origin_x, origin_y, canvas_w, canvas_h = geometry
+                logical_x = int(origin_x) + round(cx * float(canvas_w) / width)
+                logical_y = int(origin_y) + round((y0 + cy) * float(canvas_h) / height)
+                return logical_x, logical_y
+            return None
+        except Exception:  # noqa: BLE001 - confirmation detection is best effort
+            return None
+
+    @staticmethod
+    def _widget_center_screen(
+        bounds: tuple[int, int, int, int],
+        geometry: tuple[int, int, int, int],
+        snapshot: FeedSnapshot | None,
+    ) -> tuple[int, int]:
+        x, y, width, height = (int(value) for value in bounds)
+        if snapshot is not None and snapshot.canvas_screen is not None:
+            origin_x, origin_y = (
+                int(snapshot.canvas_screen[0]),
+                int(snapshot.canvas_screen[1]),
+            )
+        else:
+            origin_x, origin_y = int(geometry[0]), int(geometry[1])
+        return (
+            round(origin_x + x + width / 2.0),
+            round(origin_y + y + height / 2.0),
+        )
 
     def login(
         self,
@@ -585,6 +992,8 @@ def logout_login_break(
     guard: Callable[[], bool] | None = None,
     capture: Any | None = None,
     focus_fn: Callable[[int], bool] = win32.focus_window,
+    on_move: Callable[[int, int], None] | None = None,
+    on_move_complete: Callable[[float, str], None] | None = None,
 ) -> bool:
     """Reusable long-break helper: logout -> interruptible sleep -> login.
 
@@ -603,6 +1012,8 @@ def logout_login_break(
         guard=guard,
         capture=capture,
         focus_fn=focus_fn,
+        on_move=on_move,
+        on_move_complete=on_move_complete,
     ) as handler:
         return handler.take_break(
             seconds,
@@ -612,6 +1023,103 @@ def logout_login_break(
             timeout_s=timeout_s,
             poll_s=poll_s,
         )
+
+
+def world_hop_window(
+    hwnd: int,
+    *,
+    timeout_s: float = 25.0,
+    poll_s: float = 0.25,
+    log: Callable[[str], None] | None = None,
+    background: bool = False,
+    mouse: Any | None = None,
+    feed: TargetFeed | Any | None = None,
+    rng: random.Random | None = None,
+    policy: AntibanPolicy | None = None,
+    stop_event: Any | None = None,
+    stop_fn: Callable[[], bool] | None = None,
+    guard: Callable[[], bool] | None = None,
+    capture: Any | None = None,
+    focus_fn: Callable[[int], bool] = win32.focus_window,
+    on_move: Callable[[int, int], None] | None = None,
+    on_move_complete: Callable[[float, str], None] | None = None,
+) -> int:
+    """One-shot world-switch helper using :class:`LoginHandler`."""
+    with LoginHandler(
+        hwnd,
+        background=background,
+        mouse=mouse,
+        feed=feed,
+        rng=rng,
+        policy=policy,
+        stop_event=stop_event,
+        stop_fn=stop_fn,
+        guard=guard,
+        capture=capture,
+        focus_fn=focus_fn,
+        on_move=on_move,
+        on_move_complete=on_move_complete,
+    ) as handler:
+        try:
+            return handler.world_hop(timeout_s=timeout_s, poll_s=poll_s, log=log)
+        except Exception:
+            # Best-effort: do not leave the logout panel open if the hop
+            # failed after opening it (e.g. outdated plugin feed metadata).
+            try:
+                if handler._not_stopped():
+                    _, _, state, _ = handler._observe()
+                    if state == "logout_panel":
+                        handler.login(timeout_s=2.0, poll_s=0.1)
+            except Exception:  # noqa: BLE001, S110 - preserve original error
+                pass
+            raise
+
+
+def logout_after_death(
+    hwnd: int,
+    *,
+    background: bool = False,
+    feed: TargetFeed | Any | None = None,
+    rng: random.Random | None = None,
+    policy: AntibanPolicy | None = None,
+    log: Callable[[str], None] | None = None,
+    timeout_s: float = 6.0,
+    attempts: int = 4,
+    on_move: Callable[[int, int], None] | None = None,
+    on_move_complete: Callable[[float, str], None] | None = None,
+) -> bool:
+    """Best-effort logout used by the death failsafe.
+
+    Deliberately ignores the session stop event so a user Stop / F12 racing
+    the death cannot leave the character logged in.  Retries briefly because
+    the logout interface may be blocked during the death/respawn transition.
+    """
+    say = log if log is not None else (lambda _message: None)
+    total_attempts = max(1, int(attempts))
+    for attempt in range(total_attempts):
+        try:
+            with LoginHandler(
+                hwnd,
+                background=background,
+                feed=feed,
+                rng=rng,
+                policy=policy,
+                on_move=on_move,
+                on_move_complete=on_move_complete,
+            ) as handler:
+                result = handler.logout(settle_ms=250, timeout_s=timeout_s, poll_s=0.2)
+            if result.final_state == "play_now":
+                say(f"death: logged out ({result.summary()})")
+                return True
+            say(
+                f"death: logout attempt {attempt + 1}/{total_attempts} "
+                f"ended in {result.final_state!r}"
+            )
+        except Exception as exc:  # noqa: BLE001 - always report and retry
+            say(f"death: logout attempt {attempt + 1}/{total_attempts} failed: {exc}")
+        if attempt + 1 < total_attempts:
+            time.sleep(0.8)
+    return False
 
 
 __all__ = [
@@ -626,7 +1134,9 @@ __all__ = [
     "detect_canvas_width",
     "is_logged_in",
     "login_window",
+    "logout_after_death",
     "logout_login_break",
     "logout_window",
     "screen_features",
+    "world_hop_window",
 ]

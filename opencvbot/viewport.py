@@ -331,6 +331,13 @@ class ScaledMouse:
         ax, ay = self._transform.logical_to_screen(x, y)
         return bool(self._inner.click_fast(ax, ay, **kwargs))
 
+    def wheel(self, x: int, y: int, delta: int, **kwargs: Any) -> bool:
+        ax, ay = self._transform.logical_to_screen(x, y)
+        inner = getattr(self._inner, "wheel", None)
+        if inner is None:
+            return False
+        return bool(inner(ax, ay, delta, **kwargs))
+
     def click_current(self, *args: Any, **kwargs: Any) -> bool:
         return bool(self._inner.click_current(*args, **kwargs))
 

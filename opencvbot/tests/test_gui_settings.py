@@ -78,6 +78,8 @@ def test_break_and_bot_settings_reload_for_next_session(
             "idle_after": "6",
             "idle_for": "20",
             "camera_rotation": False,
+            "world_hop_after_break": False,
+            "world_hop_timer": "0",
         }
     finally:
         root.destroy()

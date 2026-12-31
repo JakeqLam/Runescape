@@ -277,6 +277,27 @@ are ignored by the bot.
   offline, log back in when the break finishes, and then resume. In combat the
   break waits for the active fight and logout delay to clear first; a failed
   logout aborts instead of idling online. Short idle breaks stay in game.
+- **World hopping:** the Antiban tab has **Hop to a new world after each
+  scheduled break** plus a fixed **Hop timer: every [min] min (0 = off)**.
+  Both use the in-game logout-panel World Switcher via read-only widget bounds
+  exported by the updated Target Lens feed. The plugin reads RuneLite's
+  official world list in the background and only marks normal free-to-play
+  worlds as safe (excluding members-only, Total Level/Skill Total, wilderness,
+  PvP/High Risk/Bounty, Deadman/seasonal/restricted and full worlds); the bot
+  picks a different safe world, waits for combat/logout delay, and resumes
+  after the new world's game feed is live. If no safe world is on the current
+  page it scrolls the world-switcher list with the mouse wheel, ignoring
+  clipped rows, and clicks the in-game `Switch world` confirmation when it
+  appears. A failed hop is logged and the session continues.
+- **Death failsafe:** every bot checks the Target Lens feed for the local
+  player being dead (`player.dead`, zero health where the plugin provides it,
+  or zero boosted Hitpoints). On death it logs a `DEATH:` line, logs out with
+  a short retry loop (never leaving the character online), and stops the
+  session even if the user Stop/F12 races the logout.
+- **Mouse feedback:** small/drift bot mouse moves are annotated in the log as
+  `[antiban] moving mouse a little.` and a click-through red dot follows the
+  bot's virtual mouse position over the game canvas (especially useful in
+  background mode, where the real OS cursor does not move).
 - **Run timer:** the GUI shows a live ticking `Active / Antiban time / Elapsed`
   readout, plus a live `Break MM:SS left` countdown while a scheduled long
   break is active. `RunTimer` (`antiban.py`) accumulates breaks, idle breaks and
@@ -314,6 +335,10 @@ transient feed value. `LoginHandler.is_logged_in()` (and the module-level
 `logout_login_break(...)` / `LoginHandler.take_break(...)` provide the reusable
 logout → interruptible break → login cycle used by scheduled long breaks. If
 the break is stopped, the bot stays logged out and does not resume.
+`world_hop_window(...)` / `LoginHandler.world_hop(...)` open the logout panel
+and click the read-only widget coordinates exported by Target Lens to switch to
+a different safe world. `logout_after_death(...)` is the retrying logout used
+by the death failsafe.
 
 The control panel's main status card has a **Log in to game** button. The module
 is also available from the CLI:
@@ -329,43 +354,101 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
 
 ## Control panel (`gui.py`)
 
-- **Main screen:** live status (window, PID, size, foreground/background, hover
-  words, templates, recorded route count), Target Lens status, and one card per bot
-  with description/requirements and **Open →**.
-- **RuneLite client picker:** when several RuneLite clients are open, the main
-  screen dropdown lists every game window as `PID <pid> · <title> · <size>`.
-  The selected client (remembered in `gui_settings.json`, or preselected with
-  `OPENCVBOT_CLIENT_PID=<pid>` / `app.select_client(pid=...)`) is used for
-  status, Start, Log in to game and recording. The shared Target Lens feed is
-  filtered to that window's character name with a short cache so interleaved
-  writes from another client do not flip the bot onto the wrong feed.
-- **Bot pages (Bot / Antiban tabs):** `? All bots` returns to the picker (stop
-  the bot first). Each bot page has two tabs:
-  - **Bot** tab: the actual bot options (typed monster name, loot
-    toggles/loot items list, automatic bank after kills and kill radius/camera
-    for combat, tree/bank/camera options for woodcutting, spot/action/bank/camera
-    options for fishing, route/repeat for travel); only Travel has a recorder
-    button (**Record new route**).
-  - **Antiban** — per-bot antiban details (`BotSpec.antiban_details`) plus the
-    shared antiban options: input mode (cursor/background), scheduled break
-    after/for minutes, idle break after/for seconds, the occasional camera
-    pitch rotation checkbox, and a **PlayerSense** card with **Edit
-    PlayerSense...** (trait sliders, Save, Re-roll random). PlayerSense,
-    humanised paths, hover verification, quiet-feed waiting and break jitter
-    are described there for each bot.
-  START/STOP, counters and the scrollable log stay below the tabs. The old
-  Duration, Max attacks/actions and Max probes per scan fields were removed:
-  the bot runs until stopped and always finishes the current kill. F9 stops a
-  recording; F12 stops a running bot.
+- **Interface modes (UX-003):** `Modern V2` is the default single-session
+  dashboard; `Legacy V1` restores the original bot-picker/tabbed bot-page
+  interface from the pre-modernization revision and is feature-frozen (no
+  skill XP, loot/GP, modern diagnostics/review or activity visualizations
+  backported). Both inherit the same `RuntimeControllerMixin` runtime,
+  settings, clients, controllers, telemetry and observers. Switch via the
+  **Interface** selector visible in both UIs (blocked while a session is
+  active; restarts the UI cleanly), or override for one run with
+  `--interface legacy|modern`. The preference persists in
+  `gui_settings.json["interface"]`; new installations default to Modern V2.
+  Existing settings, options, client binding and legacy break ranges load in
+  either interface. `--preview` fixtures remain Modern V2 only.
+- **Single-session OSRS Agent dashboard:** header with app name, activity
+  selector, connection status and contextual help; **Total elapsed** is the
+  primary metric with **Active** and **Inactive** (antiban) time shown as
+  `HH:MM:SS` with a utilization strip. A session-state strip shows lifecycle,
+  phase, current operation, time in state and runtime health/reason.
+- **Runtime health (read-only presentation):** `opencvbot/dashboard.py` is a
+  pure adapter over the existing observability status/journal, `RunTimer`,
+  Target Lens feed and Win32 client binding. It separates heartbeat freshness,
+  verified-progress freshness, client connectivity, observation freshness and
+  unavailable telemetry; a fresh heartbeat never marks stalled progress or a
+  stale feed healthy. Missing values stay `Unavailable`/`—` (never fabricated
+  zeroes). No gameplay, input, agent-policy or recovery behavior is added.
+- **XP / skill card (Modern V2 only):** bundled original OSRS Wiki skill
+  icons (24 PNGs under `opencvbot/assets/skills/` with `ATTRIBUTION.md`, including Sailing),
+  exact OSRS XP-to-level table, level/progress-to-next/XP remaining, session XP
+  and XP/hr over total elapsed. Live observations come from the read-only
+  `skills` block in the Target Lens feed (OBS-001: cached ~1 Hz; rebuild/install
+  the bundled plugin jar and restart RuneLite to load it). The Modern V2 GUI
+  captures a per-session, per-character baseline from the first fresh
+  observation once a session starts, derives observed session XP against that
+  baseline, keeps last-known values marked **STALE** if the feed disappears,
+  freezes the final skill observation for the completed session's Review view
+  (later manual play cannot rewrite final XP), and resets the baseline for a
+  new session or different character. Multiple
+  observed skills render as compact extra rows (skills with observed session
+  gains); combat selects the combat skill with the largest observed session
+  gain instead of hard-coding Strength. Pre-session views may show real
+  levels/XP with no fabricated session gain; travel has no skill tracking.
+  Values are **observed during the session**, not proof the bot alone caused
+  them (manual play/other clients can contribute). The adapter still accepts
+  optional `metrics.skills` / `details.skills` observations
+  (`{skill: {xp, session_start_xp, observed_at_epoch, level?, boosted?}}`), and
+  an older plugin jar or missing field shows unavailable instead of inventing
+  XP. Legacy V1 is feature-frozen and has no skill card/feed observations.
+- **Activity & configuration column:** no left navigation sidebar. The
+  activity selector locks while a session is active. Right-column collapsible
+  groups preserve every existing bot option (combat monster/loot/bank/kill
+  radius/camera, woodcutting tree/radius/bank/camera, fishing action/bank/
+  camera, travel route/repeat plus route recorder/refresh choices), all shared
+  antiban controls (input mode, scheduled break ranges, idle breaks, camera
+  rotation, PlayerSense dialog) and the RuneLite client picker / **Log in to
+  game** / assets status. Contextual `i` buttons open keyboard-dismissible help
+  instead of permanent help walls. Narrow windows stack configuration below
+  the main content. Only **Start**/**Stop** are offered (runtime has no Pause).
+- **Flow & review:** the dashboard follows `Configure -> Monitor -> Review`.
+  During monitoring, nonessential configuration groups collapse to compact
+  summaries; after Stop/Complete/Error a session review band presents final
+  elapsed/active/inactive, activity count, verified outcomes and errors from
+  existing telemetry, while configuration reopens for another session. The
+  state field is labelled **Lifecycle state age** (time since the last
+  Telemetry `state_change` / `session_start` journal timestamp; fallback
+  `status.updated_epoch`), distinct from verified progress age. Design tokens,
+  telemetry discovery and changelog live under `docs/ui-draft/`.
+- **Bottom workspace:** **Activity log** is a searchable structured table
+  (timestamp, severity, source, message; severity/source filters, copy,
+  filtered JSON export, view-only clear — never deletes `app.log`/journals).
+  **Diagnostics** shows heartbeat age, last verified progress age, client
+  connection, Target Lens feed/observation freshness, errors and buffered
+  event count independently; FPS and CPU/RSS show `Unavailable — not measured`;
+  **Export diagnostics** writes a secret/account-redacted JSON bundle.
+- **Preview fixture mode:** `uv run --locked python -m opencvbot.gui --preview
+  combat-running` (or `woodcutting-running`, `fishing-running`,
+  `stalled-progress`, `disconnected`, `stale-telemetry`, `missing-xp`,
+  `multiple-skills`, `idle`, `stopped`) shows explicitly labelled simulated telemetry
+  with Start/Stop/Login locked; it is for visual review/tests only and never
+  connects to RuneLite or performs game actions.
+- **RuneLite client picker:** the collapsible client group lists every game
+  window as `PID <pid> · <title> · <size>`. The selected client (remembered in
+  `gui_settings.json`, or preselected with `OPENCVBOT_CLIENT_PID=<pid>` /
+  `app.select_client(pid=...)`) is used for status, Start, Log in to game and
+  recording. The shared Target Lens feed is filtered to that window's
+  character name with a short cache so interleaved writes from another client
+  do not flip the bot onto the wrong feed.
 - **Recorder dialog:** Travel **Record new route** opens a small topmost dialog;
   record real mouse clicks in RuneLite, press F9 or Stop & save. Clicks carry
   their delays; manual clicks use WindMouse timing with jittered delays. Combat,
   woodcutting and fishing banking are fully automatic and have no recorder.
 - **Persistent settings:** Antiban options (input mode, scheduled break
-  after/for, idle break after/for, occasional camera rotation) and every bot
-  page's option values are saved in `gui_settings.json` on Start, Stop, Back to
-  bots, window close, and when a run-setting field loses focus/Enter. When
-  frozen the folder is the stable per-user
+  after/for, idle break after/for, world-hop after-break/timer, occasional
+  camera rotation) and every bot
+  page's option values are saved in `gui_settings.json` on Start, Stop,
+  activity change, window close, and when a run-setting field loses
+  focus/Enter. When frozen the folder is the stable per-user
   `%LOCALAPPDATA%\OSRS OpenCV Bot\opencvbot_data` (so exe rebuilds no longer
   wipe break settings; legacy `dist\opencvbot_data` is migrated); running from
   source uses repo-root `opencvbot_data/`. `%OPENCVBOT_DATA%` overrides the

@@ -1,0 +1,42 @@
+{
+  "fixture_source": "copy of live target-lens.json with simulated character-name/+7 magic XP edit for identity isolation only",
+  "production_feed_max_age_s": 5.0,
+  "start": {
+    "baseline_hp": 2090,
+    "baseline_magic": 1334,
+    "player": "MisoHapi",
+    "session_id": "obs002-fixture-session"
+  },
+  "stale_after_wait_s": 5.5,
+  "stale": {
+    "feed_status": "stale",
+    "feed_age_s": 5.592,
+    "feed_limit_s": 5.0,
+    "retained_hp_xp": 2090,
+    "retained_magic_xp": 1334,
+    "retained_hp_baseline": 2090,
+    "view_health": "stale",
+    "view_health_reason": "Last observation is 5.6s old (limit 5s)",
+    "view_feed_status": "stale",
+    "primary_name": "Attack",
+    "primary_stale": true,
+    "primary_reason": "Observation feed is stale \u2014 last known skill observation",
+    "diagnostic_skill_telemetry": "24 observed \u00b7 0 changed this session \u00b7 24 stale"
+  },
+  "reconnect": {
+    "obtained_fresh_feed": true,
+    "feed_status": "active",
+    "baseline_hp_after": 2090,
+    "baseline_magic_after": 1334,
+    "baseline_preserved": true,
+    "magic_xp_after": 1334
+  },
+  "character_isolation": {
+    "player": "Obs002OtherCharacter",
+    "magic_xp": 1341,
+    "magic_baseline": 1341,
+    "baseline_reset": true,
+    "old_baseline_not_used": true,
+    "baseline_player_after": "Obs002OtherCharacter"
+  }
+}
