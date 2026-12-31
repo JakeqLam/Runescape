@@ -1,6 +1,6 @@
 # OSRS skill icons
 
-These 23 skill icons are local, read-only UI assets sourced from the Old School RuneScape Wiki on 2026-12-30.
+These 24 skill icons are local, read-only UI assets sourced from the Old School RuneScape Wiki on 2026-12-30 (Sailing added 2026-12-31).
 They are not fetched at runtime; the application loads them from this folder and falls back to skill text if a file is missing.
 
 ## Source and licensing
@@ -36,6 +36,7 @@ Each PNG was downloaded from its wiki image URL and verified as a valid PNG with
 | prayer | `prayer.png` | 23x23 | 189 | `96e3640a95bc09446bb95507396f9eb742fe6a48` | `00681b877a6c65864abec33f46430172b89453b4` |
 | ranged | `ranged.png` | 23x23 | 230 | `d6f9f19aef2910a00e3676d8baac0beeda2ec73e` | `eddf4787989778602b6bc7db4541dccca3808722` |
 | runecraft | `runecraft.png` | 25x25 | 232 | `ad06483f4418a2caa0a78d530b1cff4c8f98b9e3` | `b4f13e53ce12f7ebf35a37dc430c4b3d7f899358` |
+| sailing | `sailing.png` | 23x23 | 618 | `c7effe93c0db9f0e913eaa4a45b2433596ae2cda` | `9a0a28288f65a544e64089b1d05adfacc83dac30` |
 | slayer | `slayer.png` | 23x24 | 256 | `db9744064ec4da636e163f4f7da871130b10299b` | `6e9b45a8368cad5ecc132cba9cfa0f9c53c3a554` |
 | smithing | `smithing.png` | 19x19 | 193 | `b2740ae2723d5b1c9c9e0783f1242120ad25c579` | `4335d3f422bfd6930dd0f3279a847d79e59448cd` |
 | strength | `strength.png` | 16x20 | 177 | `3e153af74d89b738365314496adaa17480cc5f25` | `d4298a55d4d87775b61c47553d4146973d424ccf` |

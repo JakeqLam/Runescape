@@ -323,6 +323,8 @@ class BotApp(RuntimeControllerMixin):
         self._skill_baseline_xp: dict[str, int] = {}
         self._skill_baseline_observed_at: float | None = None
         self._last_skill_snapshot: tuple[tuple[Any, ...], float, str] | None = None
+        self._skill_final_session_id: str | None = None
+        self._skill_final_observations: dict[str, dict[str, Any]] = {}
         self.current_view = None
 
         root.title(
@@ -2470,7 +2472,37 @@ class BotApp(RuntimeControllerMixin):
     def _feed_skill_observations(
         self, status: dict[str, Any] | None, *, now: float
     ) -> dict[str, dict[str, Any]]:
-        """Read-only skill observations from the current Target Lens feed."""
+        """Read-only skill observations from the current Target Lens feed.
+
+        Active sessions read the live feed. Once a session reaches its final
+        review state, its last observation is frozen for that session so later
+        manual gameplay cannot rewrite the completed session's final XP.
+        """
+        state = str(status.get("state") or "") if isinstance(status, dict) else ""
+        details = (
+            status.get("details")
+            if isinstance(status, dict) and isinstance(status.get("details"), dict)
+            else {}
+        )
+        outcome = str(details.get("outcome") or "")
+        session_id = (
+            str(status.get("session_id") or "") if isinstance(status, dict) else ""
+        )
+        review_state = state == "idle" and outcome in {
+            "stopped",
+            "completed",
+            "error",
+        }
+        if (
+            review_state
+            and session_id
+            and session_id == getattr(self, "_skill_final_session_id", None)
+        ):
+            return {
+                key: dict(value)
+                for key, value in getattr(self, "_skill_final_observations", {}).items()
+            }
+
         try:
             snapshot = self._target_feed.read()
         except Exception:  # noqa: BLE001 - feed access must never break the UI
@@ -2499,20 +2531,13 @@ class BotApp(RuntimeControllerMixin):
             # missing/stale; the dashboard marks them stale explicitly.
             skills, observed_at, player_name = self._last_skill_snapshot
         if not skills or observed_at is None:
+            if review_state and session_id:
+                self._skill_final_session_id = session_id
+                self._skill_final_observations = {}
             return {}
 
-        state = str(status.get("state") or "") if isinstance(status, dict) else ""
-        details = (
-            status.get("details")
-            if isinstance(status, dict) and isinstance(status.get("details"), dict)
-            else {}
-        )
-        outcome = str(details.get("outcome") or "")
-        session_id = (
-            str(status.get("session_id") or "") if isinstance(status, dict) else ""
-        )
         active = state in {"starting", "running", "stopping", "logging_in"} or (
-            state == "idle" and outcome in {"stopped", "completed", "error"}
+            review_state
         )
         if fresh and active and session_id:
             player_changed = bool(
@@ -2525,6 +2550,8 @@ class BotApp(RuntimeControllerMixin):
                 self._skill_baseline_player = player_name or None
                 self._skill_baseline_xp = {}
                 self._skill_baseline_observed_at = None
+                self._skill_final_session_id = None
+                self._skill_final_observations = {}
             elif not self._skill_baseline_player and player_name:
                 self._skill_baseline_player = player_name
             if not self._skill_baseline_xp:
@@ -2565,6 +2592,12 @@ class BotApp(RuntimeControllerMixin):
             if key in baseline:
                 payload["session_start_xp"] = baseline[key]
             observations[key] = payload
+        if review_state and session_id:
+            self._skill_final_session_id = session_id
+            self._skill_final_observations = {
+                key: dict(value) for key, value in observations.items()
+            }
+            return {key: dict(value) for key, value in observations.items()}
         return observations
 
     def _resolve_state_entered_epoch(self, status: dict[str, Any]) -> float | None:

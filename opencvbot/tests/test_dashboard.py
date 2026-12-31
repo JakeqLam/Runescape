@@ -169,14 +169,44 @@ def test_bundled_skill_icons_present_and_pixel_preserving_metadata() -> None:
     assert skill_icon_path("Strength") == SKILL_ICON_DIR / "strength.png"
     assert skill_icon_path("Woodcutting") is not None
     assert skill_icon_path("Fishing") is not None
+    assert skill_icon_path("Sailing") == SKILL_ICON_DIR / "sailing.png"
     assert skill_icon_path("Not A Skill") is None
     icons = list(SKILL_ICON_DIR.glob("*.png"))
-    assert len(icons) == 23
+    assert len(icons) == 24
+    observed_skills = (
+        "agility",
+        "attack",
+        "construction",
+        "cooking",
+        "crafting",
+        "defence",
+        "farming",
+        "firemaking",
+        "fishing",
+        "fletching",
+        "herblore",
+        "hitpoints",
+        "hunter",
+        "magic",
+        "mining",
+        "prayer",
+        "ranged",
+        "runecraft",
+        "sailing",
+        "slayer",
+        "smithing",
+        "strength",
+        "thieving",
+        "woodcutting",
+    )
+    for key in observed_skills:
+        assert skill_icon_path(key) == SKILL_ICON_DIR / f"{key}.png"
     attribution = SKILL_ICON_DIR / "ATTRIBUTION.md"
     assert attribution.is_file()
     text = attribution.read_text(encoding="utf-8")
     assert "CC BY-NC-SA 3.0" in text
     assert "Interface license" in text
+    assert "sailing.png" in text
 
 
 def test_feed_health_distinguishes_missing_invalid_stale_active_and_other_client(
@@ -727,6 +757,9 @@ def test_review_metrics_reuse_final_session_telemetry() -> None:
     assert metrics["Errors"].value == "0"
     assert view.flow_stage == "review"
     assert view.health == "stopped"
+    assert view.primary_skill is not None
+    assert view.primary_skill.name == "Strength"
+    assert view.primary_skill.session_xp == 3240
 
 
 def test_combat_without_skill_observations_does_not_attribute_strength() -> None:

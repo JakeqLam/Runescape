@@ -140,6 +140,7 @@ SKILL_DISPLAY_NAMES = {
     "firemaking": "Firemaking",
     "woodcutting": "Woodcutting",
     "farming": "Farming",
+    "sailing": "Sailing",
 }
 
 LIFECYCLE_LABELS = {

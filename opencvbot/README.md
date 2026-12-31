@@ -354,7 +354,7 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
   stale feed healthy. Missing values stay `Unavailable`/`—` (never fabricated
   zeroes). No gameplay, input, agent-policy or recovery behavior is added.
 - **XP / skill card (Modern V2 only):** bundled original OSRS Wiki skill
-  icons (23 PNGs under `opencvbot/assets/skills/` with `ATTRIBUTION.md`),
+  icons (24 PNGs under `opencvbot/assets/skills/` with `ATTRIBUTION.md`, including Sailing),
   exact OSRS XP-to-level table, level/progress-to-next/XP remaining, session XP
   and XP/hr over total elapsed. Live observations come from the read-only
   `skills` block in the Target Lens feed (OBS-001: cached ~1 Hz; rebuild/install
@@ -362,7 +362,9 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
   captures a per-session, per-character baseline from the first fresh
   observation once a session starts, derives observed session XP against that
   baseline, keeps last-known values marked **STALE** if the feed disappears,
-  and resets the baseline for a new session or different character. Multiple
+  freezes the final skill observation for the completed session's Review view
+  (later manual play cannot rewrite final XP), and resets the baseline for a
+  new session or different character. Multiple
   observed skills render as compact extra rows (skills with observed session
   gains); combat selects the combat skill with the largest observed session
   gain instead of hard-coding Strength. Pre-session views may show real

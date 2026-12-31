@@ -589,6 +589,8 @@ def test_modern_skill_feed_observations_baseline_final_stale_and_player_reset() 
     app._skill_baseline_xp = {}
     app._skill_baseline_observed_at = None
     app._last_skill_snapshot = None
+    app._skill_final_session_id = None
+    app._skill_final_observations = {}
 
     def status(state: str, session_id: str | None = "session-1", outcome: str = ""):
         return {
@@ -626,11 +628,22 @@ def test_modern_skill_feed_observations_baseline_final_stale_and_player_reset() 
     assert stale["attack"]["session_start_xp"] == 1000
     assert stale["attack"]["observed_at_epoch"] == 130.0
 
-    # Final/review state (idle + outcome) retains the session baseline.
+    # Final/review state (idle + outcome) captures and freezes the final
+    # observation for that session; later live gameplay cannot rewrite review.
     app._target_feed.snapshot = snapshot(1200, ts=150.0)
     final = app._feed_skill_observations(status("idle", outcome="stopped"), now=150.5)
     assert final["attack"]["xp"] == 1200
     assert final["attack"]["session_start_xp"] == 1000
+    app._target_feed.snapshot = snapshot(1300, ts=151.0)
+    frozen = app._feed_skill_observations(status("idle", outcome="stopped"), now=151.5)
+    assert frozen["attack"]["xp"] == 1200
+    assert frozen["attack"]["session_start_xp"] == 1000
+    assert frozen["attack"]["observed_at_epoch"] == 150.0
+    app._target_feed.snapshot = None
+    frozen_again = app._feed_skill_observations(
+        status("idle", outcome="stopped"), now=500.0
+    )
+    assert frozen_again["attack"]["xp"] == 1200
 
     # A different character resets context instead of mixing account baselines.
     app._target_feed.snapshot = snapshot(50, player="Bob", ts=160.0)
