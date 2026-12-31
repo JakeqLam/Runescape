@@ -200,6 +200,18 @@ class FeedMenu:
 
 
 @dataclass(frozen=True)
+class FeedWidget:
+    """One visible widget text/bounds row exported for dialogue UI."""
+
+    widget_id: int
+    group: int
+    child: int
+    index: int
+    text: str
+    bounds: Box | None = None
+
+
+@dataclass(frozen=True)
 class FeedReach:
     """Collision flood-fill reachable tile grid exported by the plugin.
 
@@ -286,6 +298,7 @@ class FeedSnapshot:
     inventory: FeedInventory | None = None
     quest_npcs: tuple[FeedNpc, ...] | None = None
     quest_objects: tuple[FeedObject, ...] | None = None
+    widgets: tuple[FeedWidget, ...] | None = None
     tick: int | None = None
     skills: tuple[FeedSkill, ...] = ()
     skills_timestamp: float | None = None
@@ -533,6 +546,27 @@ def parse_snapshot(data: object) -> FeedSnapshot | None:
                 height=_int(raw_menu.get("height"), 0),
                 entries=tuple(menu_entries),
             )
+    widgets: tuple[FeedWidget, ...] | None = None
+    raw_widgets = data.get("widgets")
+    if isinstance(raw_widgets, list):
+        parsed_widgets: list[FeedWidget] = []
+        for raw in raw_widgets:
+            if not isinstance(raw, dict):
+                continue
+            text = _clean_text(raw.get("text"))
+            if not text:
+                continue
+            parsed_widgets.append(
+                FeedWidget(
+                    widget_id=_int(raw.get("id"), 0),
+                    group=_int(raw.get("group"), 0),
+                    child=_int(raw.get("child"), 0),
+                    index=_int(raw.get("index"), 0),
+                    text=text,
+                    bounds=_box(raw.get("bounds")),
+                )
+            )
+        widgets = tuple(parsed_widgets)
     reach: FeedReach | None = None
     raw_reach = data.get("reach")
     if isinstance(raw_reach, dict):
@@ -631,6 +665,7 @@ def parse_snapshot(data: object) -> FeedSnapshot | None:
         npcs=_parse_npcs(data.get("npcs")),
         quest_npcs=_parse_npcs(quest_rows) if isinstance(quest_rows, list) else None,
         quest_objects=quest_objects,
+        widgets=widgets,
         tick=_int(canvas["tick"]) if type(canvas.get("tick")) is int else None,
         objects=objects,
         items=tuple(items),

@@ -50,7 +50,9 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   plugin's collision reachability grid (`reach`: base world tile + base64 bit
   grid of tiles reachable from the player in the current scene), plus the
   inventory usage export (`inventory`: used/slots plus per-slot `items` with
-  slot/id/qty/name; full triggers banking).
+  slot/id/qty/name; full triggers banking). Also parses the additive
+  `quest_npcs`/`quest_objects` arrays exported for the Questing bot (generic
+  talkable NPCs and interactable objects; `None` on older jars).
 - `opencvbot/webwalk.py` + `banking.py` - WaspLib web-graph A* minimap walking
   (resizable minimap zoom 2 px/tile, canvas-anchored at any resized
   resolution, rotated by `camera_yaw`; picks the nearby start connection with
@@ -63,11 +65,23 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
 - `opencvbot/assets/waspweb.graph` — bundled WaspLib/Simba world web graph used
   by `webwalk.py`.
 - `opencvbot/bots/` - registry (`__init__.py`), shared `BotSpec`/`BotRunContext`
-  (`base.py`), `WorldToolRunner` (`world_runner.py`: shared startup mid-angle
+  (`base.py`), `WorldToolRunner` (`world_runner.py`: shared startup ~45°
   camera, occasional camera rotation, web-walk nearest-bank trips, click-only
   "Deposit inventory then withdraw the tool icon from the bank grid" banking
   with scrollbar sweeps), runners `combat.py`, `woodcutting.py`, `fishing.py`,
-  `travel.py`.
+  `travel.py`, `questing.py`.
+- `opencvbot/questing/` — clean-room WaspQuests-style sequential quest state
+  machine: `engine.py` (`StepKind`, `QuestStep`, `QuestDefinition`,
+  `QuestEngine` with independent completion predicates, bounded retries,
+  optional steps, stop handling, `QuestResult`), `live.py`
+  (`LiveQuestEnvironment`: Target Lens feed NPC/object/ground-item/inventory/
+  menu access, mouse-clicked dialogue options/continue prompts, clicked
+  inventory slots + inventory tab, web-walk/minimap movement, custom Tutorial
+  Island Prayer/Wind Strike steps) and `definitions.py` (data-only clean-room
+  scripts for Tutorial Island, Ernest the Chicken and Romeo & Juliet).
+  `opencvbot/bots/questing.py` registers the Questing GUI bot with a `quest`
+  choice dropdown (default `Romeo & Juliet`); no keybinds, no screen-CV
+  fallback (logs the inactive warning and stops without the feed).
   Fishing uses Target Lens `category="fishing"` NPCs (all spot/action types,
   optional action filter; spots on water count as reachable via a reachable
   shore tile within 2 tiles), confirms casts via `player.targeting`/fishing
@@ -82,11 +96,14 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   (longer while the same spot is still visible) instead of clicking every
   flicker, failed casts retry from another point inside the spot hull and after
   two misses ignore that spot briefly instead of clicking it forever, and
-  startup uses the combat bot's mid-angle camera pitch (~57 deg +/-5, toggle
-  `rotate_camera_start`, default on) for a clearer view of the water; with the
+  startup uses the combat bot's ~45 deg player-view camera pitch (~2048 JAU14,
+  +/-3 deg, toggle `rotate_camera_start`, default on) for a clearer view of the water; with the
   shared antiban/breaks/camera-rotation support.  Woodcutting shares
-  `WorldToolRunner`: startup mid-angle camera (`rotate_camera_start`), opt-in
-  occasional camera rotation when no tree is visible, a `search_radius` UI
+  `WorldToolRunner`: startup ~45° camera (`rotate_camera_start`), opt-in
+  occasional camera rotation when no tree is visible, and inventory-tab clicks
+  (`_maybe_select_inventory_tab`: mouse click on the measured fixed/resizable
+  inventory tab at start, after banking and every ~45-90 s; never keybinds;
+  shared by woodcutting and fishing), plus a `search_radius` UI
   option (tiles from the start position, default 30, 0 = no limit; Target Lens
   exports choppable trees up to 40 tiles regardless of the overlay checkbox),
   clicks Target Lens tree objects **directly at their fresh exported hit points**
@@ -102,13 +119,57 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   when the Target Lens inventory is full (`bank_when_full`, default on) -
   nearest-bank web-walk, "Deposit inventory" once, withdraw axes (protected by
   id and word-boundary `axe` name so pickaxes/battleaxes are not treated as
-  axes) by clicking the matched bank icon, walk back to the chopping spot; no
+  axes) by clicking the matched bank icon, walk back to the chopping spot; if
+  the character wanders beyond the start-anchored `search_radius` (+6 tiles) or
+  no usable tree is in range while standing >3 tiles from the start spot, the
+  runner web-walks back to the initial start spot (`_return_to_home`; logs
+  `walking back to the chopping spot`); a failed bank booth open tries
+  alternate booth hull points and keeps retrying the same bank (`_retry_bank`)
+  instead of falling back to a far-away bank; no
   `chop_seconds`, no `bank_macro` option/recorder, and no recorded bank macros.
   Its Antiban tab uses the same shared controls/details as fishing.
-  All Target Lens-based bots (combat, woodcutting, fishing; plus GUI Start)
-  log `target_lens_inactive_warning(...)` from `plugin_feed.py` when the live
-  feed is missing/stale: fishing waits for it, combat/woodcutting warn and use
-  their screen-CV fallback until it returns; travel still warns at start.
+  All Target Lens-based bots (combat, woodcutting, fishing, questing; plus
+  GUI Start) log `target_lens_inactive_warning(...)` from `plugin_feed.py` when
+  the live feed is missing/stale: fishing waits for it, combat/woodcutting warn
+  and use their screen-CV fallback until it returns; travel still warns at
+  start; questing warns and stops because it has no screen-CV fallback.
+- **Questing** is a clean-room WaspQuests-style ordered step machine (no
+  upstream WaspQuests/Quest Helper code or assets copied). Every step has an
+  independent completion predicate where observable and a bounded attempt cap;
+  before executing (and after a failed action) the engine looks ahead up to six
+  steps for a positive observable state (`item:`, `pos:`, `reward`) and skips
+  intervening unverified steps as `ahead` (stops at the first unmet observable
+  step; `dialogue`/`not_dialogue`/`plane:`/`not_item:` never trigger lookahead).
+  WALK steps verify their world position, conversations verify `not_dialogue`
+  (or their reward item), and dialogue detection checks blue option/continue
+  rows before normal-chat chrome because resizable RuneLite keeps a dark
+  chat-tab strip below NPC dialogue. Blue rows are only accepted in the lower
+  65% of the chat panel so top header/title text (e.g. the Tutorial Island
+  "Moving on" hint) is not clicked as a fake continue option. Dialogue options are clicked by mouse
+  from blue option rows (or exact exported dialogue widgets when available),
+  never keybinds/Space/Enter. Target Lens also exports a read-only cached
+  `widgets` list (visible widget text + canvas bounds at 5 Hz; dialogue groups
+  231 NPC text, 217 player text, 219 options, 193 sprite/continue text) so
+  the Questing bot clicks real widget rows by text/bounds and can check
+  `widget_text:<substring>`; the pixel blue-row detector remains only as a
+  fallback for older jars. In the live environment
+  a visible/reachable NPC or object (and reachable ground item) is clicked
+  directly from the fresh feed before falling back to `_ensure_world`.
+  Local minimap walks pass `canvas_offset=(0,0), canvas_size=(cw,ch)` to
+  `webwalk.minimap_click_point` so the resizable minimap center is anchored
+  83 px from the canvas top/right (without it the old 110/110 fallback clicks
+  ~27 px off the minimap). If minimap walking stalls, the walker clicks a
+  reachable nearby closed door and waits for the character to reach/open it
+  before sending another minimap click. Door
+  Open steps are acknowledgement-based (do NOT verify a persistent Close
+  object state: clicking a door can walk the player through and auto-close it,
+  causing a door-bounce loop); the next WALK verifies arrival. Quest scripts live in
+  `opencvbot/questing/definitions.py` (OSRS Wiki facts); add new quests there
+  and register them in the GUI picker. Target Lens must export
+  `quest_npcs`/`quest_objects` (rebuild/install the jar and restart RuneLite);
+  ground-item steps need Show ground items on. The Questing bot has no
+  screen-CV fallback and never claims verified quest completion without a
+  reward predicate (`completed_unverified` when unobserved).
 - `opencvbot/gui.py` — Tkinter control panel, recording dialogs, saved
   settings, persistent `PlayerSense` profile wiring.
 - `opencvbot/antiban.py`, `playersense.py`, `pathing.py` — human-like mouse
@@ -211,11 +272,12 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   left/right yaw turn of a random angle up to 180° using the LEFT/RIGHT arrow
   keys while not fighting, with no up/down pitch tilt; never during an active
   fight, and no other random camera/mouse sweeping.
-- Startup camera (when enabled) sets a **mid-angle** pitch halfway between
-  third-person (1024 ? 22.5?) and top-down (4160 ? 91.4?) = 2592 (~57?) with a
-  random ?5? offset (no horizontal turn), using Target Lens
-  `canvas.camera_pitch` feedback when available and a smooth middle-button
-  drag; do not turn it back into pure third-person or pure top-down.
+- Startup camera (when enabled) sets a **~45° player-view** pitch (2048 JAU14,
+  random ±3° offset, no horizontal turn) using Target Lens
+  `canvas.camera_pitch` feedback when available and a smooth middle-button drag
+  in both directions; the no-telemetry fallback only drags in the raising
+  direction. This is the classic angled third-person view looking at the
+  player — not flat first-person and not top-down birdseye.
 - Never attack monsters engaged by other players: the plugin filters enemy NPCs
   that another player is interacting with or that are retaliating against
   another player, and the bot re-checks the fresh feed before clicking.
@@ -445,7 +507,15 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   `OptionField`s automatically (kinds: text/int/float/bool/choice).
 - **New plugin feed field**: update Java JSON builder + struct, parse in
   `plugin_feed.py` with a backward-compatible default, add parser/bot tests,
-  rebuild/install jar, restart RuneLite, rebuild exe.
+  rebuild/install jar, restart RuneLite, rebuild exe. Questing NPCs/objects
+  are exported in the additive `quest_npcs`/`quest_objects` arrays (generic
+  `npc`/`object` categories, 22-tile radius, cached at the object refresh
+  cadence, never drawn by the overlay).
+- **New quest script**: add a `QuestDefinition` of `QuestStep`s in
+  `opencvbot/questing/definitions.py` (independent `verify` predicates where
+  possible, explicit `options` indices for dialogue choices, world coordinates
+  for walks/interactions) and add it to `QUESTS`; add definition/engine tests
+  in `opencvbot/tests/test_questing.py`; update docs and rebuild the exe.
 - **New hover word**: capture with `opencvbot.tools.capture_hover`; files in
   `assets/hover/<word>.png` (+ `_mask.png`, optional `@variant`); combat picker
   is built from these labels minus non-monsters/loot words. Rebuild exe.

@@ -205,9 +205,9 @@ SPEC = BotSpec(
         "distance) and walks there with live Target Lens telemetry, clicks a "
         "reachable bank booth, deposits the inventory and walks back.  Only "
         "targets within the distance limit are attacked; "
-        "unreachable spots are blacklisted.  At startup the camera is set "
-        "halfway between third-person and top-down (~57 deg) with a random "
-        "+/-5 deg offset (toggle 'Mid-angle camera at startup'); the Antiban tab "
+        "unreachable spots are blacklisted.  At startup the camera is set to "
+        "a ~45 deg player-view pitch (2048 JAU14, random +/-3 deg offset; not "
+        "flat first-person, not top-down; toggle '45° camera at startup'); the Antiban tab "
         "can optionally rotate the yaw left/right by a random angle up to 180 deg "
         "using the LEFT/RIGHT arrow keys."
     ),
@@ -265,10 +265,10 @@ SPEC = BotSpec(
         ),
         OptionField(
             key="rotate_camera_start",
-            label="Mid-angle camera at startup",
+            label="45° camera at startup",
             kind="bool",
             default=True,
-            help="Sets the camera halfway between third-person and top-down (~57 deg pitch) with a random +/-5 deg offset when the bot starts. Uses a real middle-drag in cursor mode, posted middle-drag in background mode, and Target Lens camera-pitch feedback when available.",
+            help="Sets the camera to a ~45 deg pitch looking at the player (OSRS pitch ~2048, random +/-3 deg offset) when the bot starts - not flat first-person and not top-down. Uses a real middle-drag in cursor mode, posted middle-drag in background mode, and Target Lens camera-pitch feedback when available.",
         ),
     ),
     runner=run,

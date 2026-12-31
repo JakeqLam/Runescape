@@ -682,6 +682,11 @@ class _FishingRunner(WorldToolRunner):
                     break
                 continue
 
+            if self._maybe_select_inventory_tab(snapshot):
+                if not ctx.sleep(self.rng.uniform(0.25, 0.45)):
+                    break
+                continue
+
             active = is_fishing_active(snapshot, self.selected_index)
             if active:
                 idle_scans = 0
@@ -876,10 +881,10 @@ SPEC = BotSpec(
         "with one click, then takes the fishing gear and supplies back out by "
         "finding their icons in the bank grid and clicking them (no typing or "
         "bank search), closes the bank and walks back to where fishing started.  At "
-        "startup the camera is set to the same mid-angle pitch as the "
-        "combat bot (~57 deg, halfway between third-person and top-down, with a "
-        "random +/-5 deg offset) for a clearer top-down view of the water and "
-        "spots (toggle 'Mid-angle camera at startup').  Failed casts retry from a "
+        "startup the camera is set to a ~45 deg player view like the combat bot "
+        "(OSRS pitch ~2048, random +/-3 deg offset, not flat first-person, not "
+        "top-down) for a clear angled view of the water and "
+        "spots (toggle '45° camera at startup').  Failed casts retry from a "
         "different point inside the spot's ripple and temporarily skip a spot "
         "that keeps failing instead of clicking it endlessly.  Supports any "
         "fishing location - just stand by the water facing the spot."
@@ -902,10 +907,10 @@ SPEC = BotSpec(
         ),
         OptionField(
             key="rotate_camera_start",
-            label="Mid-angle camera at startup",
+            label="45° camera at startup",
             kind="bool",
             default=True,
-            help="Sets the camera halfway between third-person and top-down (~57 deg pitch) with a random +/-5 deg offset when the bot starts (same as the combat bot). Uses a real middle-drag in cursor mode, posted middle-drag in background mode, and Target Lens camera-pitch feedback when available.",
+            help="Sets the camera to a ~45 deg pitch looking at the player (OSRS pitch ~2048, random +/-3 deg offset) when the bot starts (same as combat) - not flat first-person and not top-down. Uses a real middle-drag in cursor mode, posted middle-drag in background mode, and Target Lens camera-pitch feedback when available.",
         ),
     ),
     runner=run,

@@ -26,6 +26,7 @@ def test_registry_lists_the_bots_and_their_options() -> None:
         "woodcutting",
         "fishing",
         "travel",
+        "questing",
     ]
     assert get_spec("combat") is specs[0]
     combat = get_spec("combat")
@@ -669,8 +670,8 @@ def test_robot_camera_turn_and_patrol_helpers() -> None:
     assert directions[12] == -base
     assert bot.stats.steers == 13
 
-    # One-time startup mid-angle camera: halfway between third-person (1024)
-    # and top-down (4160) = 2592, +/- 5 deg (= +/-227.6 units), closed-loop.
+    # One-time startup ~45 deg player-view camera: 2048 JAU14 (~45 deg,
+    # +/- 3 deg = +/-136.5 units), closed-loop in both directions.
     import random as _random
     import re as _re
     import time as _time
@@ -705,7 +706,7 @@ def test_robot_camera_turn_and_patrol_helpers() -> None:
     start_bot.stats = BotStats()
     start_bot.require_foreground = True
     start_bot.log = logs.append
-    start_bot.feed = PitchFeed(2104)
+    start_bot.feed = PitchFeed(1400)
     start_bot._sleep = lambda _seconds: True
 
     def fake_tilt(px: float) -> bool:
@@ -723,17 +724,47 @@ def test_robot_camera_turn_and_patrol_helpers() -> None:
     match = _re.search(r"target (\d+)", logs[0])
     assert match is not None
     target = int(match.group(1))
-    assert 2364 <= target <= 2820  # 2592 +/- 5 degrees (227.6 units)
-    assert start_drags and start_drags[0] > 0  # raise from 2104 toward mid-angle
+    assert 1912 <= target <= 2184  # 2048 +/- 3 degrees (136.5 units)
+    assert start_drags and start_drags[0] > 0  # raise from 1400 toward 45 deg
     assert abs(start_bot.feed.pitch - target) <= 60
     assert start_bot.stats.steers == 1
-    assert "startup" in logs[0] and "mid-angle" in logs[0]
+    assert "startup" in logs[0] and "45 deg" in logs[0]
     assert start_bot._startup_camera_done is True
     calls = len(start_drags)
     assert start_bot._rotate_camera_at_start() is False
     assert len(start_drags) == calls
 
-    # Without feed telemetry: drag up to the min clamp, then raise to target.
+    # A top-down/high camera is lowered back to the ~45 deg player view.
+    high_bot = object.__new__(GoblinBot)
+    high_bot.rotate_camera_start = True
+    high_bot._startup_camera_done = False
+    high_bot.rng = _random.Random(5)
+    high_bot.stats = BotStats()
+    high_bot.require_foreground = True
+    high_logs: list[str] = []
+    high_bot.log = high_logs.append
+    high_bot.feed = PitchFeed(3900)
+    high_bot._sleep = lambda _seconds: True
+    high_drags: list[float] = []
+
+    def high_tilt(px: float) -> bool:
+        high_drags.append(px)
+        high_bot.feed.pitch = max(
+            160,
+            min(
+                4160,
+                round(high_bot.feed.pitch + px * CAMERA_PITCH_UNITS_PER_DRAG_PX),
+            ),
+        )
+        return True
+
+    high_bot._send_camera_tilt = high_tilt
+    assert high_bot._rotate_camera_at_start() is True
+    assert high_drags and high_drags[0] < 0
+    assert 1912 <= high_bot.feed.pitch <= 2184
+    assert "~45 deg" in high_logs[0]
+
+    # Without feed telemetry: only raise (positive drag), never clamp down.
     fallback_drags: list[float] = []
     fallback_bot = object.__new__(GoblinBot)
     fallback_bot.rotate_camera_start = True
@@ -745,8 +776,8 @@ def test_robot_camera_turn_and_patrol_helpers() -> None:
     fallback_bot._sleep = lambda _seconds: True
     fallback_bot._send_camera_tilt = lambda px: fallback_drags.append(px) or True
     assert fallback_bot._rotate_camera_at_start() is True
-    assert fallback_drags[0] == -380.0
-    assert 175.0 <= fallback_drags[1] <= 235.0
+    assert len(fallback_drags) == 1 and fallback_drags[0] > 0
+    assert 50.0 <= fallback_drags[0] <= 70.0
 
     # Disabled option never tilts.
     off_bot = object.__new__(GoblinBot)

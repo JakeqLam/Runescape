@@ -126,11 +126,19 @@ ticks, including when the window is covered.
   the viewport offsets. `player.targeting` is the NPC index the player is currently
   interacting with (`-1` when idle) and `player.anim` is the player's current
   animation id. The bot uses `targeting` to confirm attack engagement.
-- Generic quest observation is **not** part of Target Lens. It lives in the
-  independent `quest_lens_plugin/` (`questlens` Java package, its own
-  `quest-lens.jar`, config group and `~/.runelite/quest-lens/<pid>.json`
-  output). Target Lens only exports the combat/utility categories below and
-  never emits `quest_npcs` or `quest_objects`.
+- `quest_npcs` / `quest_objects` (max 96 / 128, nearest first): additive
+  generic questing exports for the Questing bot. `quest_npcs` contains
+  talkable generic NPCs (category `npc`, non-empty actions) within 22 tiles
+  regardless of the NPC name filter or overlay checkboxes; `quest_objects`
+  contains interactable generic objects (category `object` such as bookcases,
+  levers, ladders, staircases, ranges, anvils, compost heaps, fountains and
+  cadava bushes) within 22 tiles with visible hit points, regardless of the
+  object name filter or overlay checkboxes. They are refreshed on the same
+  ~250 ms cache as `objects`, never drawn by the overlay, and deduplicated by
+  the Python reader. Enemy/fishing/bank NPCs and trees/banks/doors/gates stay
+  in `npcs`/`objects`. The optional richer Quest Lens feed
+  (`quest_lens_plugin/`, `~/.runelite/quest-lens/<pid>.json`) remains a
+  separate diagnostic plugin.
 - `npcs` (max 64, nearest first): categories enabled in the plugin
   settings are exported — `enemy` (has an `Attack` op), `fishing` (fishing spot
   NPCs, always exported for the fishing bot even when the overlay checkbox is
@@ -151,6 +159,14 @@ ticks, including when the window is covered.
 - `items` (max 128, nearest first): every ground item/drop on tiles around the
   player; `owner` is the RuneLite ownership value (`0` none, `1` self, `2`
   other player, `3` group). The bot skips `owner=2` drops.
+- `widgets` (max 180, cached at 5 Hz): visible widget text and canvas bounds
+  for read-only dialogue/tutorial observation (`id`, `group`, `child`,
+  `index`, `text`, `bounds` `[x,y,w,h]`). Dialogue groups are 231 (NPC
+  name/text), 217 (player text), 219 (option rows) and 193
+  (sprite/scrolling text and "Click here to continue"); the Questing bot
+  clicks option/Continue/option-text bounds directly and uses
+  `widget_text:<substring>` predicates. Older jars omit the field and the
+  bot falls back to its pixel blue-option detector.
 - `menu`: `null` unless a right-click/minimenu is currently open; while open it
   exports `x`/`y`/`width`/`height` in game-canvas pixels and `entries` in
   RuneLite array order (bottom-to-top: the last entry is the top displayed row)

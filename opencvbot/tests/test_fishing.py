@@ -200,6 +200,7 @@ def _runner(
         feed=fake_feed,
     )
     runner._focus_ok = lambda: True  # type: ignore[method-assign]
+    runner._inventory_tab_next_at = float("inf")
     if window_rect is not None:
         runner._logical_rect = lambda: window_rect  # type: ignore[method-assign]
     return runner, ctx, mouse, logs, fake_feed
@@ -699,18 +700,18 @@ def test_fishing_startup_camera_sets_mid_angle_pitch_like_combat() -> None:
             self.drags.append((x, y, dx, dy))
             return True
 
-    pitch_feed = PitchFeed(2104)
-    runner, ctx, _mouse, logs, _fake_feed = _runner(_snapshot(camera_pitch=2104))
+    pitch_feed = PitchFeed(1500)
+    runner, ctx, _mouse, logs, _fake_feed = _runner(_snapshot(camera_pitch=1500))
     mouse = TiltMouse(pitch_feed)
     runner.mouse = mouse
     runner.feed = pitch_feed
     runner._logical_rect = lambda: (100, 200, 500, 300)  # type: ignore[method-assign]
     assert runner._rotate_camera_at_start() is True
-    assert mouse.tilts and mouse.tilts[0][0] == 1  # raise pitch toward mid-angle
-    assert any("startup" in line and "mid-angle" in line for line in logs)
+    assert mouse.tilts and mouse.tilts[0][0] == 1  # raise pitch toward 45 deg
+    assert any("startup" in line and "45 deg" in line for line in logs)
     assert runner._startup_camera_done is True
-    # The pitch now sits at the randomised mid-angle target (~2592 +/- 5 deg).
-    assert 2364 <= pitch_feed.pitch <= 2820
+    # The pitch now sits at the randomised ~45 deg target (2048 +/- 3 deg).
+    assert 1912 <= pitch_feed.pitch <= 2184
     calls = len(mouse.tilts)
     assert runner._rotate_camera_at_start() is False
     assert len(mouse.tilts) == calls

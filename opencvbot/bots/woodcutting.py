@@ -16,7 +16,7 @@ camera toward off-screen gates), open the bank booth, click "Deposit
 inventory" once, then find the axe icon in the bank grid by template matching
 (sweeping the scrollbar when needed) and click it to withdraw the axe.  Close
 the bank and web-walk back to the chopping spot.  The startup camera uses the
-same mid-angle pitch as combat/fishing.
+the same ~45 deg player-view pitch as combat/fishing.
 """
 
 from __future__ import annotations
@@ -84,6 +84,19 @@ WOODCUTTING_TOOL_IDS = frozenset(
     }
 )
 _AXE_WORD = re.compile(r"(?:^|\s)axe(?:\s|$)")
+
+#: Extra click points inside the exported tree hull (fractions of hull x/y/w/h)
+#: tried when the plugin's bounding-box-centre hit point does not hit the tree
+#: model (e.g. a sparse/far tree whose rectangle centre lands on empty scenery).
+_TREE_HULL_CLICK_FRACTIONS: tuple[tuple[float, float], ...] = (
+    (0.50, 0.62),
+    (0.50, 0.78),
+    (0.35, 0.55),
+    (0.65, 0.55),
+    (0.50, 0.42),
+    (0.28, 0.70),
+    (0.72, 0.70),
+)
 
 
 def is_woodcutting_tool_item(item: FeedInventoryItem) -> bool:
@@ -289,6 +302,42 @@ class _FeedTree:
     y: int
 
 
+def _tree_click_points(
+    snapshot: FeedSnapshot,
+    obj: FeedObject,
+    left: int,
+    top: int,
+    width: int,
+    height: int,
+    exclude: Iterable[Sequence[int]],
+) -> list[tuple[int, int]]:
+    """Ordered frame-space click points for a tree (feed hit, then hull)."""
+    mapping = feed_canvas_mapping(snapshot, client_rect=(left, top))
+    points: list[tuple[int, int]] = []
+
+    def add(fx: int, fy: int) -> None:
+        if not (0 <= fx < width and 0 <= fy < height):
+            return
+        if in_zones(fx, fy, exclude):
+            return
+        if any(abs(fx - ox) <= 2 and abs(fy - oy) <= 2 for ox, oy in points):
+            return
+        points.append((fx, fy))
+
+    primary = mapping.screen_point(hit=obj.hit, screen_hit=obj.screen_hit)
+    if primary is not None:
+        add(primary[0] - left, primary[1] - top)
+    hull = getattr(obj, "hull", None)
+    if hull is not None:
+        hx, hy, hw, hh = (int(value) for value in hull)
+        if hw > 0 and hh > 0:
+            for frac_x, frac_y in _TREE_HULL_CLICK_FRACTIONS:
+                px = mapping.origin[0] + round((hx + hw * frac_x) * mapping.scale_x)
+                py = mapping.origin[1] + round((hy + hh * frac_y) * mapping.scale_y)
+                add(px - left, py - top)
+    return points
+
+
 def _tree_labels(verifier: HoverVerifier, tree_word: str) -> list[str]:
     available = [
         word
@@ -346,6 +395,9 @@ class _WoodcuttingRunner(WorldToolRunner):
         self.selected_tree: tuple[int, int, int, int] | None = None
         self.awaiting_tree: tuple[int, int, int, int] | None = None
         self.awaiting_until = 0.0
+        self.tree_failures: dict[tuple[int, int, int, int], int] = {}
+        self.tree_skip_until: dict[tuple[int, int, int, int], float] = {}
+        self.home_retry_at = 0.0
         self._last_player_pos: tuple[int, int] | None = None
         self._player_moved_at = 0.0
 
@@ -356,7 +408,31 @@ class _WoodcuttingRunner(WorldToolRunner):
         self.selected_tree = None
         self.awaiting_tree = None
         self.awaiting_until = 0.0
+        self.home_retry_at = 0.0
         self._last_player_pos = None
+
+    def _return_to_home(self, snapshot: FeedSnapshot, *, reason: str) -> bool:
+        """Trek back to the chopping spot where the bot started (web-walk)."""
+        if self.home is None:
+            return False
+        now = time.monotonic()
+        if now < self.home_retry_at:
+            return False
+        home_xy = (float(self.home[0]), float(self.home[1]))
+        self.log(
+            f"woodcutting: {reason} - walking back to the chopping spot "
+            f"({home_xy[0]:.0f},{home_xy[1]:.0f})"
+        )
+        if self._walk(home_xy, snapshot, tolerance=2.5, timeout=180.0):
+            self.home_retry_at = 0.0
+            self.selected_tree = None
+            self.awaiting_tree = None
+            self.awaiting_until = 0.0
+            self.log("woodcutting: back at the chopping spot")
+            return True
+        self.home_retry_at = now + 30.0
+        self.log("woodcutting: failed to walk back to the chopping spot - will retry")
+        return False
 
     # ------------------------------------------------------------------ Target Lens
     def _anchor(
@@ -379,6 +455,11 @@ class _WoodcuttingRunner(WorldToolRunner):
         center: tuple[float, float] | None,
     ) -> list[_FeedTree]:
         """Visible reachable choppable trees from the export, in frame coords."""
+        now = time.monotonic()
+        for skipped_key, until in list(self.tree_skip_until.items()):
+            if now >= until:
+                self.tree_skip_until.pop(skipped_key, None)
+                self.tree_failures.pop(skipped_key, None)
         mapping = feed_canvas_mapping(snapshot, client_rect=(left, top))
         trees: list[_FeedTree] = []
         seen: set[tuple[int, int, int, int]] = set()
@@ -390,6 +471,9 @@ class _WoodcuttingRunner(WorldToolRunner):
                 tree_word=self.tree_word,
             ):
                 continue
+            key = _tree_key(obj)
+            if key in seen or key in self.tree_skip_until:
+                continue
             point = mapping.screen_point(hit=obj.hit, screen_hit=obj.screen_hit)
             if point is None:
                 continue
@@ -398,12 +482,36 @@ class _WoodcuttingRunner(WorldToolRunner):
                 continue
             if in_zones(fx, fy, exclude):
                 continue
-            key = _tree_key(obj)
-            if key in seen:
-                continue
             seen.add(key)
             trees.append(_FeedTree(key=key, obj=obj, x=fx, y=fy))
         return trees
+
+    def _clear_tree_failure(self, key: tuple[int, int, int, int]) -> None:
+        self.tree_failures.pop(key, None)
+        self.tree_skip_until.pop(key, None)
+
+    def _record_tree_click_failure(self, key: tuple[int, int, int, int]) -> bool:
+        """Track a click that did not start chopping; skip after 2 misses.
+
+        Returns True when the tree was put on a temporary skip cooldown (so the
+        bot picks another tree instead of clicking it forever).
+        """
+        failures = int(self.tree_failures.get(key, 0)) + 1
+        if failures < 2:
+            self.tree_failures[key] = failures
+            return False
+        cooldown = self.rng.uniform(30.0, 45.0)
+        self.tree_skip_until[key] = time.monotonic() + cooldown
+        self.tree_failures.pop(key, None)
+        if self.selected_tree == key:
+            self.selected_tree = None
+        if self.awaiting_tree == key:
+            self.awaiting_tree = None
+        self.log(
+            f"woodcutting: tree at ({key[1]},{key[2]}) did not respond after "
+            f"{failures} click(s) - ignoring it for {cooldown:.0f}s"
+        )
+        return True
 
     def _live_feed_tree(
         self,
@@ -414,8 +522,10 @@ class _WoodcuttingRunner(WorldToolRunner):
         height: int,
         exclude: Iterable[Sequence[int]],
         center: tuple[float, float] | None,
-    ) -> tuple[FeedObject, tuple[int, int]] | None:
-        """Re-read the feed and return a still-valid tree + frame point."""
+    ) -> tuple[FeedObject, list[tuple[int, int]]] | None:
+        """Re-read the feed and return a still-valid tree + frame click points."""
+        if self.tree_skip_until.get(key, 0.0) > time.monotonic():
+            return None
         fresh = self.feed.read()
         if fresh is None or not getattr(fresh, "logged_in", False):
             return None
@@ -431,16 +541,10 @@ class _WoodcuttingRunner(WorldToolRunner):
                 break
         if live is None:
             return None
-        mapping = feed_canvas_mapping(fresh, client_rect=(left, top))
-        point = mapping.screen_point(hit=live.hit, screen_hit=live.screen_hit)
-        if point is None:
+        points = _tree_click_points(fresh, live, left, top, width, height, exclude)
+        if not points:
             return None
-        fx, fy = point[0] - left, point[1] - top
-        if not (0 <= fx < width and 0 <= fy < height):
-            return None
-        if in_zones(fx, fy, exclude):
-            return None
-        return live, (fx, fy)
+        return live, points
 
     def _click_feed_tree(
         self,
@@ -459,7 +563,8 @@ class _WoodcuttingRunner(WorldToolRunner):
         background moves/clicks do not reliably make RuneLite render a hover
         tooltip, so tooltip verification is only used by the screen-CV
         fallback.  A fresh feed re-read right before the click keeps the point
-        live and aborts if the tree is gone/unreachable.
+        live and aborts if the tree is gone/unreachable.  Repeated attempts on
+        a tree rotate through alternative points inside its exported hull.
         """
         if self._live_feed_tree(key, left, top, width, height, exclude, center) is None:
             return False
@@ -472,14 +577,21 @@ class _WoodcuttingRunner(WorldToolRunner):
         )
         if fresh_target is None:
             return False
-        live, (fx, fy) = fresh_target
+        live, points = fresh_target
+        variant = int(self.tree_failures.get(key, 0))
+        fx, fy = points[variant % len(points)]
         fx += self.rng.randint(-2, 2)
         fy += self.rng.randint(-2, 2)
         sx, sy = left + fx, top + fy
         next_chop = self.tally.actions + 1
+        detail = (
+            f" [click point {variant % len(points) + 1}/{len(points)}]"
+            if variant
+            else ""
+        )
         self.log(
             f"chop #{next_chop}: clicking {live.name or 'tree'} "
-            f"at ({live.world_x},{live.world_y}) via Target Lens"
+            f"at ({live.world_x},{live.world_y}) via Target Lens{detail}"
         )
         if not self.mouse.click(int(sx), int(sy)):
             self.log("woodcutting: click was not sent - retrying")
@@ -492,18 +604,21 @@ class _WoodcuttingRunner(WorldToolRunner):
         )
         return True
 
-    def _update_inventory_counts(self, snapshot: FeedSnapshot | None) -> None:
+    def _update_inventory_counts(self, snapshot: FeedSnapshot | None) -> int:
         inventory = getattr(snapshot, "inventory", None)
         if inventory is None:
-            return
+            return 0
+        gained = 0
         used = int(getattr(inventory, "used", 0) or 0)
         if self.last_used is None:
             self.last_used = used
         elif used > self.last_used:
-            self.tally.bump("logs", used - self.last_used)
+            gained = used - self.last_used
+            self.tally.bump("logs", gained)
             self.last_used = used
         elif used < self.last_used:
             self.last_used = used
+        return gained
 
     @staticmethod
     def _is_chopping(snapshot: FeedSnapshot, *, moving: bool) -> bool:
@@ -643,7 +758,7 @@ class _WoodcuttingRunner(WorldToolRunner):
                     self._player_moved_at = now
                 self._last_player_pos = player_pos
                 moving = (now - self._player_moved_at) < 2.0
-            self._update_inventory_counts(snapshot)
+            gained_logs = self._update_inventory_counts(snapshot)
             if self.bank_when_full and self.bank_return_home is not None:
                 # Deposit succeeded but the return walk failed earlier: retry
                 # getting back to the chopping spot even though the inventory
@@ -674,6 +789,39 @@ class _WoodcuttingRunner(WorldToolRunner):
                 if not ctx.sleep(self.rng.uniform(0.35, 0.7)):
                     break
                 continue
+
+            if self._maybe_select_inventory_tab(snapshot):
+                if not ctx.sleep(self.rng.uniform(0.25, 0.45)):
+                    break
+                continue
+
+            # If the character has wandered well outside the configured tree
+            # search radius (anchored at the start spot), web-walk back to the
+            # start spot instead of waiting among trees it is not allowed to
+            # chop.  Bank trips return to the start spot themselves.
+            if (
+                self.home is not None
+                and player is not None
+                and snapshot is not None
+                and snapshot.logged_in
+                and self.search_radius > 0.0
+                and self.bank_return_home is None
+                and time.monotonic() >= self.home_retry_at
+            ):
+                dist_home = math.hypot(
+                    float(player.world_x) - self.home[0],
+                    float(player.world_y) - self.home[1],
+                )
+                if dist_home > self.search_radius + 6.0:
+                    self._return_to_home(
+                        snapshot,
+                        reason=(
+                            f"wandered {dist_home:.0f} tiles from the chopping spot"
+                        ),
+                    )
+                    if not ctx.sleep(0.25):
+                        break
+                    continue
 
             try:
                 frame = self.capture.grab()
@@ -717,10 +865,13 @@ class _WoodcuttingRunner(WorldToolRunner):
                 by_key = {tree.key: tree for tree in trees}
                 if self.selected_tree is not None and self.selected_tree not in by_key:
                     self.selected_tree = None
+                if gained_logs > 0 and self.selected_tree is not None:
+                    self._clear_tree_failure(self.selected_tree)
                 if self.selected_tree is not None and self._is_chopping(
                     snapshot, moving=moving
                 ):
                     # Already chopping the selected tree: poll without clicking.
+                    self._clear_tree_failure(self.selected_tree)
                     self.awaiting_tree = None
                     self.awaiting_until = 0.0
                     idle_scans = 0
@@ -735,8 +886,38 @@ class _WoodcuttingRunner(WorldToolRunner):
                             break
                         continue
                     else:
+                        failed_key = self.awaiting_tree
                         self.awaiting_tree = None
+                        self.awaiting_until = 0.0
+                        skipped = self._record_tree_click_failure(failed_key)
+                        if not skipped:
+                            self.log(
+                                f"woodcutting: click on tree at "
+                                f"({failed_key[1]},{failed_key[2]}) did not "
+                                "start chopping - trying another point on it"
+                            )
+                        if not ctx.sleep(self.rng.uniform(0.25, 0.5)):
+                            break
+                        continue
                 if not trees:
+                    # No usable tree in range while standing away from the
+                    # start spot (e.g. after chopping an edge-of-radius tree):
+                    # trek back so nearby trees are visible again.
+                    if (
+                        self.home is not None
+                        and player is not None
+                        and self.search_radius > 0.0
+                        and time.monotonic() >= self.home_retry_at
+                        and math.hypot(
+                            float(player.world_x) - self.home[0],
+                            float(player.world_y) - self.home[1],
+                        )
+                        > 3.0
+                    ):
+                        self._return_to_home(snapshot, reason="no usable tree in range")
+                        if not ctx.sleep(0.25):
+                            break
+                        continue
                     # Target Lens is active: wait quietly (no random mouse or
                     # camera wandering) apart from the opt-in occasional
                     # left/right camera rotation.
@@ -948,9 +1129,9 @@ SPEC = BotSpec(
         "take it back out (scrolling the bank grid when needed), close the bank "
         "and web-walk back to the chopping spot.  The tree radius option limits "
         "chopping to trees within that many tiles of the start position (0 = no "
-        "limit).  At startup the camera is set to the same mid-angle pitch as "
-        "the combat/fishing bots (~57 deg, halfway between third-person and "
-        "top-down, with a random +/-5 deg offset; toggle 'Mid-angle camera at "
+        "limit).  At startup the camera is set to a ~45 deg player view like "
+        "the combat/fishing bots (OSRS pitch ~2048, random +/-3 deg offset; "
+        "not flat first-person, not top-down; toggle '45° camera at "
         "startup').  Needs an axe equipped or in the inventory."
     ),
     options=(
@@ -978,10 +1159,10 @@ SPEC = BotSpec(
         ),
         OptionField(
             key="rotate_camera_start",
-            label="Mid-angle camera at startup",
+            label="45° camera at startup",
             kind="bool",
             default=True,
-            help="Sets the camera halfway between third-person and top-down (~57 deg pitch) with a random +/-5 deg offset when the bot starts (same as combat/fishing). Uses a real middle-drag in cursor mode, posted middle-drag in background mode, and Target Lens camera-pitch feedback when available.",
+            help="Sets the camera to a ~45 deg pitch looking at the player (OSRS pitch ~2048, random +/-3 deg offset) when the bot starts (same as combat/fishing) - not flat first-person and not top-down. Uses a real middle-drag in cursor mode, posted middle-drag in background mode, and Target Lens camera-pitch feedback when available.",
         ),
     ),
     runner=run,
@@ -989,6 +1170,6 @@ SPEC = BotSpec(
         "Humanised mouse paths (human_path): Fitts-law speed, curved Bezier trajectory, hand tremor, overshoot/correction and jittered settle/dwell/hold timing.",
         "PlayerSense per-account profile is loaded on START and tunes reaction, pause and mouse-speed traits consistently across sessions.",
         "Target Lens trees are chosen among visible reachable choppable trees and clicked directly at their fresh exported hit points with slight jitter; the selection stays sticky until the tree is depleted. While the Target Lens feed is active the bot waits quietly without random mouse/camera wandering.",
-        "Randomized chop waits, occasional longer human pauses between trees, short idle breaks, scheduled long breaks inside the configured after/for minute ranges, startup mid-angle camera pitch, opt-in occasional left/right camera rotation up to 180 deg when no tree is visible, and web-walk banking that deposits everything then withdraws the axe by clicking its bank icon.",
+        "Randomized chop waits, occasional longer human pauses between trees, short idle breaks, scheduled long breaks inside the configured after/for minute ranges, startup ~45 deg camera pitch, opt-in occasional left/right camera rotation up to 180 deg when no tree is visible, and web-walk banking that deposits everything then withdraws the axe by clicking its bank icon.",
     ),
 )

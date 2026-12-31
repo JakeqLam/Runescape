@@ -1,6 +1,6 @@
 """Shared world-walking, banking, camera and break helpers for tool bots.
 
-Used by the fishing and woodcutting runners: startup mid-angle camera, Target
+Used by the fishing and woodcutting runners: startup ~45 deg camera, Target
 Lens bank trips via the WaspLib web graph (gates/doors, nearest bank), the
 click-only "Deposit inventory then withdraw gear" flow (template matching the
 gear icon in the bank grid with scrollbar sweeps), and occasional left/right
@@ -34,11 +34,13 @@ from opencvbot.banking import (
 from opencvbot.bots.base import BotRunContext, Tally
 from opencvbot.camera import (
     CAMERA_PITCH_UNITS_PER_DRAG_PX,
+    THIRD_PERSON_CAMERA_PITCH,
     startup_pitch_target,
 )
 from opencvbot.layout import (
     exclusions_in_frame,
     inventory_slot_center,
+    inventory_tab_center,
     is_fixed_classic_snapshot,
 )
 from opencvbot.minimap import CAMERA_DEG_PER_SECOND
@@ -46,6 +48,37 @@ from opencvbot.plugin_feed import FeedInventoryItem, FeedSnapshot
 
 _OCCASIONAL_CAMERA_MAX_ROTATION_DEG = 180.0
 _OCCASIONAL_CAMERA_INTERVAL = (55.0, 160.0)
+
+
+#: Extra click points inside the exported bank-booth hull (fractions of
+#: hull x/y/w/h) tried when the plugin's bounding-box-centre hit point misses
+#: the booth model (then the click lands on walking ground instead of opening).
+_BOOTH_HULL_CLICK_FRACTIONS: tuple[tuple[float, float], ...] = (
+    (0.50, 0.62),
+    (0.50, 0.78),
+    (0.35, 0.55),
+    (0.65, 0.55),
+    (0.50, 0.42),
+)
+
+
+def _booth_click_points(snapshot: Any, booth: Any) -> list[tuple[int, int]]:
+    """Ordered logical screen click points for a bank booth object."""
+    points: list[tuple[int, int]] = []
+    screen_hit = getattr(booth, "screen_hit", None)
+    if screen_hit is not None:
+        points.append((int(screen_hit[0]), int(screen_hit[1])))
+    hull = getattr(booth, "hull", None)
+    origin = getattr(snapshot, "canvas_screen", None)
+    if hull is not None and origin is not None:
+        hx, hy, hw, hh = (int(value) for value in hull)
+        if hw > 0 and hh > 0:
+            for frac_x, frac_y in _BOOTH_HULL_CLICK_FRACTIONS:
+                px = int(origin[0]) + hx + round(hw * frac_x)
+                py = int(origin[1]) + hy + round(hh * frac_y)
+                if all(abs(px - ox) > 2 or abs(py - oy) > 2 for ox, oy in points):
+                    points.append((px, py))
+    return points
 
 
 def _option_bool(options: dict[str, Any], key: str, default: bool) -> bool:
@@ -91,6 +124,7 @@ class WorldToolRunner:
         self.home: tuple[float, float, int] | None = None
         self.last_used: int | None = None
         self.bank_retry_at = 0.0
+        self._retry_bank: AutoBank | None = None
         self.bank_return_home: tuple[float, float] | None = None
         self.camera_rotation_next_at = time.monotonic() + self.rng.uniform(
             *_OCCASIONAL_CAMERA_INTERVAL
@@ -98,6 +132,58 @@ class WorldToolRunner:
         self._log_at: dict[str, float] = {}
         self._bank_disabled_logged = False
         self._full_logged = False
+        self._inventory_tab_next_at = 0.0
+
+    def _select_inventory_tab(self, snapshot: FeedSnapshot | None) -> bool:
+        """Click the inventory tab with the mouse (no keybinds).
+
+        Re-opens the inventory side panel periodically while skilling so the
+        inventory stays visible; the click uses the normal humanised mouse
+        backend and the measured tab position for the active layout.
+        """
+        if snapshot is None or not getattr(snapshot, "logged_in", False):
+            return False
+        origin = getattr(snapshot, "canvas_screen", None)
+        canvas_w = int(getattr(snapshot, "canvas_w", 0) or 0)
+        canvas_h = int(getattr(snapshot, "canvas_h", 0) or 0)
+        if origin is None or canvas_w <= 0 or canvas_h <= 0:
+            return False
+        if not self._focus_ok() or self.ctx.stopping():
+            return False
+        try:
+            tab_x, tab_y = inventory_tab_center(
+                canvas_w, canvas_h, layout=self._slot_layout(snapshot)
+            )
+        except ValueError:
+            return False
+        if not self.ctx.sleep(self.policy.reaction_delay(self.rng)):
+            return False
+        if not self._focus_ok():
+            return False
+        x = int(origin[0]) + int(tab_x) + self.rng.randint(-2, 2)
+        y = int(origin[1]) + int(tab_y) + self.rng.randint(-2, 2)
+        ok = bool(self.mouse.click(x, y))
+        self._inventory_tab_next_at = time.monotonic() + self.rng.uniform(45.0, 90.0)
+        if ok:
+            self._log_throttled(
+                "inventory_tab",
+                "inventory: clicked inventory tab (mouse, no keybind)",
+                120.0,
+            )
+        return ok
+
+    def _maybe_select_inventory_tab(self, snapshot: FeedSnapshot | None) -> bool:
+        """Periodically ensure the inventory tab is selected while skilling."""
+        if time.monotonic() < self._inventory_tab_next_at:
+            return False
+        if snapshot is None or not getattr(snapshot, "logged_in", False):
+            return False
+        try:
+            if self._bank_ui_open():
+                return False
+        except Exception:  # noqa: BLE001 - optional capture check
+            return False
+        return self._select_inventory_tab(snapshot)
 
     def _is_tool_item(self, item: FeedInventoryItem) -> bool:
         """True for gear that must be withdrawn again after banking."""
@@ -298,11 +384,12 @@ class WorldToolRunner:
         return bool(tilt(direction, abs(pixels)))
 
     def _rotate_camera_at_start(self) -> bool:
-        """Set the same mid-angle (~57 deg) camera pitch as the combat bot.
+        """Set the camera to a ~45 degree player view at startup.
 
-        Halfway between third-person (1024) and top-down (4160) is 2592 with a
-        random +/-5 deg offset.  Uses Target Lens ``camera_pitch`` feedback in
-        a closed loop; without telemetry it clamps low then raises to target.
+        OSRS pitch 2048 JAU14 is ~45 deg above horizontal looking at the
+        player (1024 is flat first-person-ish, 4096 is top-down).  Uses Target
+        Lens ``camera_pitch`` feedback in a closed loop; without telemetry it
+        only drags in the raising direction (never clamps to the flat end).
         No horizontal turn is made.
         """
         if self._startup_camera_done or not self.rotate_camera_start:
@@ -310,41 +397,44 @@ class WorldToolRunner:
         target_pitch, offset_deg = startup_pitch_target(self.rng)
         current = self._current_camera_pitch()
         drags = 0
-        final_pitch: int | None = None
+        final_pitch: int | None = current
+        kept_existing = False
         if current is not None:
-            for _attempt in range(4):
-                error = target_pitch - current
-                if abs(error) <= 60:
-                    break
-                pixels = max(
-                    8.0,
-                    min(300.0, abs(error) / CAMERA_PITCH_UNITS_PER_DRAG_PX),
-                )
-                signed = pixels if error > 0 else -pixels
-                if not self._send_camera_tilt(signed):
-                    if drags == 0:
+            if abs(target_pitch - current) <= 60:
+                kept_existing = True
+            else:
+                for _attempt in range(5):
+                    error = target_pitch - current
+                    if abs(error) <= 60:
+                        break
+                    pixels = max(
+                        3.0,
+                        min(300.0, abs(error) / CAMERA_PITCH_UNITS_PER_DRAG_PX),
+                    )
+                    signed = pixels if error > 0 else -pixels
+                    if not self._send_camera_tilt(signed):
+                        if drags == 0:
+                            return False
+                        break
+                    drags += 1
+                    if not self.ctx.sleep(self.rng.uniform(0.18, 0.28)):
                         return False
-                    break
-                drags += 1
-                if not self.ctx.sleep(self.rng.uniform(0.18, 0.28)):
-                    return False
-                updated = self._current_camera_pitch()
-                if updated is None:
-                    break
-                current = updated
-            final_pitch = current
+                    updated = self._current_camera_pitch()
+                    if updated is None:
+                        break
+                    current = updated
+                final_pitch = current
         else:
-            if not self._send_camera_tilt(-380.0):
-                return False
-            drags += 1
-            if not self.ctx.sleep(self.rng.uniform(0.20, 0.30)):
-                return False
-            up_units = max(1.0, target_pitch - 160.0)
-            pixels = max(
-                8.0,
-                min(300.0, up_units / CAMERA_PITCH_UNITS_PER_DRAG_PX),
+            # No feed camera telemetry: only raise toward the angled view.
+            fallback_pixels = max(
+                3.0,
+                min(
+                    300.0,
+                    (target_pitch - THIRD_PERSON_CAMERA_PITCH)
+                    / CAMERA_PITCH_UNITS_PER_DRAG_PX,
+                ),
             )
-            if not self._send_camera_tilt(pixels):
+            if not self._send_camera_tilt(fallback_pixels):
                 return False
             drags += 1
             if not self.ctx.sleep(self.rng.uniform(0.18, 0.28)):
@@ -355,14 +445,19 @@ class WorldToolRunner:
         )
         how = "posted middle-drag" if self.ctx.background else "real middle-drag"
         offset_text = f"{offset_deg:+.1f} deg"
-        if final_pitch is not None:
+        if kept_existing and final_pitch is not None:
             self.log(
-                f"startup: setting mid-angle camera pitch {final_pitch} "
+                f"startup: camera pitch {final_pitch} already ~45 deg "
+                f"(target {target_pitch}, {offset_text} offset) - keeping it"
+            )
+        elif final_pitch is not None:
+            self.log(
+                f"startup: setting ~45 deg camera pitch {final_pitch} "
                 f"(target {target_pitch}, {offset_text} offset, {how})"
             )
         else:
             self.log(
-                f"startup: setting mid-angle camera pitch ~{target_pitch} "
+                f"startup: setting ~45 deg camera ~{target_pitch} "
                 f"({offset_text} offset, {how})"
             )
         return True
@@ -528,11 +623,18 @@ class WorldToolRunner:
                 continue
             if booth.screen_hit is None:
                 continue
-            sx, sy = int(booth.screen_hit[0]), int(booth.screen_hit[1])
+            points = _booth_click_points(snapshot, booth)
+            if not points:
+                continue
+            sx, sy = points[attempt % len(points)]
             if not self.ctx.sleep(self.policy.reaction_delay(self.rng)):
                 return False
+            suffix = (
+                f" (point {attempt % len(points) + 1}/{len(points)})" if attempt else ""
+            )
             self.log(
                 f"banking: opening {booth.name} at ({booth.world_x},{booth.world_y})"
+                f"{suffix}"
             )
             if not self.mouse.click(sx, sy):
                 continue
@@ -952,7 +1054,9 @@ class WorldToolRunner:
             )
             return False
         self.bank_return_home = None
+        self._retry_bank = None
         self.bank_retry_at = 0.0
+        self._inventory_tab_next_at = 0.0
         self._on_bank_trip_returned()
         self.log(
             f"bank trip finished - back at the {self.home_label} - "
@@ -980,6 +1084,11 @@ class WorldToolRunner:
             self.log("banking: failed to reach the bank - aborting trip")
             return False
         if not self._auto_open_bank():
+            # Keep retrying the same bank instead of letting nearest_bank pick a
+            # far-away fallback bank (e.g. 197 tiles to Falador) just because the
+            # booth click missed or the local reachability grid was momentarily
+            # awkward.
+            self._retry_bank = bank
             self.log("banking: failed to open the bank interface - aborting trip")
             return False
         if not self._auto_deposit_inventory():
@@ -988,6 +1097,9 @@ class WorldToolRunner:
         if not self._auto_close_bank():
             self.log("banking: failed to close bank interface - aborting trip")
             return False
+        # Once the bank is closed, select the inventory tab again with a mouse
+        # click on the next loop so the player's backpack stays visible.
+        self._inventory_tab_next_at = 0.0
         self.bank_return_home = home_xy
         if not self.ctx.sleep(self.rng.uniform(0.35, 0.65)):
             return False
@@ -1001,6 +1113,7 @@ class WorldToolRunner:
             )
             return False
         self.bank_return_home = None
+        self._retry_bank = None
         self._on_bank_trip_returned()
         self.log(
             f"bank trip finished (auto {bank.key}, "
@@ -1043,11 +1156,19 @@ class WorldToolRunner:
             return False
         home_xy = (float(self.home[0]), float(self.home[1]))
         reach = getattr(snapshot, "reach", None)
-        chosen = nearest_bank(
-            (float(player.world_x), float(player.world_y)),
-            tile_reachable=getattr(reach, "tile_reachable", None),
-            snapshot=snapshot,
-        )
+        if self._retry_bank is not None:
+            bank = self._retry_bank
+            distance = math.hypot(
+                bank.goal[0] - float(player.world_x),
+                bank.goal[1] - float(player.world_y),
+            )
+            chosen: tuple[AutoBank, float] | None = (bank, distance)
+        else:
+            chosen = nearest_bank(
+                (float(player.world_x), float(player.world_y)),
+                tile_reachable=getattr(reach, "tile_reachable", None),
+                snapshot=snapshot,
+            )
         if chosen is None:
             self.log(
                 "banking: Target Lens feed unavailable - cannot pick a nearest bank yet"

@@ -157,6 +157,7 @@ def _runner(
         require_foreground=False,
     )
     runner._focus_ok = lambda: True  # type: ignore[method-assign]
+    runner._inventory_tab_next_at = float("inf")
     if window_rect is not None:
         runner._logical_rect = lambda: window_rect  # type: ignore[method-assign]
     return runner, ctx, mouse, logs, feed
@@ -499,6 +500,128 @@ def test_any_tree_word_uses_generic_chop_template_for_all_species() -> None:
         assert _tree_labels(verifier, word) == ["chop"]
 
 
+def test_woodcutting_falls_back_to_hull_points_and_skips_unresponsive_tree() -> None:
+    from opencvbot.bots import woodcutting as woodcutting_module
+    from opencvbot.plugin_feed import FeedObject
+
+    tree = FeedObject(
+        obj_id=1276,
+        name="Tree",
+        kind="game",
+        world_x=3095,
+        world_y=3244,
+        plane=0,
+        distance=3,
+        category="tree",
+        actions=("Chop down",),
+        hit=(200, 150),
+        hull=(180, 120, 50, 60),
+        reachable=True,
+    )
+    snapshot = FeedSnapshot(
+        timestamp=time.time(),
+        game_state="LOGGED_IN",
+        canvas_w=765,
+        canvas_h=503,
+        canvas_screen=(0, 0),
+        player=FeedPlayer(name="Qwilogo", world_x=3092, world_y=3242, plane=0),
+        inventory=FeedInventory(used=2, slots=28, items=()),
+        objects=(tree,),
+    )
+    points = woodcutting_module._tree_click_points(snapshot, tree, 0, 0, 765, 503, ())
+    assert points[0] == (200, 150)
+    assert len(points) >= 3
+    assert any(abs(px - 200) > 2 or abs(py - 150) > 2 for px, py in points[1:])
+
+    runner, _ctx, mouse, logs, _feed = _runner(
+        snapshot,
+        capture=_FakeCapture(np.zeros((503, 765, 3), dtype=np.uint8)),
+        window_rect=(0, 0, 765, 503),
+    )
+    runner.rotate_camera_start = False
+    runner._startup_camera_done = True
+    key = woodcutting_module._tree_key(tree)
+    anchor = (3092.0, 3242.0)
+    # First miss rotates to the next hull point instead of re-clicking the hit.
+    runner.tree_failures[key] = 1
+    assert runner._click_feed_tree(key, 0, 0, 765, 503, (), anchor) is True
+    assert len(mouse.clicks) == 1
+    assert any("click point 2/" in line for line in logs)
+    # Second miss skips the unresponsive tree temporarily.
+    runner.selected_tree = key
+    assert runner._record_tree_click_failure(key) is True
+    assert key in runner.tree_skip_until
+    assert runner.selected_tree is None
+    assert runner._feed_trees(snapshot, 0, 0, 765, 503, (), anchor) == []
+    # Once the cooldown expires the tree is considered again.
+    runner.tree_skip_until[key] = time.monotonic() - 1.0
+    trees = runner._feed_trees(snapshot, 0, 0, 765, 503, (), anchor)
+    assert [t.key for t in trees] == [key]
+
+
+def test_woodcutting_treks_back_to_start_spot_when_far_from_home() -> None:
+    from opencvbot.banking import AUTO_BANKS
+
+    runner, _ctx, _mouse, logs, _feed = _runner(_snapshot(used=1))
+    runner.home = (3085.0, 3268.0, 0)
+    walked: list[tuple[float, float]] = []
+    runner._walk = lambda goal, _snap, **_kw: walked.append(goal) or True  # type: ignore[method-assign]
+    assert runner._return_to_home(_snapshot(used=1), reason="no usable tree") is True
+    assert walked == [(3085.0, 3268.0)]
+    assert any("walking back to the chopping spot" in line for line in logs)
+    assert any("back at the chopping spot" in line for line in logs)
+    # Failed walk sets a retry cooldown so it does not loop immediately.
+    runner.home_retry_at = 0.0
+    failed: list[int] = []
+    runner._walk = lambda *_a, **_k: failed.append(1) or False  # type: ignore[method-assign]
+    assert runner._return_to_home(_snapshot(used=1), reason="no usable tree") is False
+    assert runner.home_retry_at > time.monotonic()
+    assert runner._return_to_home(_snapshot(used=1), reason="no usable tree") is False
+    assert len(failed) == 1
+
+    # After a failed Draynor booth the bank retry keeps the same bank instead
+    # of selecting a far-away fallback bank.
+    full = _snapshot(used=28, items=())
+    runner, _ctx, _mouse, _logs, _feed = _runner(full)
+    runner.home = (3092.0, 3242.0, 0)
+    falador = next(bank for bank in AUTO_BANKS if bank.key == "falador_east")
+    runner._retry_bank = falador
+    bank_calls: list[tuple[object, tuple[float, float]]] = []
+    runner._run_bank_trip = lambda bank, home: (  # type: ignore[method-assign]
+        bank_calls.append((bank, home)) or True
+    )
+    assert runner._try_bank(full) is True
+    assert bank_calls and bank_calls[0][0] is falador
+
+
+def test_skilling_selects_inventory_tab_with_mouse_not_keybinds(monkeypatch) -> None:
+    from opencvbot import input as wininput
+    from opencvbot.layout import inventory_tab_center
+
+    def forbidden(*_a: object, **_k: object) -> None:
+        raise AssertionError("inventory tab must be selected with a mouse click")
+
+    monkeypatch.setattr(wininput, "press_key", forbidden)
+    monkeypatch.setattr(wininput, "key_down", forbidden)
+    snapshot = _snapshot(used=1, canvas_screen=(100, 200))
+    runner, _ctx, mouse, logs, _feed = _runner(
+        snapshot,
+        capture=_FakeCapture(np.zeros((503, 765, 3), dtype=np.uint8)),
+        window_rect=(0, 0, 765, 503),
+    )
+    runner._inventory_tab_next_at = 0.0
+    assert runner._maybe_select_inventory_tab(snapshot) is True
+    assert len(mouse.clicks) == 1
+    x, y, button = mouse.clicks[0]
+    tx, ty = inventory_tab_center(765, 503, layout="fixed")
+    assert button == "left"
+    assert abs(x - (100 + tx)) <= 2 and abs(y - (200 + ty)) <= 2
+    assert any("clicked inventory tab" in line for line in logs)
+    # Not clicked again immediately; it refreshes only after the cooldown.
+    assert runner._maybe_select_inventory_tab(snapshot) is False
+    assert len(mouse.clicks) == 1
+
+
 def test_woodcutting_warns_when_target_lens_feed_is_inactive() -> None:
     class _NoFeed:
         def read(self):
@@ -545,13 +668,22 @@ def test_woodcutting_startup_camera_sets_mid_angle_pitch() -> None:
             )
             return True
 
-    pitch_feed = PitchFeed(2104)
-    runner, _ctx, _mouse, logs, _feed = _runner(_snapshot(camera_pitch=2104))
+    pitch_feed = PitchFeed(1500)
+    runner, _ctx, _mouse, logs, _feed = _runner(_snapshot(camera_pitch=1500))
     mouse = TiltMouse(pitch_feed)
     runner.mouse = mouse
     runner.feed = pitch_feed
     assert runner._rotate_camera_at_start() is True
     assert mouse.tilts and mouse.tilts[0][0] == 1
-    assert 2364 <= pitch_feed.pitch <= 2820
-    assert any("startup" in line and "mid-angle" in line for line in logs)
+    assert 1912 <= pitch_feed.pitch <= 2184
+    assert any("startup" in line and "45 deg" in line for line in logs)
     assert runner._startup_camera_done is True
+    # A top-down/high camera is lowered back to the ~45 deg player view.
+    high_feed = PitchFeed(3900)
+    high_mouse = TiltMouse(high_feed)
+    runner.mouse = high_mouse
+    runner.feed = high_feed
+    runner._startup_camera_done = False
+    assert runner._rotate_camera_at_start() is True
+    assert high_mouse.tilts and high_mouse.tilts[0][0] == -1
+    assert 1912 <= high_feed.pitch <= 2184

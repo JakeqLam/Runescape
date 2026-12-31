@@ -2357,6 +2357,9 @@ class BotApp(RuntimeControllerMixin):
         if spec.id == "travel":
             route = str(values.get("route", "") or "").strip()
             return f"Route: {route}" if route else "No route selected"
+        if spec.id == "questing":
+            quest = str(values.get("quest", "") or "").strip() or "Romeo & Juliet"
+            return f"Quest: {quest}"
         return ""
 
     def _antiban_summary(self) -> str:
