@@ -218,6 +218,37 @@ work from another stream. It is not part of this branch and is never staged;
 project test/lint counts exclude it. The full suite and full `ruff check` also
 pass currently with the file present.
 
+## MisoHapi live read-only UI verification (post-REL-001)
+
+Tested the release candidate read-only against the live `MisoHapi` client
+(RuneLite PID `25188`) using an isolated copy of the existing saved settings;
+no Start/Stop/Login was clicked, no worker started and no OS/game input was
+sent.
+
+- **Modern V2:** bound to PID `25188` (`Connected`, Target Lens feed active),
+  loaded existing config (`Combat`, monster `Cow`, radius `8`, loot items
+  `Cowhide`, bank kills `50000`, background mode, breaks `60-120` / `30-90`),
+  showed all 24 live skill observations matching the feed exactly
+  (`Attack` 256 XP = 80.39% to level 4, 20 XP remaining; Sailing present with
+  bundled icon; diagnostic `Skill telemetry: 24 observed ? baseline
+  unavailable` before any session).
+- **Legacy V1:** bound to PID `25188` with original layout, original settings
+  and no Modern skill/review widgets.
+- **Multi-client note observed during test:** a second, older RuneLite client
+  (`AzDestroyr`, PID `34952`, pre-OBS plugin without skills) is still running
+  and interleaves writes to the shared `~/.runelite/target-lens.json`
+  (182 read-only samples over 4 s: 107 `MisoHapi` with 24 skills, 75
+  `AzDestroyr` with no skills). `MisoHapi`'s window title is plain `RuneLite`,
+  so title-based character filtering is `None`; the app retained its
+  last-known MisoHapi skills during the capture, but other clients cause feed
+  interleaving. Close/restart old RuneLite clients after updating the plugin
+  for stable single-client live use.
+- Evidence/screenshots:
+  [`rel-001/misohapi-live-ui-test.json`](rel-001/misohapi-live-ui-test.json),
+  [`rel-001/misohapi-modern-main.png`](rel-001/misohapi-modern-main.png),
+  [`rel-001/misohapi-modern-diagnostics.png`](rel-001/misohapi-modern-diagnostics.png),
+  [`rel-001/misohapi-legacy-main.png`](rel-001/misohapi-legacy-main.png).
+
 ## PR description (ready to paste)
 
 **Title:** `feat(ui): modernize session dashboard, preserve Legacy V1 and add read-only skill telemetry`
