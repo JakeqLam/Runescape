@@ -1298,6 +1298,74 @@ def test_parse_snapshot_reads_read_only_skill_telemetry() -> None:
     assert by_key["woodcutting"].level == 12
 
 
+def test_parse_snapshot_reads_death_and_world_hop_metadata() -> None:
+    now_ms = time.time() * 1000.0
+    payload = {
+        "plugin": "target-lens",
+        "version": 1,
+        "ts": now_ms,
+        "game_state": "LOGGED_IN",
+        "world": 301,
+        "world_candidates": [302, 303, 302, -1, "bad"],
+        "world_ui": {
+            "switcher": [100, 200, 120, 24],
+            "rows": [
+                {"world": 301, "bounds": [10, 20, 80, 18], "safe": True},
+                {"world": 320, "bounds": [10, 40, 80, 18], "safe": False},
+                {"world": 0, "bounds": [1, 2, 3, 4]},
+                {"world": 302, "bounds": "bad"},
+            ],
+        },
+        "canvas": {"w": 765, "h": 503, "screen_x": 44, "screen_y": 61},
+        "player": {
+            "name": "Qwilogo",
+            "world": [3222, 3219],
+            "plane": 0,
+            "dead": True,
+            "hp": 0,
+            "hps": 100,
+            "targeting": -1,
+            "anim": 836,
+        },
+        "npcs": [],
+        "objects": [],
+        "items": [],
+    }
+    snapshot = parse_snapshot(payload)
+    assert snapshot is not None
+    assert snapshot.world == 301
+    assert snapshot.world_supported is True
+    assert snapshot.world_candidates == (302, 303)
+    assert snapshot.world_ui is not None
+    assert snapshot.world_ui.switcher == (100, 200, 120, 24)
+    assert len(snapshot.world_ui.rows) == 2
+    first, second = snapshot.world_ui.rows
+    assert (first.world_id, first.bounds, first.safe) == (301, (10, 20, 80, 18), True)
+    assert (second.world_id, second.safe) == (320, False)
+    assert snapshot.player is not None
+    assert snapshot.player.dead is True
+    assert snapshot.player.health_ratio == 0
+    assert snapshot.player.health_scale == 100
+
+    old = parse_snapshot(
+        {
+            "plugin": "target-lens",
+            "version": 1,
+            "ts": now_ms,
+            "game_state": "LOGGED_IN",
+            "canvas": {"w": 765, "h": 503},
+            "player": {"name": "Old", "world": [1, 2], "plane": 0},
+            "npcs": [],
+            "objects": [],
+            "items": [],
+        }
+    )
+    assert old is not None
+    assert old.world == 0 and old.world_supported is False
+    assert old.world_candidates == () and old.world_ui is None
+    assert old.player is not None and old.player.dead is False
+
+
 def test_parse_snapshot_skills_absent_or_null_is_backward_compatible() -> None:
     base = {
         "plugin": "target-lens",

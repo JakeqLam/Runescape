@@ -277,6 +277,21 @@ are ignored by the bot.
   offline, log back in when the break finishes, and then resume. In combat the
   break waits for the active fight and logout delay to clear first; a failed
   logout aborts instead of idling online. Short idle breaks stay in game.
+- **World hopping:** the Antiban tab has **Hop to a new world after each
+  scheduled break** plus a fixed **Hop timer: every [min] min (0 = off)**.
+  Both use the in-game logout-panel World Switcher via read-only widget bounds
+  exported by the updated Target Lens feed; the bot picks a different safe
+  non-members world, waits for combat/logout delay, and resumes after the new
+  world's game feed is live. A failed hop is logged and the session continues.
+- **Death failsafe:** every bot checks the Target Lens feed for the local
+  player being dead (`player.dead`, zero health where the plugin provides it,
+  or zero boosted Hitpoints). On death it logs a `DEATH:` line, logs out with
+  a short retry loop (never leaving the character online), and stops the
+  session even if the user Stop/F12 races the logout.
+- **Mouse feedback:** small/drift bot mouse moves are annotated in the log as
+  `[antiban] moving mouse a little.` and a click-through red dot follows the
+  bot's virtual mouse position over the game canvas (especially useful in
+  background mode, where the real OS cursor does not move).
 - **Run timer:** the GUI shows a live ticking `Active / Antiban time / Elapsed`
   readout, plus a live `Break MM:SS left` countdown while a scheduled long
   break is active. `RunTimer` (`antiban.py`) accumulates breaks, idle breaks and
@@ -314,6 +329,10 @@ transient feed value. `LoginHandler.is_logged_in()` (and the module-level
 `logout_login_break(...)` / `LoginHandler.take_break(...)` provide the reusable
 logout → interruptible break → login cycle used by scheduled long breaks. If
 the break is stopped, the bot stays logged out and does not resume.
+`world_hop_window(...)` / `LoginHandler.world_hop(...)` open the logout panel
+and click the read-only widget coordinates exported by Target Lens to switch to
+a different safe world. `logout_after_death(...)` is the retrying logout used
+by the death failsafe.
 
 The control panel's main status card has a **Log in to game** button. The module
 is also available from the CLI:
@@ -419,7 +438,8 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
   their delays; manual clicks use WindMouse timing with jittered delays. Combat,
   woodcutting and fishing banking are fully automatic and have no recorder.
 - **Persistent settings:** Antiban options (input mode, scheduled break
-  after/for, idle break after/for, occasional camera rotation) and every bot
+  after/for, idle break after/for, world-hop after-break/timer, occasional
+  camera rotation) and every bot
   page's option values are saved in `gui_settings.json` on Start, Stop,
   activity change, window close, and when a run-setting field loses
   focus/Enter. When frozen the folder is the stable per-user

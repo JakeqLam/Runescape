@@ -83,6 +83,10 @@ class OptionField:
         return [str(v) for v in raw]
 
 
+MOUSE_ANNOTATION = "[antiban] moving mouse a little."
+MOUSE_SMALL_MOVE_PX = 55.0
+
+
 @dataclass
 class BotRunContext:
     """Everything a bot runner needs besides its own options."""
@@ -106,11 +110,96 @@ class BotRunContext:
     timer: RunTimer = field(default_factory=RunTimer)
     feed: Any | None = None
     progress: Callable[[str, Mapping[str, Any]], None] | None = None
+    world_hop_after_break: bool = False
+    world_hop_timer_minutes: float = 0.0
+    mouse_position_callback: Callable[[int, int], None] | None = None
+    _death_failsafe: Any | None = field(default=None, init=False, repr=False)
+    _mouse_log_at: float = field(default=0.0, init=False, repr=False)
 
     def stopping(self) -> bool:
         if self.stop_event.is_set():
             return True
         return bool(win32.is_key_down(win32.VK_F12))
+
+    def mouse_position(self, x: int, y: int) -> None:
+        """Thread-safe visual feedback hook for the bot's virtual mouse."""
+        callback = self.mouse_position_callback
+        if callback is None:
+            return
+        try:
+            callback(int(x), int(y))
+        except Exception:  # noqa: BLE001, S110 - feedback must not break bots
+            pass
+
+    def mouse_moved(self, distance: float, kind: str = "move") -> None:
+        """Annotate small/drift mouse moves in the session log (throttled)."""
+        try:
+            travelled = float(distance)
+        except (TypeError, ValueError):
+            travelled = 0.0
+        if kind != "drift" and not (0.0 < travelled <= MOUSE_SMALL_MOVE_PX):
+            return
+        now = time.monotonic()
+        if now - self._mouse_log_at < 0.75:
+            return
+        self._mouse_log_at = now
+        self.log(MOUSE_ANNOTATION)
+
+    def death_failsafe(self) -> Any:
+        if self._death_failsafe is None:
+            from opencvbot.login import logout_after_death
+            from opencvbot.safety import DeathFailsafe
+
+            def _logout() -> bool:
+                return logout_after_death(
+                    self.hwnd,
+                    background=self.background,
+                    feed=self.feed,
+                    rng=self.rng,
+                    policy=self.policy,
+                    log=self.log,
+                    on_move=self.mouse_position,
+                    on_move_complete=self.mouse_moved,
+                )
+
+            self._death_failsafe = DeathFailsafe(
+                stop_event=self.stop_event,
+                log=self.log,
+                logout=_logout,
+            )
+        return self._death_failsafe
+
+    def check_death(self, snapshot: Any | None) -> bool:
+        """Check the feed for player death; log out and stop the session."""
+        return bool(self.death_failsafe().check(snapshot))
+
+    def world_hop(
+        self, *, feed: Any | None = None, timeout_s: float = 25.0
+    ) -> int | None:
+        """Switch to a different safe world; returns the new world id or None."""
+        from opencvbot.login import world_hop_window
+
+        self.timer.begin_pause()
+        try:
+            return world_hop_window(
+                self.hwnd,
+                timeout_s=timeout_s,
+                log=self.log,
+                background=self.background,
+                feed=feed if feed is not None else self.feed,
+                rng=self.rng,
+                policy=self.policy,
+                stop_event=self.stop_event,
+                stop_fn=self.stopping,
+                guard=lambda: not self.stopping(),
+                on_move=self.mouse_position,
+                on_move_complete=self.mouse_moved,
+            )
+        except Exception as exc:  # noqa: BLE001 - hop failure must not crash bots
+            self.log(f"world hop failed: {exc}")
+            return None
+        finally:
+            self.timer.end_pause()
 
     def sleep(self, seconds: float) -> bool:
         """Interruptible sleep; False when stopping."""
@@ -161,6 +250,8 @@ class BotRunContext:
                 stop_fn=self.stopping,
                 guard=lambda: not self.stopping(),
                 log=self.log,
+                on_move=self.mouse_position,
+                on_move_complete=self.mouse_moved,
             )
         finally:
             self.timer.end_break()
@@ -255,6 +346,8 @@ def make_input(
             guard=lambda: not ctx.stopping(),
             rng=ctx.rng,
             speed=effective_speed,
+            on_move=ctx.mouse_position,
+            on_move_complete=ctx.mouse_moved,
         )
         return mouse, False
     mouse = HumanMouse(
@@ -262,6 +355,8 @@ def make_input(
         rng=ctx.rng,
         speed=effective_speed,
         policy=ctx.policy,
+        on_move=ctx.mouse_position,
+        on_move_complete=ctx.mouse_moved,
     )
     return mouse, True
 

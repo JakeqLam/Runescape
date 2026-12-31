@@ -128,6 +128,15 @@ class RuntimeControllerMixin:
         self._log_refresh_after: str | None = None
         self._layout_stacked: bool | None = None
         self.current_view = None
+        from opencvbot.mouse_overlay import MouseDotOverlay
+
+        self._mouse_overlay: MouseDotOverlay | None = (
+            MouseDotOverlay(root, enabled=self._preview_scenario is None)
+            if self._preview_scenario is None
+            else None
+        )
+        if self._mouse_overlay is not None:
+            self._mouse_overlay.start()
         self.telemetry: Telemetry | None = None
         try:
             self.telemetry = Telemetry(
@@ -250,6 +259,8 @@ class RuntimeControllerMixin:
             ("idle_after", "idle_after_var"),
             ("idle_for", "idle_for_var"),
             ("camera_rotation", "camera_rotation_var"),
+            ("world_hop_after_break", "world_hop_after_break_var"),
+            ("world_hop_timer", "world_hop_timer_var"),
         ):
             var = getattr(self, attr, None)
             if var is None:
@@ -655,6 +666,30 @@ class RuntimeControllerMixin:
             return None
         return break_after, break_for, idle_after, idle_for
 
+    def _parse_world_hop_settings(self) -> tuple[bool, float] | None:
+        """Parse the Modern V2 post-break / timer world-hop controls."""
+        after_var = getattr(self, "world_hop_after_break_var", None)
+        timer_var = getattr(self, "world_hop_timer_var", None)
+        after = False
+        timer = 0.0
+        try:
+            if after_var is not None:
+                after = bool(after_var.get())
+            if timer_var is not None:
+                timer = float(str(timer_var.get()).strip() or "0")
+        except (tk.TclError, ValueError):
+            messagebox.showerror(
+                "Invalid setting",
+                "World hop timer minutes must be a number (0 = off).",
+            )
+            return None
+        if timer < 0:
+            messagebox.showerror(
+                "Invalid setting", "World hop timer minutes must be >= 0."
+            )
+            return None
+        return after, timer
+
     @staticmethod
     def _policy_for_idle(
         idle_after_minutes: float, idle_for_seconds: float
@@ -741,6 +776,10 @@ class RuntimeControllerMixin:
             return
         self._save_settings()
         break_after, break_for, idle_after, idle_for = shared
+        world_hop_settings = self._parse_world_hop_settings()
+        if world_hop_settings is None:
+            return
+        world_hop_after_break, world_hop_timer = world_hop_settings
         hwnd = self._resolve_game_hwnd()
         if hwnd is None:
             messagebox.showwarning(
@@ -787,6 +826,8 @@ class RuntimeControllerMixin:
                     "break_after_max_minutes": break_after[1],
                     "break_for_minutes": break_for[0],
                     "break_for_max_minutes": break_for[1],
+                    "world_hop_after_break": world_hop_after_break,
+                    "world_hop_timer_minutes": world_hop_timer,
                     "client_hwnd": hwnd,
                     "client_pid": win32.get_window_pid(hwnd),
                     "client_title": win32.get_window_title(hwnd),
@@ -810,6 +851,13 @@ class RuntimeControllerMixin:
             timer=self.run_timer,
             feed=self._target_feed,
             progress=self._on_bot_progress,
+            world_hop_after_break=world_hop_after_break,
+            world_hop_timer_minutes=world_hop_timer,
+            mouse_position_callback=(
+                self._mouse_overlay.update
+                if getattr(self, "_mouse_overlay", None) is not None
+                else None
+            ),
         )
         if not feed_active_now:
             self.q.put(
@@ -841,6 +889,13 @@ class RuntimeControllerMixin:
             )
         else:
             self.q.put(("log", "idle breaks: off"))
+        if world_hop_after_break or world_hop_timer > 0:
+            hop_parts = []
+            if world_hop_after_break:
+                hop_parts.append("after each scheduled long break")
+            if world_hop_timer > 0:
+                hop_parts.append(f"timer every {world_hop_timer:g} min")
+            self.q.put(("log", "world hop: " + "; ".join(hop_parts)))
         if self.camera_rotation_var.get():
             self.q.put(
                 (
@@ -961,6 +1016,11 @@ class RuntimeControllerMixin:
                 rng=rng,
                 stop_event=stop,
                 guard=guard,
+                on_move=(
+                    self._mouse_overlay.update
+                    if getattr(self, "_mouse_overlay", None) is not None
+                    else None
+                ),
             ) as handler:
                 result = handler.login()
             telemetry = getattr(self, "telemetry", None)
@@ -1089,6 +1149,9 @@ class RuntimeControllerMixin:
             self._update_timer_label(*timer_times)
         self._last_break_remaining = None
         self.run_timer = None
+        overlay = getattr(self, "_mouse_overlay", None)
+        if overlay is not None:
+            overlay.clear()
         outcome = "error" if had_error else ("stopped" if was_stopping else "completed")
         operation = {
             "error": "Runtime error",
@@ -1287,6 +1350,9 @@ class RuntimeControllerMixin:
                 except tk.TclError:
                     pass
                 setattr(self, dialog_attr, None)
+        overlay = getattr(self, "_mouse_overlay", None)
+        if overlay is not None:
+            overlay.close()
         if self.stop_event is not None:
             self.stop_event.set()
         if self._login_stop is not None:

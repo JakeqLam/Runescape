@@ -14,12 +14,15 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -49,10 +52,14 @@ import net.runelite.api.Tile;
 import net.runelite.api.TileItem;
 import net.runelite.api.TileObject;
 import net.runelite.api.WallObject;
+import net.runelite.api.World;
+import net.runelite.api.WorldType;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.ClientTick;
+import net.runelite.api.widgets.Widget;
+import net.runelite.api.widgets.WidgetInfo;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.plugins.Plugin;
@@ -103,6 +110,9 @@ public class TargetLensPlugin extends Plugin
 	// Skills change much less often than movement; sample at ~1 Hz so the
 	// client thread cost stays negligible and expose the observation time.
 	private static final long SKILL_REFRESH_NS = 1_000_000_000L;
+	// World list metadata changes rarely; 1 Hz is plenty for world hopping.
+	private static final long WORLD_REFRESH_NS = 1_000_000_000L;
+	private static final Pattern WORLD_ID_PATTERN = Pattern.compile("(?:^|\\D)([3-5]\\d\\d)(?:\\D|$)");
 	private static final Skill[] SKILL_VALUES = Skill.values();
 
 	@Inject
@@ -136,6 +146,9 @@ public class TargetLensPlugin extends Plugin
 	private long cachedSkillsAtMs;
 	private long lastSkillsNs;
 	private String cachedSkillsPlayer;
+	private final List<Integer> cachedSafeWorlds = new ArrayList<>();
+	private final Set<Integer> cachedSafeWorldSet = new HashSet<>();
+	private long lastWorldNs;
 	private long lastErrorLogNs;
 	private String lastError = "";
 
@@ -185,6 +198,7 @@ public class TargetLensPlugin extends Plugin
 		int plane;
 		int healthRatio = -1;
 		int healthScale = -1;
+		boolean dead;
 		int animation = -1;
 		int targeting = -1;
 		boolean hasHull;
@@ -285,10 +299,29 @@ public class TargetLensPlugin extends Plugin
 		int boosted;
 	}
 
+	static final class WorldRow
+	{
+		int world;
+		int x;
+		int y;
+		int width;
+		int height;
+		boolean safe;
+	}
+
 	static final class Snapshot
 	{
 		long ts;
 		String gameState = "UNKNOWN";
+		int world;
+		List<Integer> worldCandidates = new ArrayList<>();
+		boolean hasWorldUi;
+		boolean hasWorldSwitcher;
+		int worldSwitcherX;
+		int worldSwitcherY;
+		int worldSwitcherWidth;
+		int worldSwitcherHeight;
+		List<WorldRow> worldRows = new ArrayList<>();
 		int canvasW;
 		int canvasH;
 		boolean resized;
@@ -343,6 +376,9 @@ public class TargetLensPlugin extends Plugin
 		cachedSkillsAtMs = 0L;
 		cachedSkillsPlayer = null;
 		lastSkillsNs = 0L;
+		cachedSafeWorlds.clear();
+		cachedSafeWorldSet.clear();
+		lastWorldNs = 0L;
 		writer = Executors.newSingleThreadScheduledExecutor(r ->
 		{
 			Thread thread = new Thread(r, "target-lens-writer");
@@ -438,6 +474,7 @@ public class TargetLensPlugin extends Plugin
 		snap.viewportX = client.getViewportXOffset();
 		snap.viewportY = client.getViewportYOffset();
 		snap.cameraYaw = client.getCameraYaw();
+		captureWorldInfo(snap);
 		snap.cameraPitch = client.getCameraPitch();
 		snap.tick = client.getTickCount();
 		Canvas canvas = client.getCanvas();
@@ -719,6 +756,7 @@ public class TargetLensPlugin extends Plugin
 		info.healthScale = local.getHealthScale();
 		try
 		{
+			info.dead = local.isDead();
 			info.animation = local.getAnimation();
 			Actor interacting = local.getInteracting();
 			if (interacting instanceof NPC)
@@ -1684,6 +1722,164 @@ public class TargetLensPlugin extends Plugin
 		return names;
 	}
 
+	private void captureWorldInfo(Snapshot snap)
+	{
+		try
+		{
+			snap.world = client.getWorld();
+		}
+		catch (Throwable ignored)
+		{
+			snap.world = 0;
+		}
+		try
+		{
+			long nowNs = System.nanoTime();
+			if (lastWorldNs == 0L || nowNs - lastWorldNs >= WORLD_REFRESH_NS)
+			{
+				lastWorldNs = nowNs;
+				cachedSafeWorlds.clear();
+				cachedSafeWorldSet.clear();
+				World[] worlds = client.getWorldList();
+				if (worlds != null)
+				{
+					for (World world : worlds)
+					{
+						if (world == null || !isSafeWorld(world))
+						{
+							continue;
+						}
+						int id = world.getId();
+						if (id <= 0 || !cachedSafeWorldSet.add(id))
+						{
+							continue;
+						}
+						cachedSafeWorlds.add(id);
+					}
+					cachedSafeWorlds.sort(Comparator.naturalOrder());
+				}
+			}
+			snap.worldCandidates.addAll(cachedSafeWorlds);
+			captureWorldUi(snap);
+		}
+		catch (Throwable ignored)
+		{
+			// world metadata is best-effort/read-only
+		}
+	}
+
+	private static boolean isSafeWorld(World world)
+	{
+		try
+		{
+			EnumSet<WorldType> types = world.getTypes();
+			// Normal free-to-play worlds carry no special WorldType flags; every
+			// other flag (members, PvP, high-risk, seasonal, ...) is excluded so
+			// the hopper only picks a world the current account can join safely.
+			return types == null || types.isEmpty();
+		}
+		catch (Throwable ignored)
+		{
+			return false;
+		}
+	}
+
+	private void captureWorldUi(Snapshot snap)
+	{
+		try
+		{
+			Widget switcher = client.getWidget(WidgetInfo.WORLD_SWITCHER_BUTTON);
+			if (switcher != null && !switcher.isHidden())
+			{
+				Rectangle rect = switcher.getBounds();
+				if (rect != null && rect.width > 0 && rect.height > 0)
+				{
+					snap.hasWorldUi = true;
+					snap.hasWorldSwitcher = true;
+					snap.worldSwitcherX = rect.x;
+					snap.worldSwitcherY = rect.y;
+					snap.worldSwitcherWidth = rect.width;
+					snap.worldSwitcherHeight = rect.height;
+				}
+			}
+			Widget list = client.getWidget(WidgetInfo.WORLD_SWITCHER_LIST);
+			if (list != null && !list.isHidden())
+			{
+				Map<Integer, WorldRow> rows = new HashMap<>();
+				collectWorldRows(list, rows, 0);
+				if (!rows.isEmpty())
+				{
+					snap.hasWorldUi = true;
+					snap.worldRows.addAll(rows.values());
+				}
+			}
+		}
+		catch (Throwable ignored)
+		{
+			// widget tree unavailable
+		}
+	}
+
+	private void collectWorldRows(
+		Widget widget, Map<Integer, WorldRow> rows, int depth)
+	{
+		if (widget == null || depth > 8 || widget.isHidden())
+		{
+			return;
+		}
+		try
+		{
+			String text = widget.getText();
+			if (text != null && !text.isEmpty())
+			{
+				String cleaned = cleanName(text);
+				Matcher matcher = WORLD_ID_PATTERN.matcher(cleaned);
+				if (matcher.find())
+				{
+					int id = Integer.parseInt(matcher.group(1));
+					Rectangle rect = widget.getBounds();
+					if (rect != null && rect.width > 0 && rect.height > 0)
+					{
+						WorldRow row = new WorldRow();
+						row.world = id;
+						row.x = rect.x;
+						row.y = rect.y;
+						row.width = rect.width;
+						row.height = rect.height;
+						row.safe = cachedSafeWorldSet.contains(id);
+						WorldRow previous = rows.get(id);
+						if (previous == null
+							|| (long) row.width * row.height
+								< (long) previous.width * previous.height)
+						{
+							rows.put(id, row);
+						}
+					}
+				}
+			}
+			Widget[] staticChildren = widget.getStaticChildren();
+			if (staticChildren != null)
+			{
+				for (Widget child : staticChildren)
+				{
+					collectWorldRows(child, rows, depth + 1);
+				}
+			}
+			Widget[] dynamicChildren = widget.getDynamicChildren();
+			if (dynamicChildren != null)
+			{
+				for (Widget child : dynamicChildren)
+				{
+					collectWorldRows(child, rows, depth + 1);
+				}
+			}
+		}
+		catch (Throwable ignored)
+		{
+			// malformed/transitional widget
+		}
+	}
+
 	private void captureSkills(Snapshot snap, Player local)
 	{
 		try
@@ -1770,6 +1966,52 @@ public class TargetLensPlugin extends Plugin
 		b.append(",\"version\":1,\"ts\":").append(snap.ts);
 		b.append(",\"game_state\":");
 		appendString(b, snap.gameState);
+		b.append(",\"world\":").append(snap.world);
+		b.append(",\"world_candidates\":[");
+		for (int i = 0; i < snap.worldCandidates.size(); i++)
+		{
+			if (i > 0)
+			{
+				b.append(',');
+			}
+			b.append(snap.worldCandidates.get(i));
+		}
+		b.append("],\"world_ui\":");
+		if (!snap.hasWorldUi)
+		{
+			b.append("null");
+		}
+		else
+		{
+			b.append("{\"switcher\":");
+			if (!snap.hasWorldSwitcher)
+			{
+				b.append("null");
+			}
+			else
+			{
+				b.append('[').append(snap.worldSwitcherX).append(',')
+					.append(snap.worldSwitcherY).append(',')
+					.append(snap.worldSwitcherWidth).append(',')
+					.append(snap.worldSwitcherHeight).append(']');
+			}
+			b.append(",\"rows\":[");
+			boolean firstRow = true;
+			for (WorldRow row : snap.worldRows)
+			{
+				if (!firstRow)
+				{
+					b.append(',');
+				}
+				firstRow = false;
+				b.append("{\"world\":").append(row.world)
+					.append(",\"bounds\":[").append(row.x).append(',')
+					.append(row.y).append(',').append(row.width).append(',')
+					.append(row.height).append("],\"safe\":")
+					.append(row.safe).append('}');
+			}
+			b.append("]}");
+		}
 		b.append(",\"canvas\":{\"w\":").append(snap.canvasW)
 			.append(",\"h\":").append(snap.canvasH)
 			.append(",\"resized\":").append(snap.resized)
@@ -1914,6 +2156,7 @@ public class TargetLensPlugin extends Plugin
 		b.append(",\"plane\":").append(p.plane);
 		b.append(",\"hp\":").append(p.healthRatio);
 		b.append(",\"hps\":").append(p.healthScale);
+		b.append(",\"dead\":").append(p.dead);
 		b.append(",\"targeting\":").append(p.targeting);
 		b.append(",\"anim\":").append(p.animation);
 		appendBoxField(b, "hull", p.hasHull, p.hullX, p.hullY, p.hullW, p.hullH);

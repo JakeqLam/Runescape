@@ -401,12 +401,34 @@ class HumanMouse:
         speed: float = 1.0,
         guard_interval: float = 0.05,
         policy: AntibanPolicy | None = None,
+        on_move: Callable[[int, int], None] | None = None,
+        on_move_complete: Callable[[float, str], None] | None = None,
     ) -> None:
         self.guard: Guard = guard or (lambda: True)
         self.rng = rng or random.Random()
         self.speed = float(speed)
         self._guard_interval = max(0.0, float(guard_interval))
         self.policy = policy or AntibanPolicy()
+        self.on_move = on_move
+        self.on_move_complete = on_move_complete
+
+    def _notify_position(self, x: float, y: float) -> None:
+        callback = self.on_move
+        if callback is None:
+            return
+        try:
+            callback(round(x), round(y))
+        except Exception:  # noqa: BLE001, S110 - feedback must not break input
+            pass
+
+    def _notify_complete(self, distance: float, kind: str) -> None:
+        callback = self.on_move_complete
+        if callback is None:
+            return
+        try:
+            callback(float(distance), str(kind))
+        except Exception:  # noqa: BLE001, S110 - feedback must not break input
+            pass
 
     # ------------------------------------------------------------------ moving
     def move_to(
@@ -416,6 +438,7 @@ class HumanMouse:
         *,
         speed: float | None = None,
         pause_chance: float = 0.12,
+        kind: str = "move",
     ) -> bool:
         """Move the cursor to ``(x, y)``.  Returns False if the guard aborted."""
         if not self.guard():
@@ -450,6 +473,7 @@ class HumanMouse:
                     return False
                 last_guard = now
             wininput.move_absolute(round(px), round(py))
+            self._notify_position(px, py)
             if pause_at is not None and index == pause_at and pause_for > 0:
                 deadline = time.perf_counter() + pause_for
                 while time.perf_counter() < deadline:
@@ -466,6 +490,8 @@ class HumanMouse:
             if not self.guard():
                 return False
             wininput.move_absolute(x, y)
+            self._notify_position(x, y)
+        self._notify_complete(distance, kind)
         return True
 
     # ------------------------------------------------------------- camera
@@ -479,6 +505,7 @@ class HumanMouse:
         if not self.guard():
             return False
         wininput.move_absolute(x, y)
+        self._notify_position(x, y)
         time.sleep(self.rng.uniform(0.04, 0.09))
         if not self.guard():
             return False
@@ -500,6 +527,7 @@ class HumanMouse:
                             return False
                         time.sleep(min(0.012, max(0.0, deadline - time.perf_counter())))
                     wininput.move_absolute(round(x + dx * pos), round(y + dy * pos))
+                    self._notify_position(x + dx * pos, y + dy * pos)
                 time.sleep(self.rng.uniform(0.015, 0.04))
             else:
                 time.sleep(self.rng.uniform(0.03, 0.06))
@@ -536,7 +564,10 @@ class HumanMouse:
         """Jump to ``(x, y)`` and click immediately (for context-menu rows)."""
         if not self.guard():
             return False
+        start = wininput.cursor_pos()
         wininput.move_absolute(int(x), int(y))
+        self._notify_position(x, y)
+        self._notify_complete(math.hypot(x - start[0], y - start[1]), "move")
         time.sleep(0.005)
         if not self.guard():
             return False
@@ -566,9 +597,11 @@ class HumanMouse:
             time.sleep(self.rng.uniform(0.05, 0.15))
             if self.guard():
                 cx, cy = wininput.cursor_pos()
-                wininput.move_absolute(
-                    cx + self.rng.randint(-6, 6), cy + self.rng.randint(-4, 4)
-                )
+                nx = cx + self.rng.randint(-6, 6)
+                ny = cy + self.rng.randint(-4, 4)
+                wininput.move_absolute(nx, ny)
+                self._notify_position(nx, ny)
+                self._notify_complete(math.hypot(nx - cx, ny - cy), "drift")
         return True
 
     def drift(self, radius: int = 12) -> bool:
@@ -581,6 +614,7 @@ class HumanMouse:
             cy + self.rng.randint(-radius, radius),
             speed=0.55,
             pause_chance=0.0,
+            kind="drift",
         )
 
     def hover(self, x: int, y: int, *, speed: float | None = None) -> bool:
@@ -695,3 +729,32 @@ class LongBreakScheduler:
         length = max(1.0, range_break_minutes(*self.for_range, self.rng)) * 60.0
         self.next_at = current + length + self._next_interval_seconds()
         return length
+
+
+class WorldHopScheduler:
+    """Fixed-interval timer for periodic world hopping (0 minutes = off)."""
+
+    def __init__(self, interval_minutes: float = 0.0, now: float | None = None) -> None:
+        try:
+            minutes = float(interval_minutes)
+        except (TypeError, ValueError):
+            minutes = 0.0
+        minutes = max(0.0, minutes)
+        self.interval_seconds = minutes * 60.0
+        self.enabled = self.interval_seconds > 0.0
+        start = time.monotonic() if now is None else float(now)
+        self.next_at = start + self.interval_seconds if self.enabled else float("inf")
+
+    def due(self, now: float | None = None) -> bool:
+        if not self.enabled:
+            return False
+        current = time.monotonic() if now is None else float(now)
+        return current >= self.next_at
+
+    def take(self, now: float | None = None) -> float:
+        """Mark the timer due now consumed; return the next interval seconds."""
+        if not self.enabled:
+            return 0.0
+        current = time.monotonic() if now is None else float(now)
+        self.next_at = current + self.interval_seconds
+        return self.interval_seconds

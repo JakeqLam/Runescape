@@ -90,6 +90,26 @@ class FeedPlayer:
     hull: Box | None = None
     targeting_index: int | None = None  # NPC index the player is interacting with
     animation: int = 0
+    dead: bool = False
+    health_ratio: int = -1
+    health_scale: int = -1
+
+
+@dataclass(frozen=True)
+class FeedWorldRow:
+    """One visible row of the in-game world switcher list."""
+
+    world_id: int
+    bounds: Box
+    safe: bool = True
+
+
+@dataclass(frozen=True)
+class FeedWorldUi:
+    """Read-only screen metadata for the logout/world-switcher panel."""
+
+    switcher: Box | None = None
+    rows: tuple[FeedWorldRow, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -269,6 +289,10 @@ class FeedSnapshot:
     skills: tuple[FeedSkill, ...] = ()
     skills_timestamp: float | None = None
     skills_supported: bool = False  # plugin JSON carries the "skills" field
+    world: int = 0  # current OSRS world id reported by the plugin
+    world_candidates: tuple[int, ...] = ()
+    world_ui: FeedWorldUi | None = None
+    world_supported: bool = False  # plugin JSON carries the "world" field
 
     @property
     def age(self) -> float:
@@ -447,6 +471,9 @@ def parse_snapshot(data: object) -> FeedSnapshot | None:
             hull=_box(raw_player.get("hull")),
             targeting_index=targeting_index,
             animation=_int(raw_player.get("anim"), 0),
+            dead=_bool(raw_player.get("dead", False)),
+            health_ratio=_int(raw_player.get("hp"), -1),
+            health_scale=_int(raw_player.get("hps"), -1),
         )
     quest_rows = data.get("quest_npcs")
     objects = _parse_objects(data.get("objects"))
@@ -556,6 +583,42 @@ def parse_snapshot(data: object) -> FeedSnapshot | None:
     raw_skills = data.get("skills")
     skills, skills_timestamp = _parse_skills(raw_skills)
     skills_supported = "skills" in data
+    world = _int(data.get("world"), 0)
+    raw_world_candidates = data.get("world_candidates")
+    world_candidates: tuple[int, ...] = ()
+    if isinstance(raw_world_candidates, (list, tuple)):
+        seen_worlds: set[int] = set()
+        parsed_worlds: list[int] = []
+        for raw_world in raw_world_candidates:
+            world_id = _int(raw_world, 0)
+            if world_id <= 0 or world_id in seen_worlds:
+                continue
+            seen_worlds.add(world_id)
+            parsed_worlds.append(world_id)
+        world_candidates = tuple(parsed_worlds)
+    world_ui: FeedWorldUi | None = None
+    raw_world_ui = data.get("world_ui")
+    if isinstance(raw_world_ui, dict):
+        switcher = _box(raw_world_ui.get("switcher"))
+        rows: list[FeedWorldRow] = []
+        raw_rows = raw_world_ui.get("rows")
+        if isinstance(raw_rows, list):
+            for raw_row in raw_rows:
+                if not isinstance(raw_row, dict):
+                    continue
+                world_id = _int(raw_row.get("world"), 0)
+                bounds = _box(raw_row.get("bounds"))
+                if world_id <= 0 or bounds is None:
+                    continue
+                rows.append(
+                    FeedWorldRow(
+                        world_id=world_id,
+                        bounds=bounds,
+                        safe=_bool(raw_row.get("safe", True)),
+                    )
+                )
+        world_ui = FeedWorldUi(switcher=switcher, rows=tuple(rows))
+    world_supported = "world" in data
     return FeedSnapshot(
         timestamp=float(ts_ms) / 1000.0,
         game_state=str(data.get("game_state", "UNKNOWN")),
@@ -580,6 +643,10 @@ def parse_snapshot(data: object) -> FeedSnapshot | None:
         skills=skills,
         skills_timestamp=skills_timestamp,
         skills_supported=skills_supported,
+        world=world,
+        world_candidates=world_candidates,
+        world_ui=world_ui,
+        world_supported=world_supported,
     )
 
 

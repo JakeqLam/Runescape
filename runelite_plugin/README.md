@@ -32,6 +32,9 @@ ticks, including when the window is covered.
   "version": 1,
   "ts": 1798097573693,
   "game_state": "LOGGED_IN",
+  "world": 301,
+  "world_candidates": [302, 303, 304],
+  "world_ui": null,
   "canvas": {
     "w": 1243, "h": 781,
     "screen_x": 379, "screen_y": 166,
@@ -52,7 +55,8 @@ ticks, including when the window is covered.
   },
   "player": {
     "name": "Qwilogo", "world": [3222, 3219], "plane": 0,
-    "hp": 250, "hps": 255, "targeting": -1, "anim": -1,
+    "hp": 250, "hps": 255, "dead": false,
+    "targeting": -1, "anim": -1,
     "hull": [620, 360, 25, 55],
     "tile": [632, 430], "hit": [632, 388], "screen_hit": [1274, 612]
   },
@@ -101,7 +105,14 @@ ticks, including when the window is covered.
   desktop pixels through the canvas's `getLocationOnScreen()` (what the bot
   posts/clicks).
 - `game_state` is the RuneLite `GameState` name; the bot only trusts
-  `LOGGED_IN`. `ts` is wall-clock milliseconds.
+  `LOGGED_IN`. `ts` is wall-clock milliseconds. `world` is
+  `client.getWorld()`; `world_candidates` lists normal (no special
+  `WorldType`) worlds refreshed at ~1 Hz; `world_ui` is read-only widget
+  metadata while the logout panel is open: `{"switcher": [x,y,w,h] | null,
+  "rows": [{"world": 301, "bounds": [x,y,w,h], "safe": true}, ...]}` in
+  logical game-canvas coordinates. `player.dead` mirrors `Player.isDead()`
+  (used by the death failsafe). Older feeds without these fields stay
+  backward-compatible (`world_supported=false`).
 - `canvas.resized` mirrors `client.isResized()` (`false` for fixed mode,
   `true` for resizable); informational layout metadata.
 - `canvas.camera_*` are raw client camera values (14-bit angle: 16384 units

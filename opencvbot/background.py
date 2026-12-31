@@ -103,6 +103,8 @@ class BackgroundMouse:
         rng: random.Random | None = None,
         speed: float = 1.0,
         guard_interval: float = 0.05,
+        on_move=None,
+        on_move_complete=None,
     ) -> None:
         win32._require_windows()
         self.hwnd = int(hwnd)
@@ -118,11 +120,31 @@ class BackgroundMouse:
         self.rng = rng or random.Random()
         self.speed = float(speed)
         self._guard_interval = max(0.0, float(guard_interval))
+        self.on_move = on_move
+        self.on_move_complete = on_move_complete
         self._pos = (
             self.canvas_offset[0] + self.canvas_size[0] // 2,
             self.canvas_offset[1] + self.canvas_size[1] // 2,
         )
         self._down = False
+
+    def _notify_position(self, x: float, y: float) -> None:
+        callback = getattr(self, "on_move", None)
+        if callback is None:
+            return
+        try:
+            callback(round(x), round(y))
+        except Exception:  # noqa: BLE001, S110 - feedback must not break input
+            pass
+
+    def _notify_complete(self, distance: float, kind: str) -> None:
+        callback = getattr(self, "on_move_complete", None)
+        if callback is None:
+            return
+        try:
+            callback(float(distance), str(kind))
+        except Exception:  # noqa: BLE001, S110 - feedback must not break input
+            pass
 
     # ------------------------------------------------------------------ helpers
     def refresh_geometry(self) -> bool:
@@ -199,6 +221,7 @@ class BackgroundMouse:
         *,
         speed: float | None = None,
         pause_chance: float = 0.12,
+        kind: str = "move",
     ) -> bool:
         """Send a human trajectory to frame position ``(x, y)`` via posted moves.
 
@@ -234,15 +257,18 @@ class BackgroundMouse:
                     return False
                 last_guard = now
             self._post(WM_MOUSEMOVE, 0, px, py)
+            self._notify_position(px, py)
             elapsed += max(0.0, float(sleep_for))
             if pause_at is not None and index == pause_at and pause_for > 0:
                 elapsed += pause_for
             _wait_until(start_time + elapsed)
         self._post(WM_MOUSEMOVE, 0, x, y)
+        self._notify_position(x, y)
+        self._notify_complete(distance, kind)
         return True
 
     def hover(self, x: int, y: int, *, speed: float | None = None) -> bool:
-        return self.move_to(x, y, speed=speed, pause_chance=0.0)
+        return self.move_to(x, y, speed=speed, pause_chance=0.0, kind="move")
 
     def drift(self, radius: int = 12) -> bool:
         if not self.guard():
@@ -253,6 +279,7 @@ class BackgroundMouse:
             cy + self.rng.randint(-radius, radius),
             speed=0.55,
             pause_chance=0.0,
+            kind="drift",
         )
 
     def _cursor_on_canvas(self) -> bool:
@@ -294,6 +321,7 @@ class BackgroundMouse:
         steps = max(10, min(120, round(duration / 0.008)))
         if not self._post(WM_MOUSEMOVE, 0, cx, cy):
             return False
+        self._notify_position(cx, cy)
         time.sleep(self.rng.uniform(0.02, 0.04))
         if not self.guard() or self._cursor_on_canvas():
             return False
@@ -317,11 +345,13 @@ class BackgroundMouse:
                 aborted = True
                 break
             self._post(WM_MOUSEMOVE, MK_MBUTTON, last_x, last_y)
+            self._notify_position(last_x, last_y)
         if aborted:
             self._post(WM_MBUTTONUP, 0, last_x, last_y)
             return False
         _wait_until(start + duration + self.rng.uniform(0.015, 0.04))
         self._post(WM_MBUTTONUP, 0, cx + dx, cy + dy)
+        self._notify_position(cx + dx, cy + dy)
         return True
 
     def rotate_camera(
@@ -407,7 +437,10 @@ class BackgroundMouse:
         if not self.guard():
             return False
         down, up, flag = _BUTTONS[button]
+        start = self._pos
         self._post(WM_MOUSEMOVE, 0, x, y)
+        self._notify_position(x, y)
+        self._notify_complete(math.hypot(x - start[0], y - start[1]), "move")
         self._post(down, flag, x, y)
         _wait_until(time.perf_counter() + self.rng.uniform(*hold))
         self._post(up, 0, x, y)
@@ -432,10 +465,9 @@ class BackgroundMouse:
         if drift and self.rng.random() < 0.4 and self.guard():
             _wait_until(time.perf_counter() + self.rng.uniform(0.05, 0.15))
             cx, cy = self._pos
-            self._post(
-                WM_MOUSEMOVE,
-                0,
-                cx + self.rng.randint(-6, 6),
-                cy + self.rng.randint(-4, 4),
-            )
+            nx = cx + self.rng.randint(-6, 6)
+            ny = cy + self.rng.randint(-4, 4)
+            self._post(WM_MOUSEMOVE, 0, nx, ny)
+            self._notify_position(nx, ny)
+            self._notify_complete(math.hypot(nx - cx, ny - cy), "drift")
         return True

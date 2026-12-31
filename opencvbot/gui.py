@@ -1973,6 +1973,55 @@ class BotApp(RuntimeControllerMixin):
             font=(UI_FONT, 9),
         ).pack(side="left")
 
+        self.world_hop_after_break_var = tk.BooleanVar(
+            value=_run_bool("world_hop_after_break", False)
+        )
+        self.world_hop_timer_var = tk.StringVar(value=_run_text("world_hop_timer", "0"))
+        hop_title = tk.Frame(parent, bg=PANEL)
+        hop_title.pack(fill="x", pady=(10, 0))
+        tk.Label(
+            hop_title,
+            text="World hopping",
+            bg=PANEL,
+            fg=MUTED,
+            font=(UI_FONT, 9, "bold"),
+        ).pack(side="left")
+        _info_button(
+            hop_title,
+            lambda: self._show_help(
+                "World hopping",
+                "Optionally hop to a different safe world after each scheduled "
+                "long break and/or on a fixed timer (minutes, 0 = off). The bot "
+                "uses the in-game logout panel world switcher and waits for "
+                "combat/logout delay before hopping. Requires the updated "
+                "Target Lens plugin jar (restart RuneLite after updating).",
+            ),
+            bg=PANEL,
+        ).pack(side="left", padx=(4, 0))
+        ttk.Checkbutton(
+            parent,
+            text="Hop to a new world after each scheduled break",
+            variable=self.world_hop_after_break_var,
+            command=self._save_settings,
+        ).pack(anchor="w", pady=(4, 0))
+        hop_row = tk.Frame(parent, bg=PANEL)
+        hop_row.pack(fill="x", pady=(4, 0))
+        tk.Label(
+            hop_row,
+            text="Hop timer: every",
+            bg=PANEL,
+            fg=FG,
+            font=(UI_FONT, 9),
+        ).pack(side="left")
+        self._entry(hop_row, self.world_hop_timer_var, 5).pack(side="left", padx=(4, 2))
+        tk.Label(
+            hop_row,
+            text="min (0 = off)",
+            bg=PANEL,
+            fg=MUTED,
+            font=(UI_FONT, 9),
+        ).pack(side="left")
+
         self.idle_after_var = tk.StringVar(value=_run_text("idle_after", "4"))
         self.idle_for_var = tk.StringVar(value=_run_text("idle_for", "15"))
         idle_title = tk.Frame(parent, bg=PANEL)

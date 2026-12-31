@@ -27,7 +27,7 @@ import time
 from typing import Any
 
 from opencvbot import win32
-from opencvbot.antiban import BreakScheduler, LongBreakScheduler
+from opencvbot.antiban import BreakScheduler, LongBreakScheduler, WorldHopScheduler
 from opencvbot.bots.base import (
     BotRunContext,
     BotSpec,
@@ -541,6 +541,7 @@ class _FishingRunner(WorldToolRunner):
             break_for_range=ctx.break_for_range,
         )
         short_breaks = BreakScheduler(ctx.rng, ctx.policy)
+        world_hops = WorldHopScheduler(ctx.world_hop_timer_minutes)
         if self.bank_when_full:
             self.log(
                 "banking: automatic nearest-bank trip when the inventory is full "
@@ -567,6 +568,21 @@ class _FishingRunner(WorldToolRunner):
                 break
             if ctx.max_actions and self.tally.actions >= ctx.max_actions:
                 break
+            if world_hops.due():
+                hop_snapshot = self.feed.read()
+                if ctx.check_death(hop_snapshot):
+                    break
+                world_hops.take()
+                self.log(
+                    f"world hop timer: hopping to a new world "
+                    f"(every {ctx.world_hop_timer_minutes:g} min)"
+                )
+                if ctx.world_hop(feed=self.feed) is None:
+                    self.log("world hop failed - continuing on current world")
+                self.selected_index = None
+                self.awaiting_index = None
+                self.next_cast_at = time.monotonic() + self.rng.uniform(0.4, 0.9)
+                continue
             if long_breaks.due():
                 length = long_breaks.take()
                 self.tally.bump("breaks")
@@ -580,6 +596,14 @@ class _FishingRunner(WorldToolRunner):
                 if not ctx.long_break(length, feed=self.feed):
                     break
                 self.log("break finished - resuming")
+                if ctx.world_hop_after_break:
+                    self.log("world hop: hopping to a new world after break")
+                    if ctx.world_hop(feed=self.feed) is not None:
+                        world_hops.take()
+                    else:
+                        self.log(
+                            "world hop after break failed - continuing on current world"
+                        )
                 self.selected_index = None
                 self.awaiting_index = None
                 self.next_cast_at = time.monotonic() + self.rng.uniform(0.4, 0.9)
@@ -593,6 +617,8 @@ class _FishingRunner(WorldToolRunner):
                 continue
 
             snapshot = self.feed.read()
+            if ctx.check_death(snapshot):
+                break
             if snapshot is None:
                 self._log_throttled(
                     "no_feed",

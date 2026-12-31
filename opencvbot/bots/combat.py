@@ -169,6 +169,11 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> BotStats:
                 timer=ctx.timer,
                 target_feed=ctx.feed,
                 progress_callback=ctx.record_progress,
+                world_hop_after_break=ctx.world_hop_after_break,
+                world_hop_every_minutes=ctx.world_hop_timer_minutes,
+                death_failsafe=ctx.death_failsafe(),
+                mouse_position=ctx.mouse_position,
+                mouse_activity=ctx.mouse_moved,
             )
             return bot.run(
                 duration=ctx.duration or None,

@@ -672,3 +672,41 @@ def test_modern_skill_feed_observations_baseline_final_stale_and_player_reset() 
     # Last-known values are still retained, but marked stale by the feed health.
     assert old["attack"]["xp"] == 2000
     assert old["attack"]["session_start_xp"] == 2000
+
+
+def test_world_hop_settings_defaults_persist_and_validate(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("OPENCVBOT_DATA", str(tmp_path))
+    try:
+        root = tk.Tk()
+    except tk.TclError as exc:  # pragma: no cover - headless CI
+        pytest.skip(f"no display available: {exc}")
+    root.withdraw()
+    try:
+        from opencvbot.gui import BotApp
+
+        app = BotApp(root)
+        assert app._parse_world_hop_settings() == (False, 0.0)
+        assert bool(app.world_hop_after_break_var.get()) is False
+        assert app.world_hop_timer_var.get() == "0"
+        app.world_hop_after_break_var.set(True)
+        app.world_hop_timer_var.set("45")
+        assert app._parse_world_hop_settings() == (True, 45.0)
+        app._save_settings()
+        saved = json.loads((tmp_path / "gui_settings.json").read_text(encoding="utf-8"))
+        assert saved["run"]["world_hop_after_break"] is True
+        assert saved["run"]["world_hop_timer"] == "45"
+
+        # Invalid negative timers are rejected without saving/starting.
+        errors: list[tuple[str, str]] = []
+        monkeypatch.setattr(
+            "opencvbot.gui_runtime.messagebox.showerror",
+            lambda title, message: errors.append((title, message)),
+        )
+        app.world_hop_timer_var.set("-1")
+        assert app._parse_world_hop_settings() is None
+        assert errors and ">= 0" in errors[-1][1]
+        app.telemetry.close(final_state="closed")
+    finally:
+        root.destroy()

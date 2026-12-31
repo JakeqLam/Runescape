@@ -715,3 +715,72 @@ def test_logout_login_break_helper_uses_full_cycle_and_closes_capture() -> None:
     assert ok is True
     assert slept == [30.0]
     assert capture.closed is True
+
+
+def test_world_hop_clicks_logout_switcher_and_safe_world_row() -> None:
+    from dataclasses import replace
+
+    from opencvbot.plugin_feed import FeedWorldRow, FeedWorldUi
+
+    class HopFeed:
+        def __init__(self) -> None:
+            self.snapshot = FeedSnapshot(
+                timestamp=time.time(),
+                game_state="LOGGED_IN",
+                canvas_w=CANVAS,
+                canvas_h=HEIGHT,
+                canvas_screen=ORIGIN,
+                player=FeedPlayer(name="Test"),
+                world=301,
+                world_candidates=(302, 303),
+                world_ui=FeedWorldUi(switcher=(100, 100, 40, 20), rows=()),
+                world_supported=True,
+                read_at=time.monotonic(),
+            )
+
+        def read(self):
+            return self.snapshot
+
+    class HopMouse(FakeMouse):
+        def __init__(self, feed: HopFeed) -> None:
+            super().__init__()
+            self.feed = feed
+
+        def click(self, x: int, y: int) -> bool:
+            ok = super().click(x, y)
+            if len(self.clicks) == 2:
+                self.feed.snapshot = replace(
+                    self.feed.snapshot,
+                    world_ui=FeedWorldUi(
+                        switcher=(100, 100, 40, 20),
+                        rows=(
+                            FeedWorldRow(301, (1, 1, 50, 18), True),
+                            FeedWorldRow(320, (1, 21, 50, 18), False),
+                            FeedWorldRow(303, (1, 61, 50, 18), True),
+                            FeedWorldRow(302, (120, 200, 80, 20), True),
+                        ),
+                    ),
+                )
+            elif len(self.clicks) == 3:
+                self.feed.snapshot = replace(self.feed.snapshot, world=302)
+            return ok
+
+    feed = HopFeed()
+    mouse = HopMouse(feed)
+    logs: list[str] = []
+    handler = LoginHandler(
+        123,
+        mouse=mouse,
+        background=True,
+        feed=feed,
+        capture=FakeCapture(["in_game", "logout_panel"]),
+        guard=lambda: True,
+        clock=time.monotonic,
+        sleep=lambda _s: None,
+    )
+    assert handler.world_hop(log=logs.append) == 302
+    # 1) open logout panel via door; 2) world switcher button centre;
+    # 3) row 302 (world_candidates preferred over 303, 320 unsafe skipped).
+    assert mouse.clicks == [(688, 545), (164, 171), (204, 271)]
+    assert any("world hop: clicking world 302" in line for line in logs)
+    assert any("now on world 302" in line for line in logs)

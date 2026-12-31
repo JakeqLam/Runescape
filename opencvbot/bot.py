@@ -67,6 +67,7 @@ from opencvbot.antiban import (
     HumanMouse,
     LongBreakScheduler,
     RunTimer,
+    WorldHopScheduler,
 )
 from opencvbot.background import BackgroundMouse
 from opencvbot.banking import (
@@ -269,6 +270,11 @@ class GoblinBot:
         break_for_range: tuple[float, float] = (0.0, 0.0),
         timer: RunTimer | None = None,
         progress_callback: Callable[[str, dict[str, Any]], None] | None = None,
+        world_hop_after_break: bool = False,
+        world_hop_every_minutes: float = 0.0,
+        death_failsafe: Any | None = None,
+        mouse_position: Callable[[int, int], None] | None = None,
+        mouse_activity: Callable[[float, str], None] | None = None,
     ) -> None:
         self.hwnd = int(hwnd)
         self.capture = capture
@@ -294,6 +300,13 @@ class GoblinBot:
             break_after_range=break_after_range,
             break_for_range=break_for_range,
         )
+        self.world_hop_after_break = bool(world_hop_after_break)
+        self.world_hop_every_minutes = max(0.0, float(world_hop_every_minutes))
+        self.world_hops = WorldHopScheduler(self.world_hop_every_minutes)
+        self._death_failsafe = death_failsafe
+        self._mouse_position_cb = mouse_position
+        self._mouse_activity_cb = mouse_activity
+        self._hop_wait_logged = False
         self.log: Logger = logger or (lambda message: None)
         self.layout = layout
         self.stop_key = stop_key
@@ -482,10 +495,45 @@ class GoblinBot:
                 stop_fn=self._stopping,
                 guard=lambda: not self._stopping(),
                 log=self.log,
+                on_move=getattr(self, "_mouse_position_cb", None),
+                on_move_complete=getattr(self, "_mouse_activity_cb", None),
             )
         finally:
             if timer is not None:
                 timer.end_break()
+                timer.end_pause()
+
+    def _check_death(self, snapshot: FeedSnapshot | None) -> bool:
+        """Run the shared one-shot death failsafe if configured."""
+        failsafe = getattr(self, "_death_failsafe", None)
+        return bool(failsafe is not None and failsafe.check(snapshot))
+
+    def _take_world_hop(self) -> int | None:
+        """Hop to a different safe world through the logout panel switcher."""
+        from opencvbot.login import world_hop_window
+
+        timer = getattr(self, "timer", None)
+        if timer is not None:
+            timer.begin_pause()
+        try:
+            return world_hop_window(
+                self.hwnd,
+                log=self.log,
+                background=not self.require_foreground,
+                feed=self.feed,
+                rng=self.rng,
+                policy=self.policy,
+                stop_event=self.stop_event,
+                stop_fn=self._stopping,
+                guard=lambda: not self._stopping(),
+                on_move=getattr(self, "_mouse_position_cb", None),
+                on_move_complete=getattr(self, "_mouse_activity_cb", None),
+            )
+        except Exception as exc:  # noqa: BLE001 - hop failure must not crash
+            self.log(f"world hop failed: {exc}")
+            return None
+        finally:
+            if timer is not None:
                 timer.end_pause()
 
     def _focus_ok(self) -> bool:
@@ -3367,6 +3415,8 @@ class GoblinBot:
                 snapshot = self.feed.read()
                 if snapshot is None or not snapshot.logged_in:
                     break
+                if self._check_death(snapshot):
+                    return
                 by_index = {item.index: item for item in snapshot.npcs}
                 npc = by_index.get(tracked_index)
                 player = snapshot.player
@@ -3496,6 +3546,10 @@ class GoblinBot:
                 return
             if self._stopping():
                 return
+            if getattr(self, "use_plugin_feed", False) and self._check_death(
+                self.feed.read()
+            ):
+                return
             rect = self._refresh_offset()
             if rect is None or not self._focus_ok():
                 return
@@ -3602,6 +3656,8 @@ class GoblinBot:
             verified_before = False
             if follow_feed:
                 fresh_snapshot = self.feed.read()
+                if self._check_death(fresh_snapshot):
+                    return False
                 fresh_npc = (
                     next(
                         (
@@ -3812,11 +3868,13 @@ class GoblinBot:
         self._stop_at = time.monotonic() + float(duration) if duration else 0.0
         self._last_combat_at = 0.0
         self._break_wait_logged = False
+        self._hop_wait_logged = False
         self._kills_since_bank = 0
         self._bank_disabled = False
         self._bank_return_home = None
         self._last_selection_clear = 0.0
         self.breaks = BreakScheduler(self.rng, self.policy)
+        self.world_hops = WorldHopScheduler(self.world_hop_every_minutes)
         idle_scans = 0
         if self.bank_after_kills > 0:
             self.log(
@@ -3916,6 +3974,35 @@ class GoblinBot:
             while not self._stopping():
                 if max_attacks is not None and self.stats.attacks >= int(max_attacks):
                     break
+                if self.use_plugin_feed and self._check_death(self.feed.read()):
+                    break
+                if self.world_hops.due():
+                    hop_snapshot = self.feed.read() if self.use_plugin_feed else None
+                    if self._check_death(hop_snapshot):
+                        break
+                    if self._long_break_blocked(hop_snapshot):
+                        if not getattr(self, "_hop_wait_logged", False):
+                            self._hop_wait_logged = True
+                            self.log(
+                                "world hop timer waiting for combat/logout delay to clear"
+                            )
+                        if not self._sleep(0.25):
+                            break
+                        continue
+                    self._hop_wait_logged = False
+                    self.world_hops.take()
+                    self.log(
+                        f"world hop timer: hopping to a new world "
+                        f"(every {self.world_hop_every_minutes:g} min)"
+                    )
+                    if self._take_world_hop() is None:
+                        self.log("world hop failed - continuing on current world")
+                    else:
+                        self._target_lock_index = None
+                        self._target_lock_fails = 0
+                        self._start_world = None
+                        self._last_combat_at = 0.0
+                    continue
                 if self.long_breaks.due():
                     break_snapshot = self.feed.read() if self.use_plugin_feed else None
                     if self._long_break_blocked(break_snapshot):
@@ -3940,6 +4027,19 @@ class GoblinBot:
                     if not self._take_long_break(length):
                         break
                     self.log("break finished - resuming")
+                    if self.world_hop_after_break:
+                        self.log("world hop: hopping to a new world after break")
+                        if self._take_world_hop() is not None:
+                            self.world_hops.take()
+                            self._target_lock_index = None
+                            self._target_lock_fails = 0
+                            self._start_world = None
+                            self._last_combat_at = 0.0
+                        else:
+                            self.log(
+                                "world hop after break failed - continuing on "
+                                "current world"
+                            )
                     continue
                 if not self._focus_ok():
                     if not self._sleep(0.5):
@@ -3969,6 +4069,8 @@ class GoblinBot:
                 feed_snapshot: FeedSnapshot | None = None
                 if self.use_plugin_feed:
                     feed_snapshot = self.feed.read()
+                    if self._check_death(feed_snapshot):
+                        break
                     feed_active = bool(
                         feed_snapshot is not None and feed_snapshot.logged_in
                     )
