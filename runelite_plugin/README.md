@@ -111,11 +111,13 @@ ticks, including when the window is covered.
   Total, wilderness/PvP/High Risk/Bounty, seasonal/restricted and full worlds)
   from RuneLite's official world list, refreshed in the background every 30 s
   and ordered least-populated first; `world_ui` is read-only widget
-  metadata while the logout panel is open: `{"switcher": [x,y,w,h] | null,
+  metadata while the logout panel/world switcher is open:
+  `{"switcher": [x,y,w,h] | null, "viewport": [x,y,w,h] | null,
   "rows": [{"world": 301, "bounds": [x,y,w,h], "safe": true}, ...]}` in
-  logical game-canvas coordinates. `player.dead` mirrors `Player.isDead()`
-  (used by the death failsafe). Older feeds without these fields stay
-  backward-compatible (`world_supported=false`).
+  logical game-canvas coordinates (`69:10` list rows, `69:17` visible
+  scrolling viewport). `player.dead` mirrors `Player.isDead()` (used by the
+  death failsafe). Older feeds without these fields stay backward-compatible
+  (`world_supported=false`).
 - `canvas.resized` mirrors `client.isResized()` (`false` for fixed mode,
   `true` for resizable); informational layout metadata.
 - `canvas.camera_*` are raw client camera values (14-bit angle: 16384 units

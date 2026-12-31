@@ -270,6 +270,20 @@ class BackgroundMouse:
     def hover(self, x: int, y: int, *, speed: float | None = None) -> bool:
         return self.move_to(x, y, speed=speed, pause_chance=0.0, kind="move")
 
+    def wheel(self, x: int, y: int, delta: int, *, speed: float | None = None) -> bool:
+        """Move onto ``(x, y)`` and post a mouse-wheel notch."""
+        if not self.guard():
+            return False
+        if not self.move_to(x, y, speed=speed, pause_chance=0.0):
+            return False
+        if not self.guard():
+            return False
+        wparam = (int(delta) & 0xFFFF) << 16
+        ok = self._post(WM_MOUSEWHEEL, wparam, int(x), int(y))
+        if ok:
+            self._notify_position(x, y)
+        return bool(ok)
+
     def drift(self, radius: int = 12) -> bool:
         if not self.guard():
             return False

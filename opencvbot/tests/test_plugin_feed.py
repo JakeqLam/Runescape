@@ -1309,6 +1309,7 @@ def test_parse_snapshot_reads_death_and_world_hop_metadata() -> None:
         "world_candidates": [302, 303, 302, -1, "bad"],
         "world_ui": {
             "switcher": [100, 200, 120, 24],
+            "viewport": [560, 240, 160, 192],
             "rows": [
                 {"world": 301, "bounds": [10, 20, 80, 18], "safe": True},
                 {"world": 320, "bounds": [10, 40, 80, 18], "safe": False},
@@ -1338,6 +1339,7 @@ def test_parse_snapshot_reads_death_and_world_hop_metadata() -> None:
     assert snapshot.world_candidates == (302, 303)
     assert snapshot.world_ui is not None
     assert snapshot.world_ui.switcher == (100, 200, 120, 24)
+    assert snapshot.world_ui.viewport == (560, 240, 160, 192)
     assert len(snapshot.world_ui.rows) == 2
     first, second = snapshot.world_ui.rows
     assert (first.world_id, first.bounds, first.safe) == (301, (10, 20, 80, 18), True)

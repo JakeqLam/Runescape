@@ -110,6 +110,7 @@ class FeedWorldUi:
 
     switcher: Box | None = None
     rows: tuple[FeedWorldRow, ...] = ()
+    viewport: Box | None = None  # visible clipped world-list rectangle
 
 
 @dataclass(frozen=True)
@@ -600,6 +601,7 @@ def parse_snapshot(data: object) -> FeedSnapshot | None:
     raw_world_ui = data.get("world_ui")
     if isinstance(raw_world_ui, dict):
         switcher = _box(raw_world_ui.get("switcher"))
+        viewport = _box(raw_world_ui.get("viewport"))
         rows: list[FeedWorldRow] = []
         raw_rows = raw_world_ui.get("rows")
         if isinstance(raw_rows, list):
@@ -617,7 +619,7 @@ def parse_snapshot(data: object) -> FeedSnapshot | None:
                         safe=_bool(raw_row.get("safe", True)),
                     )
                 )
-        world_ui = FeedWorldUi(switcher=switcher, rows=tuple(rows))
+        world_ui = FeedWorldUi(switcher=switcher, rows=tuple(rows), viewport=viewport)
     world_supported = "world" in data
     return FeedSnapshot(
         timestamp=float(ts_ms) / 1000.0,

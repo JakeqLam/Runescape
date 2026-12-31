@@ -285,8 +285,10 @@ are ignored by the bot.
   worlds as safe (excluding members-only, Total Level/Skill Total, wilderness,
   PvP/High Risk/Bounty, Deadman/seasonal/restricted and full worlds); the bot
   picks a different safe world, waits for combat/logout delay, and resumes
-  after the new world's game feed is live. A failed hop is logged and the
-  session continues.
+  after the new world's game feed is live. If no safe world is on the current
+  page it scrolls the world-switcher list with the mouse wheel, ignoring
+  clipped rows, and clicks the in-game `Switch world` confirmation when it
+  appears. A failed hop is logged and the session continues.
 - **Death failsafe:** every bot checks the Target Lens feed for the local
   player being dead (`player.dead`, zero health where the plugin provides it,
   or zero boosted Hitpoints). On death it logs a `DEATH:` line, logs out with

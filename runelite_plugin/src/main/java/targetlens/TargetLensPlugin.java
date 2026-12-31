@@ -120,7 +120,10 @@ public class TargetLensPlugin extends Plugin
 		"skill total", "speedrun", "high risk", "last man", "lms",
 		"hardcore", "seasonal", "tournament", "fresh start", "beta",
 		"legacy", "eoc", "soul wars");
-	private static final Pattern WORLD_ID_PATTERN = Pattern.compile("(?:^|\\D)([3-5]\\d\\d)(?:\\D|$)");
+	private static final int WORLD_SWITCHER_GROUP_ID = 69;
+	private static final int WORLD_SWITCHER_LIST_CHILD_ID = 10;
+	private static final int WORLD_SWITCHER_SCROLL_CHILD_ID = 17;
+	private static final Pattern WORLD_ID_PATTERN = Pattern.compile("([3-6]\\d\\d)");
 	private static final Skill[] SKILL_VALUES = Skill.values();
 
 	@Inject
@@ -332,6 +335,11 @@ public class TargetLensPlugin extends Plugin
 		int worldSwitcherY;
 		int worldSwitcherWidth;
 		int worldSwitcherHeight;
+		boolean hasWorldViewport;
+		int worldViewportX;
+		int worldViewportY;
+		int worldViewportWidth;
+		int worldViewportHeight;
 		List<WorldRow> worldRows = new ArrayList<>();
 		int canvasW;
 		int canvasH;
@@ -1874,7 +1882,30 @@ public class TargetLensPlugin extends Plugin
 					snap.worldSwitcherHeight = rect.height;
 				}
 			}
-			Widget list = client.getWidget(WidgetInfo.WORLD_SWITCHER_LIST);
+			// Modern OSRS groups the real world rows under Worldswitcher LIST
+			// (69:10; scroll container 69:17).  WidgetInfo.WORLD_SWITCHER_LIST
+			// is an outdated alias pointing at the footer button row.
+			Widget list = client.getWidget(
+				WORLD_SWITCHER_GROUP_ID, WORLD_SWITCHER_LIST_CHILD_ID);
+			if (list == null || list.isHidden())
+			{
+				list = client.getWidget(
+					WORLD_SWITCHER_GROUP_ID, WORLD_SWITCHER_SCROLL_CHILD_ID);
+			}
+			Widget scrollArea = client.getWidget(
+				WORLD_SWITCHER_GROUP_ID, WORLD_SWITCHER_SCROLL_CHILD_ID);
+			if (scrollArea != null && !scrollArea.isHidden())
+			{
+				Rectangle clip = scrollArea.getBounds();
+				if (clip != null && clip.width > 0 && clip.height > 0)
+				{
+					snap.hasWorldViewport = true;
+					snap.worldViewportX = clip.x;
+					snap.worldViewportY = clip.y;
+					snap.worldViewportWidth = clip.width;
+					snap.worldViewportHeight = clip.height;
+				}
+			}
 			if (list != null && !list.isHidden())
 			{
 				Map<Integer, WorldRow> rows = new HashMap<>();
@@ -2086,7 +2117,19 @@ public class TargetLensPlugin extends Plugin
 					.append(row.height).append("],\"safe\":")
 					.append(row.safe).append('}');
 			}
-			b.append("]}");
+			b.append("],\"viewport\":");
+			if (!snap.hasWorldViewport)
+			{
+				b.append("null");
+			}
+			else
+			{
+				b.append('[').append(snap.worldViewportX).append(',')
+					.append(snap.worldViewportY).append(',')
+					.append(snap.worldViewportWidth).append(',')
+					.append(snap.worldViewportHeight).append(']');
+			}
+			b.append("}");
 		}
 		b.append(",\"canvas\":{\"w\":").append(snap.canvasW)
 			.append(",\"h\":").append(snap.canvasH)

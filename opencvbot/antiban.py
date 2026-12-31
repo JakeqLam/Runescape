@@ -621,6 +621,18 @@ class HumanMouse:
         """Move onto a target without clicking (used for tooltip probes)."""
         return self.move_to(x, y, speed=speed, pause_chance=0.0)
 
+    def wheel(self, x: int, y: int, delta: int, *, speed: float | None = None) -> bool:
+        """Move onto ``(x, y)`` and scroll the wheel by ``delta`` notches."""
+        if not self.guard():
+            return False
+        if not self.hover(x, y, speed=speed):
+            return False
+        try:
+            wininput.wheel(int(delta))
+        except Exception:  # noqa: BLE001 - input failure must report False
+            return False
+        return self.guard()
+
 
 class BreakScheduler:
     """Schedules idle breaks after random play periods."""
