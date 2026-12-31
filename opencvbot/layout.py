@@ -224,6 +224,36 @@ def inventory_slot_center(
     return int(x), int(y)
 
 
+#: Inventory tab centres measured from live captures.
+#: Fixed - Classic 765x503: 4th (backpack) tab in the top row at (639, 181).
+_FIXED_INVENTORY_TAB_FRACTIONS = (639 / 765, 181 / 503)
+#: Resizable layout: tab row is anchored to the bottom-right side panel; the
+#: 4th (inventory) tab centre is 144 px from the right and 310 px from the
+#: bottom of the canvas (1920x1032 capture -> (1776, 722)).
+_RESIZABLE_INVENTORY_TAB_OFFSET = (144, 310)
+
+
+def inventory_tab_center(
+    canvas_width: int,
+    canvas_height: int,
+    *,
+    layout: str = "auto",
+) -> tuple[int, int]:
+    """Canvas-local centre of the inventory (backpack) side-panel tab."""
+    width = max(1, int(canvas_width))
+    height = max(1, int(canvas_height))
+    resolved = resolve_layout(width, height, layout).name
+    if resolved == "fixed":
+        return (
+            round(_FIXED_INVENTORY_TAB_FRACTIONS[0] * width),
+            round(_FIXED_INVENTORY_TAB_FRACTIONS[1] * height),
+        )
+    return (
+        max(0, width - _RESIZABLE_INVENTORY_TAB_OFFSET[0]),
+        max(0, height - _RESIZABLE_INVENTORY_TAB_OFFSET[1]),
+    )
+
+
 def frame_canvas_rect(
     hwnd: int | None, frame_width: int, frame_height: int
 ) -> tuple[int, int, int, int]:

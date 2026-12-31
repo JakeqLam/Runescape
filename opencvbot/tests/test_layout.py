@@ -164,6 +164,14 @@ def test_inventory_slot_centers_match_fixed_and_resizable_captures() -> None:
         inventory_slot_center(765, 503, 28, layout="fixed")
 
 
+def test_inventory_tab_centers_match_fixed_and_resizable_captures() -> None:
+    from opencvbot.layout import inventory_tab_center
+
+    assert inventory_tab_center(765, 503, layout="fixed") == (639, 181)
+    assert inventory_tab_center(1920, 1032, layout="resizable") == (1776, 722)
+    assert inventory_tab_center(1161, 721, layout="resizable") == (1017, 411)
+
+
 def test_frame_canvas_rect_uses_live_awt_canvas_inside_client(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

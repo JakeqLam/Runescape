@@ -88,6 +88,7 @@ ACTIVITY_NAMES = {
     "woodcutting": "Woodcutting",
     "fishing": "Fishing",
     "travel": "Travel",
+    "questing": "Questing",
     "login": "Login",
     "stopping": "Stopping",
     "idle": "Idle",

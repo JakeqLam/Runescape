@@ -80,6 +80,7 @@ from opencvbot.banking import (
 )
 from opencvbot.camera import (
     CAMERA_PITCH_UNITS_PER_DRAG_PX,
+    THIRD_PERSON_CAMERA_PITCH,
     startup_pitch_target,
 )
 from opencvbot.candidates import Candidate, in_zones
@@ -810,58 +811,59 @@ class GoblinBot:
         return snapshot.camera_yaw
 
     def _rotate_camera_at_start(self) -> bool:
-        """Set a mid-angle (between third-person and top-down) camera pitch.
+        """Set the camera to a ~45 degree player view at startup.
 
-        The OSRS default third-person pitch is 1024 (~22.5 deg) and top-down
-        is 4160 (~91.4 deg); each run targets halfway between them (2592,
-        ~57 deg) with a random +/-5 deg offset (14-bit angle units).  With
-        Target Lens camera telemetry it drags the middle button in closed loop
-        until the pitch is within tolerance; without feed telemetry it drags
-        gently to the minimum pitch clamp and raises to approximately the
-        target angle.  No horizontal turn is made.
+        OSRS pitch 2048 JAU14 is ~45 deg above horizontal looking at the
+        player (1024 is flat first-person-ish, 4096 is straight top-down).
+        With Target Lens camera telemetry this is a closed-loop middle-drag in
+        either direction until the pitch is within tolerance; without telemetry
+        it only drags in the raising direction (never clamps to the flat end).
+        No horizontal turn is made.
         """
         if self._startup_camera_done or not self.rotate_camera_start:
             return False
         target_pitch, offset_deg = startup_pitch_target(self.rng)
         current = self._current_camera_pitch()
         drags = 0
-        final_pitch: int | None = None
+        final_pitch: int | None = current
+        kept_existing = False
         if current is not None:
-            for _attempt in range(4):
-                error = target_pitch - current
-                if abs(error) <= 60:
-                    break
-                pixels = max(
-                    8.0,
-                    min(300.0, abs(error) / CAMERA_PITCH_UNITS_PER_DRAG_PX),
-                )
-                signed = pixels if error > 0 else -pixels
-                if not self._send_camera_tilt(signed):
-                    if drags == 0:
+            if abs(target_pitch - current) <= 60:
+                kept_existing = True
+            else:
+                for _attempt in range(5):
+                    error = target_pitch - current
+                    if abs(error) <= 60:
+                        break
+                    pixels = max(
+                        3.0,
+                        min(300.0, abs(error) / CAMERA_PITCH_UNITS_PER_DRAG_PX),
+                    )
+                    signed = pixels if error > 0 else -pixels
+                    if not self._send_camera_tilt(signed):
+                        if drags == 0:
+                            return False
+                        break
+                    drags += 1
+                    if not self._sleep(self.rng.uniform(0.18, 0.28)):
                         return False
-                    break
-                drags += 1
-                if not self._sleep(self.rng.uniform(0.18, 0.28)):
-                    return False
-                updated = self._current_camera_pitch()
-                if updated is None:
-                    break
-                current = updated
-            final_pitch = current
+                    updated = self._current_camera_pitch()
+                    if updated is None:
+                        break
+                    current = updated
+                final_pitch = current
         else:
-            # No feed camera telemetry: clamp to the minimum pitch, then raise
-            # to approximately the requested mid-angle pitch.
-            if not self._send_camera_tilt(-380.0):
-                return False
-            drags += 1
-            if not self._sleep(self.rng.uniform(0.20, 0.30)):
-                return False
-            up_units = max(1.0, target_pitch - 160.0)
-            pixels = max(
-                8.0,
-                min(300.0, up_units / CAMERA_PITCH_UNITS_PER_DRAG_PX),
+            # No feed camera telemetry: only raise toward the angled view,
+            # never clamp down to the flat first-person end.
+            fallback_pixels = max(
+                3.0,
+                min(
+                    300.0,
+                    (target_pitch - THIRD_PERSON_CAMERA_PITCH)
+                    / CAMERA_PITCH_UNITS_PER_DRAG_PX,
+                ),
             )
-            if not self._send_camera_tilt(pixels):
+            if not self._send_camera_tilt(fallback_pixels):
                 return False
             drags += 1
             if not self._sleep(self.rng.uniform(0.18, 0.28)):
@@ -874,14 +876,19 @@ class GoblinBot:
         self.stats.steers += 1
         how = "real middle-drag" if self.require_foreground else "posted middle-drag"
         offset_text = f"{offset_deg:+.1f} deg"
-        if final_pitch is not None:
+        if kept_existing and final_pitch is not None:
             self.log(
-                f"startup: setting mid-angle camera pitch {final_pitch} "
+                f"startup: camera pitch {final_pitch} already ~45 deg "
+                f"(target {target_pitch}, {offset_text} offset) - keeping it"
+            )
+        elif final_pitch is not None:
+            self.log(
+                f"startup: setting ~45 deg camera pitch {final_pitch} "
                 f"(target {target_pitch}, {offset_text} offset, {how})"
             )
         else:
             self.log(
-                f"startup: setting mid-angle camera pitch ~{target_pitch} "
+                f"startup: setting ~45 deg camera ~{target_pitch} "
                 f"({offset_text} offset, {how})"
             )
         return True

@@ -67,6 +67,7 @@ def test_gui_can_switch_between_bots_and_back(tmp_path, monkeypatch) -> None:
             "woodcutting",
             "fishing",
             "travel",
+            "questing",
         ]
         # Single dashboard shell: header, timer row, state strip, XP card,
         # bottom workspace, right configuration column, lifecycle footer.
@@ -156,6 +157,12 @@ def test_gui_can_switch_between_bots_and_back(tmp_path, monkeypatch) -> None:
         app._back_to_main()
         app._select_bot(app.specs[3])
         assert {"route", "repeat"} <= set(app.option_vars)
+        app._back_to_main()
+        app._select_bot(app.specs[4])
+        assert app._activity_var.get() == "Questing"
+        assert app.specs[4].antiban_details
+        assert "quest" in set(app.option_vars)
+        assert app.option_vars["quest"].get() == "Romeo & Juliet"
         app._back_to_main()
         app.telemetry.close(final_state="closed")
     finally:

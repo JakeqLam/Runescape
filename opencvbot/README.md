@@ -1,14 +1,15 @@
 # opencvbot — OpenCV OSRS bot suite
 
-Tkinter control panel + four selectable bots built on live Target Lens telemetry,
+Tkinter control panel + five selectable bots built on live Target Lens telemetry,
 humanised mouse input and optional hover-tooltip verification from RuneLite.
 
 | Bot | What it does |
 | --- | --- |
 | **Combat Fighter** | Picks monsters from the Target Lens feed/lens boxes (or screen CV fallback), hover-verifies the tooltip, confirms the attack, tracks the kill by NPC index, and loots drops from the OSRS Wiki loot database via the Target Lens item lens. |
-| **Woodcutting** | Uses Target Lens tree objects when available and clicks each tree's exported hit point directly (sticky target until depleted, fresh feed re-check before every click), or falls back to foliage colour detection + `Chop down Oak tree` / `Chop down Tree` tooltip verification. When the inventory is full it banks at the nearest walkable bank like the fishing bot (deposits everything, finds and clicks the axe icon in the bank grid to withdraw it, walks back). Startup mid-angle camera like combat/fishing. |
+| **Woodcutting** | Uses Target Lens tree objects when available and clicks each tree's exported hit point directly (sticky target until depleted, fresh feed re-check before every click), or falls back to foliage colour detection + `Chop down Oak tree` / `Chop down Tree` tooltip verification. When the inventory is full it banks at the nearest walkable bank like the fishing bot (deposits everything, finds and clicks the axe icon in the bank grid to withdraw it, walks back). Startup ~45° camera like combat/fishing. |
 | **Fishing** | Fishes any reachable visible Target Lens fishing spot (all spot/action types, optional action filter), confirms casts, follows moved spots, and banks at the nearest walkable bank when the inventory fills — including gate/door pathing, deposit and the return walk. |
 | **Travel** | Replays a recorded **route** between cities: minimap clicks stored relative to the minimap centre + screen clicks for doors/obstacles, with humanised timing. |
+| **Questing** | Clean-room WaspQuests-style sequential quest state machine for **Tutorial Island**, **Ernest the Chicken** and **Romeo & Juliet**: typed steps (walk, talk, clicked dialogue options, NPC/object interaction, loot, combine/use items) with independent completion predicates and bounded retries. Uses Target Lens player/inventory/quest NPC/object/ground-item/menu telemetry and humanised mouse clicks only (no keybinds). |
 
 > **Use at your own risk.** Automation violates Jagex's rules and can get your
 > account banned. Breaks, PlayerSense and humanised movement only reduce obvious
@@ -36,7 +37,7 @@ powershell -ExecutionPolicy Bypass -File opencvbot\build_exe.ps1
 ```
 
 The game must be logged in and RuneLite visible (not minimised). The rebuilt
-one-file exe is `dist\OSRS OpenCV Bot.exe` (~67.8 MB, windowed, no console).
+one-file exe is `dist\OSRS OpenCV Bot.exe` (~68.2 MB, windowed, no console).
 
 ## Target Lens plugin integration
 
@@ -60,12 +61,87 @@ JSON schema, overlay colors, reachability and launcher details.
 
 When the plugin feed is fresh, the bot uses it as the primary source; if the
 file is missing, stale or malformed it falls back to the screen-only
-minimap/motion/colour detector. The feed also carries the open right-click
-`menu` export and the collision reachability bit grid (`reach`) used by the
-dynamic bank walker. The plugin's overlay draws enemy boxes cyan
+minimap/motion/colour detector (the Questing bot has no screen-CV fallback and
+stops with the standard Target Lens inactive warning). The feed also carries
+the open right-click `menu` export, the `inventory` item/slot export and the
+collision reachability bit grid (`reach`) used by the dynamic bank walker.
+For the Questing bot the updated Target Lens jar additionally exports
+`quest_npcs` (generic talkable NPCs) and `quest_objects` (interactable
+objects such as bookcases, levers, ladders, stairs, ranges, anvils and
+bushes) regardless of the overlay checkboxes; the overlay never draws them.
+The plugin's overlay draws enemy boxes cyan
 (orange when targeting you) with a `+` crosshair; **Draw target boxes** must stay
 on for lens-box vision. Unreachable entries are shown in magenta with an X and
 are ignored by the bot.
+
+## Questing (`questing/` + `bots/questing.py`)
+
+- **Sequential step engine:** `opencvbot/questing/engine.py` implements a
+  clean-room WaspQuests-style state machine: an ordered tuple of typed
+  `QuestStep`s (`TALK`, `CONVERSATION`, `INTERACT_NPC`, `INTERACT_OBJECT`,
+  `WALK`, `WAIT`, `CUTSCENE`, `CLICK_ITEM`, `COMBINE`, `USE_ON_OBJECT`,
+  `USE_ON_NPC`, `LOOT`, `CUSTOM`). Each step has an optional independent
+  completion predicate (`item:`, `not_item:`, `pos:`, `plane:`, `dialogue`,
+  `not_dialogue`, `reward`, or Python callable), a timeout, `max_attempts`
+  (`> 5` attempts abort unless the step is `optional`) and per-step retries.
+  A predicate that is already true skips the action, so partially completed
+  quests can be resumed. WaspScripts-style **ahead detection** looks up to six
+  steps forward for a positive observable state (`item:`, `pos:`, `reward`)
+  and skips intervening unverified conversations/doors/waits as `ahead`,
+  stopping at the first unmet observable step; ephemeral dialogue/plane/
+  `not_item:` predicates are excluded so they cannot skip steps prematurely.
+  WALK steps carry automatic `pos:` predicates and conversations verify
+  `not_dialogue` (or their reward item). A final `reward` predicate abstains
+  (reported as `completed_unverified`) when no reward notice is verified.
+- **Live environment:** `opencvbot/questing/live.py` drives the engine over
+  the Target Lens feed and the humanised mouse backend (wrapped by
+  `viewport.wrap_for_canvas`, so Stretched Mode/DPI/resizable coordinates are
+  logical-canvas based). NPC/object clicks use fresh `screen_hit`/`hit` points
+  with reachability and plane checks and right-click menu rows for non-primary
+  actions; already-open doors (Close action) are left open, and visible
+  targets/items are clicked directly instead of walking to a possibly stale
+  script coordinate first. Door `Open` steps count as done once the click is
+  sent (clicking a door may walk the character through and auto-close it; the
+  following WALK verifies arrival), rather than waiting for a Close state that
+  would make the bot bounce back and forth through the door. Ground items
+  use the exported `Take <item>` menu row. Inventory items are clicked on the
+  measured backpack slots after a mouse click on the inventory tab (never a
+  keybind). Long walks reuse `webwalk.walk_to` (doors/gates handled) and short
+  moves/repositioning use canvas-anchored minimap clicks (the resizable
+  minimap center is 83 px from the canvas top/right; passing the canvas bounds
+  avoids the old ~27 px offset that clicked the wrong minimap area). A stalled
+  minimap walk clicks a nearby closed door and waits for the character to
+  reach/open it before sending another click. Dialogue options and
+  Continue prompts are located from the blue option rows in the captured
+  chatbox and clicked with the mouse (no Space/Enter keybinds). The updated
+  Target Lens jar also exports visible widget text/bounds (`widgets`, cached
+  at 5 Hz): dialogue groups 231 (NPC text), 217 (player text), 219 (option
+  rows) and 193 (sprite/continue text) are preferred, so options/Continue are
+  clicked at exact widget bounds and `widget_text:<substring>` can verify
+  tutorial/dialogue state; the blue-pixel detector is only the fallback for
+  older jars (lower 65% of the panel so top blue title text such as the
+  Tutorial Island "Moving on" hint is not treated as a clickable option).
+- **Bundled quest scripts:** `opencvbot/questing/definitions.py` encodes
+  clean-room OSRS Wiki walkthroughs for **Tutorial Island** (Gielinor Guide ->
+  Survival Expert -> Master Chef -> Quest Guide -> Mining/Smithing/Combat ->
+  Bank/Account Guide -> Chapel -> Magic Instructor), **Ernest the Chicken**
+  (Veronica, Draynor Manor items, full B/A/D/B/A/E/F/C/E basement lever/door
+  sequence, oil can, spade/compost key, fountain pressure gauge, rubber tube,
+  Professor Oddenstein) and **Romeo & Juliet** (Varrock Square Romeo, Leptoc
+  mansion stairs/Juliet, Father Lawrence, cadava bushes, Apothecary, potion
+  handoff and final Romeo dialogue). The Questing Bot tab exposes a `Quest`
+  dropdown (default `Romeo & Juliet`); the Antiban tab keeps the shared
+  PlayerSense/short-pause/break controls.
+- **Requirements/limitations:** needs the rebuilt Target Lens jar (with
+  `quest_npcs`/`quest_objects` and `inventory.items`) and RuneLite restarted
+  after `build.ps1 -Install`; ground-item pickup requires **Show ground items**
+  (default on). Dialogue choices are selected by their 1-based option row, as
+  in WaspQuests, so quests whose option order changes with prior quest history
+  (for example the Apothecary) may need the script's `options` adjusted. Live
+  target availability always comes from the game feed; quest coordinate/name
+  drift after an OSRS update is logged by the failing step id as a retry/abort
+  rather than silently skipped. As with every bot here, automation violates
+  Jagex's rules and no setup makes botting safe.
 
 ## Combat Fighter (`bot.py` + `bots/combat.py`)
 
@@ -229,15 +305,15 @@ are ignored by the bot.
   tooltip while the name filter keeps the typed target. Type `any` for any
   attackable monster. Add dedicated hover words with `tools/capture_hover.py
   --at X,Y --name <monster> --auto`.
-- **Startup mid-angle camera:** by default the bot sets the camera pitch
-  halfway between third-person (1024 ? 22.5?) and top-down (4160 ? 91.4?) =
-  **2592 units (~57?)**, with a random **?5?** offset each start (OSRS uses a
-  14-bit angle where 16384 units = 360?). It reads `canvas.camera_pitch` from
-  the Target Lens feed and drags the middle mouse button (real drag in cursor
-  mode, posted drag in background mode) in a closed loop until the pitch is
-  within tolerance; without feed telemetry it clamps to the minimum pitch and
-  raises to approximately the target angle. No horizontal turn is made.
-  Controlled by **Mid-angle camera at startup** (persisted).
+- **Startup 45° player-view camera:** by default the bot sets the camera pitch
+  to **2048 units (~45° above horizontal looking at the player)** with a random
+  **±3°** offset each start (OSRS 14-bit angle where 16384 units = 360°; 1024
+  ≈ 22.5° is flat first-person level, 4096 = top-down). It reads
+  `canvas.camera_pitch` from the Target Lens feed and drags the middle mouse
+  button (real drag in cursor mode, posted drag in background mode) in a closed
+  loop both up/down until the pitch is within tolerance. Without feed telemetry
+  it only drags in the raising direction (never clamps to the flat end). No
+  horizontal turn is made. Controlled by **45° camera at startup** (persisted).
 - **Occasional camera rotation:** the Antiban tab checkbox
   **Occasional camera rotation (left/right arrow keys, up to 180 deg)**
   (on by default) periodically looks around roughly every 1-2.5 minutes while
@@ -494,7 +570,12 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
 - **Chopping and banking:** reaction pause → direct click on the Target Lens
   tree hit point → poll while walking/chopping → next tree when the chosen tree
   is depleted (the feed stops listing a `Chop down` tree once it is a stump).
-  When the Target Lens
+  If the character wanders beyond the start-anchored search radius (or no
+  usable tree is in range while standing away from the start), it web-walks
+  back to the start spot (`woodcutting: walking back to the chopping spot`).
+  A failed bank booth click retries alternate booth hull points and keeps the
+  same bank for the next retry (so a transient booth/open failure does not
+  send the bot to a far-away fallback bank). When the Target Lens
   feed reports a full inventory the bot takes the same dynamic nearest-bank trip
   as fishing: web-walk to the nearest supported ground-floor bank (opening
   gates/doors), click a reachable bank booth, click **Deposit inventory** once,
@@ -505,11 +586,13 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
   in the inventory works, and a failed withdrawal after depositing stops with a
   clear error instead of chopping without the axe. There are no `chop_seconds`
   or `bank_macro` options and no bank macro recorder.
-- **Camera and antiban:** startup sets the same mid-angle pitch as combat and
-  fishing (~57°, random ±5°, toggle **Mid-angle camera at startup**); the
+- **Camera and antiban:** startup sets the same ~45° player-view pitch as combat
+  and fishing (pitch ~2048, random ±3°; toggle **45° camera at startup**); the
   Antiban tab has the same shared controls (input mode, scheduled break ranges,
   idle breaks, opt-in occasional left/right camera rotation when no tree is
-  visible, PlayerSense).
+  visible, PlayerSense). While skilling, the bot also selects the **inventory
+  tab with a mouse click** (start, after banking and periodically ~45-90 s,
+  using the measured fixed/resizable tab coordinates — never a keybind).
 
 ## Fishing (`bots/fishing.py`)
 
@@ -530,10 +613,13 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
   hull; after two consecutive misses the spot is ignored briefly and another is
   chosen, so an occluded/glitched spot cannot cause endless click spam. Counts
   casts and approximate fish caught from inventory growth.
-- **Camera:** startup sets the same mid-angle pitch as the combat bot (~57°,
-  halfway between third-person and top-down, random ±5° offset) via Target Lens
-  `camera_pitch` feedback (toggle **Mid-angle camera at startup**, default on);
-  uses real middle-drag in cursor mode and posted middle-drag in background mode.
+- **Camera:** startup sets the same ~45° player-view pitch as the combat bot
+  (pitch ~2048, random ±3° offset, toggle **45° camera at startup**, default on)
+  via Target Lens `camera_pitch` feedback; uses real middle-drag in cursor mode
+  and posted middle-drag in background mode.
+- **Inventory tab:** while fishing, the bot clicks the inventory tab with the
+  mouse (measured fixed/resizable coordinates, never a keybind) at start, after
+  banking and periodically (~45-90 s) so the backpack stays visible.
 - **Banking when full:** with **Bank at nearest bank when inventory is full**
   enabled (default), uses the same dynamic banking path as combat: nearest
   walkable bank via the web graph (closed gates/doors opened, smooth arrow-key
