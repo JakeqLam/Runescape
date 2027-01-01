@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -19,6 +20,7 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -181,6 +183,8 @@ public class TargetLensPlugin extends Plugin
 	private volatile Set<Integer> cachedSafeWorldSet = Collections.emptySet();
 	private List<LensWidget> cachedWidgets = new ArrayList<>();
 	private long lastWidgetsNs;
+	private Map<String, int[]> cachedTabs = new LinkedHashMap<>();
+	private int[] cachedInventoryBounds;
 	private long lastErrorLogNs;
 	private String lastError = "";
 
@@ -405,6 +409,8 @@ public class TargetLensPlugin extends Plugin
 		List<LensItem> items = new ArrayList<>();
 		LensMenu menu;
 		List<LensWidget> widgets = new ArrayList<>();
+		Map<String, int[]> tabs = new LinkedHashMap<>();
+		int[] inventoryBounds;
 	}
 
 	@Provides
@@ -438,6 +444,8 @@ public class TargetLensPlugin extends Plugin
 		cachedSafeWorldSet = Collections.emptySet();
 		cachedWidgets = new ArrayList<>();
 		lastWidgetsNs = 0L;
+		cachedTabs = new LinkedHashMap<>();
+		cachedInventoryBounds = null;
 		writer = Executors.newSingleThreadScheduledExecutor(r ->
 		{
 			Thread thread = new Thread(r, "target-lens-writer");
@@ -767,6 +775,8 @@ public class TargetLensPlugin extends Plugin
 			try
 			{
 				cachedWidgets = captureWidgets(snap);
+				cachedTabs = captureTabs();
+				cachedInventoryBounds = captureInventoryBounds();
 			}
 			catch (Throwable t)
 			{
@@ -775,7 +785,96 @@ public class TargetLensPlugin extends Plugin
 			lastWidgetsNs = nowNs;
 		}
 		snap.widgets = cachedWidgets;
+		snap.tabs = cachedTabs;
+		snap.inventoryBounds = cachedInventoryBounds;
 		return snap;
+	}
+
+	private int[] captureInventoryBounds()
+	{
+		try
+		{
+			Widget widget = client.getWidget(WidgetInfo.INVENTORY);
+			if (widget != null && !widget.isHidden() && !widget.isSelfHidden())
+			{
+				Rectangle bounds = widget.getBounds();
+				if (bounds != null && bounds.width > 0 && bounds.height > 0)
+				{
+					return new int[]{
+						bounds.x, bounds.y, bounds.width, bounds.height
+					};
+				}
+			}
+		}
+		catch (Throwable ignored)
+		{
+			// inventory widget unavailable
+		}
+		return null;
+	}
+
+	/**
+	 * Export the on-screen bounds of the side-panel tabs (combat/skills/
+	 * quests/inventory/equipment/prayer/magic) read-only so the Questing bot
+	 * can click flashing tutorial tab hints at any resizable/fixed layout.
+	 */
+	private Map<String, int[]> captureTabs()
+	{
+		Map<String, int[]> out = new LinkedHashMap<>();
+		putTab(out, "combat",
+			WidgetInfo.RESIZABLE_VIEWPORT_COMBAT_TAB,
+			WidgetInfo.FIXED_VIEWPORT_COMBAT_TAB);
+		putTab(out, "skills",
+			WidgetInfo.RESIZABLE_VIEWPORT_STATS_TAB,
+			WidgetInfo.FIXED_VIEWPORT_STATS_TAB);
+		putTab(out, "quests",
+			WidgetInfo.RESIZABLE_VIEWPORT_QUESTS_TAB,
+			WidgetInfo.FIXED_VIEWPORT_QUESTS_TAB);
+		putTab(out, "inventory",
+			WidgetInfo.RESIZABLE_VIEWPORT_BOTTOM_LINE_INVENTORY_TAB,
+			WidgetInfo.RESIZABLE_VIEWPORT_INVENTORY_TAB,
+			WidgetInfo.FIXED_VIEWPORT_INVENTORY_TAB);
+		putTab(out, "equipment",
+			WidgetInfo.RESIZABLE_VIEWPORT_EQUIPMENT_TAB,
+			WidgetInfo.FIXED_VIEWPORT_EQUIPMENT_TAB);
+		putTab(out, "prayer",
+			WidgetInfo.RESIZABLE_VIEWPORT_BOTTOM_LINE_PRAYER_TAB,
+			WidgetInfo.RESIZABLE_VIEWPORT_PRAYER_TAB,
+			WidgetInfo.FIXED_VIEWPORT_PRAYER_TAB);
+		putTab(out, "magic",
+			WidgetInfo.RESIZABLE_VIEWPORT_MAGIC_TAB,
+			WidgetInfo.FIXED_VIEWPORT_MAGIC_TAB);
+		putTab(out, "settings",
+			WidgetInfo.RESIZABLE_VIEWPORT_OPTIONS_TAB,
+			WidgetInfo.FIXED_VIEWPORT_OPTIONS_TAB);
+		return out;
+	}
+
+	private void putTab(Map<String, int[]> out, String key, WidgetInfo... candidates)
+	{
+		for (WidgetInfo info : candidates)
+		{
+			try
+			{
+				Widget widget = client.getWidget(info);
+				if (widget == null || widget.isHidden() || widget.isSelfHidden())
+				{
+					continue;
+				}
+				Rectangle bounds = widget.getBounds();
+				if (bounds != null && bounds.width > 0 && bounds.height > 0)
+				{
+					out.put(key, new int[]{
+						bounds.x, bounds.y, bounds.width, bounds.height
+					});
+					return;
+				}
+			}
+			catch (Throwable ignored)
+			{
+				// try next layout variant
+			}
+		}
 	}
 
 	/**
@@ -1492,18 +1591,62 @@ public class TargetLensPlugin extends Plugin
 			{
 				return;
 			}
-			String name = comp.getName();
-			if (name == null)
-			{
-				return;
-			}
-			name = cleanName(name);
+			String rawName = comp.getName();
+			String name = rawName == null ? "" : cleanName(rawName);
+			List<String> actions = collectOps(comp.getOps());
+			// Draynor Manor basement puzzle objects are varbit scenery whose
+			// composition exposes a null name and no ops (the client builds
+			// "Lever A/B/..." and "Door" menu labels dynamically).  Map their
+			// stable object ids so Target Lens can export clickable entries.
 			if (name.isEmpty() || "null".equalsIgnoreCase(name))
 			{
-				return;
+				if ("decor".equals(kind) && id >= 146 && id <= 151)
+				{
+					name = "Lever " + "ABCDEF".charAt(id - 146);
+					if (actions.isEmpty())
+					{
+						actions.add("Pull");
+					}
+				}
+				else if ("game".equals(kind) && id >= 137 && id <= 145)
+				{
+					name = "Door";
+					if (actions.isEmpty())
+					{
+						actions.add("Open");
+					}
+				}
+				else
+				{
+					return;
+				}
 			}
-			List<String> actions = collectOps(comp.getOps());
-			if (actions.isEmpty())
+			String loweredName = name.toLowerCase(Locale.ROOT);
+			boolean pollBooth = loweredName.contains("poll booth");
+			boolean leverScenery = loweredName.contains("lever");
+			boolean doorScenery = loweredName.contains("door");
+			// Some varbit-transformed scenery (the bank poll booth, Ernest's
+			// basement levers/doors) reports empty composition ops even though
+			// the right-click menu offers Use/Pull/Open.  Export them and supply
+			// the known default action so the questing bot can target them.
+			if (pollBooth && actions.isEmpty())
+			{
+				actions.add("Use");
+			}
+			if (leverScenery && actions.isEmpty())
+			{
+				actions.add("Pull");
+			}
+			if (doorScenery && actions.isEmpty())
+			{
+				actions.add("Open");
+			}
+			boolean useOnScenery = "fire".equals(loweredName)
+				|| loweredName.contains("cooking range")
+				|| loweredName.contains("cooking stove")
+				|| pollBooth
+				|| leverScenery;
+			if (actions.isEmpty() && !(questMode && useOnScenery))
 			{
 				return;
 			}
@@ -1575,7 +1718,7 @@ public class TargetLensPlugin extends Plugin
 			// in scan range even if the current camera angle puts them off-screen.
 			// The walker can then route to the correct entrance; once the object is
 			// visible its click point is included on a fresh sample.
-			if (!visibleHit && !navigationObject)
+			if (!visibleHit && !navigationObject && !pollBooth && !leverScenery)
 			{
 				return;
 			}
@@ -2601,7 +2744,31 @@ public class TargetLensPlugin extends Plugin
 				widget.x, widget.y, widget.width, widget.height);
 			b.append('}');
 		}
-		b.append("]}");
+		b.append("]");
+		boolean hasInventoryBounds = snap.inventoryBounds != null
+			&& snap.inventoryBounds.length == 4;
+		appendBoxField(b, "inventory_bounds", hasInventoryBounds,
+			hasInventoryBounds ? snap.inventoryBounds[0] : 0,
+			hasInventoryBounds ? snap.inventoryBounds[1] : 0,
+			hasInventoryBounds ? snap.inventoryBounds[2] : 0,
+			hasInventoryBounds ? snap.inventoryBounds[3] : 0);
+		b.append(",\"tabs\":{");
+		boolean firstTab = true;
+		for (Map.Entry<String, int[]> tab : snap.tabs.entrySet())
+		{
+			if (!firstTab)
+			{
+				b.append(',');
+			}
+			firstTab = false;
+			appendString(b, tab.getKey());
+			b.append(':');
+			int[] bounds = tab.getValue();
+			b.append('[').append(bounds[0]).append(',').append(bounds[1])
+				.append(',').append(bounds[2]).append(',').append(bounds[3])
+				.append(']');
+		}
+		b.append("}}");
 		return b.toString();
 	}
 

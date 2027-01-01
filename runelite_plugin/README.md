@@ -166,7 +166,14 @@ ticks, including when the window is covered.
   (sprite/scrolling text and "Click here to continue"); the Questing bot
   clicks option/Continue/option-text bounds directly and uses
   `widget_text:<substring>` predicates. Older jars omit the field and the
-  bot falls back to its pixel blue-option detector.
+  bot falls back to its pixel blue-option detector. `tabs` exports the
+  on-screen bounds of the side-panel tabs (`combat`, `skills`, `quests`,
+  `inventory`, `equipment`, `prayer`, `magic`) and `inventory_bounds` the
+  visible inventory widget rectangle (both read-only from `WidgetInfo`), used
+  by the Questing bot to click tutorial flashing-tab hints and inventory
+  slots at any resizable size. `quest_objects` also includes use-on scenery
+  with no menu actions such as a lit `Fire` (for cooking) and the bank's
+  `Poll booth` (its tutorial click still opens the poll explanation).
 - `menu`: `null` unless a right-click/minimenu is currently open; while open it
   exports `x`/`y`/`width`/`height` in game-canvas pixels and `entries` in
   RuneLite array order (bottom-to-top: the last entry is the top displayed row)
