@@ -20,6 +20,7 @@ from opencvbot.plugin_feed import (
     FeedNpc,
     FeedObject,
     FeedPlayer,
+    FeedReach,
     FeedSnapshot,
     FeedWidget,
     parse_snapshot,
@@ -271,6 +272,31 @@ def test_engine_ahead_check_runs_after_failed_action_and_stops_at_unmet_state() 
     assert result.completed_steps == ["ball", "later"]
 
 
+def test_engine_lookahead_ignores_ephemeral_branch_inside_or_predicate() -> None:
+    # "item:x|not_dialogue" must not prove the step is ahead just because no
+    # dialogue is open; only the positive item/pos/widget part counts.
+    env = FakeEnv({"item:x": False, "not_dialogue": True})
+    quest = QuestDefinition(
+        id="q",
+        name="Q",
+        description="d",
+        steps=(
+            step("talk", StepKind.TALK),
+            step("conv", StepKind.CONVERSATION, verify="item:x|not_dialogue"),
+            step("after", StepKind.WAIT, verify="item:x|not_dialogue"),
+        ),
+    )
+    env.execute_result = True
+    engine = QuestEngine(
+        quest, env, wait_after=0.0, retry_delay=(0.0, 0.0), lookahead=6
+    )
+    # During step "talk" pre-check/lookahead: the conversation target has no
+    # positive observable part true, so lookahead must not skip "talk".
+    result = engine.run()
+    assert env.executed[0] == "talk"
+    assert "talk" not in result.ahead_steps
+
+
 def test_engine_lookahead_stops_at_first_unmet_observable_step() -> None:
     # item:later is true, but item:ball (closer) is false.  From step "a" the
     # search stops at the unmet observable "ball" step instead of jumping all
@@ -294,6 +320,37 @@ def test_engine_lookahead_stops_at_first_unmet_observable_step() -> None:
     assert result.ahead_steps == ["ball"]
     assert result.completed_steps == ["a", "later"]
     assert env.executed == ["a"]
+
+
+def test_engine_lookahead_passes_stale_widget_hints() -> None:
+    # Tutorial hints disappear/advance as tasks are done; a stale hint is
+    # not a durable progress barrier, so look-ahead can still reach a later
+    # current hint (e.g. resuming Tutorial Island underground).
+    env = FakeEnv(
+        {
+            "widget_text:old hint": False,
+            "widget_text:current hint": True,
+        }
+    )
+    env.execute_result = True
+    quest = QuestDefinition(
+        id="q",
+        name="Q",
+        description="d",
+        steps=(
+            step("walk_a", StepKind.WALK),
+            step("talk_b", StepKind.TALK, verify="widget_text:old hint"),
+            step("current", StepKind.WAIT, verify="widget_text:current hint"),
+        ),
+    )
+    engine = QuestEngine(
+        quest, env, wait_after=0.0, retry_delay=(0.0, 0.0), lookahead=6
+    )
+    result = engine.run()
+    assert result.status == "completed"
+    assert result.ahead_steps == ["walk_a", "talk_b"]
+    assert env.executed == []
+    assert result.completed_steps == ["current"]
 
 
 def test_engine_lookahead_ignores_dialogue_and_negative_item_predicates() -> None:
@@ -687,6 +744,7 @@ def test_parser_reads_widget_export() -> None:
                     "bounds": [10, 400, 300, 20],
                 }
             ],
+            "tabs": {"inventory": [600, 550, 40, 40]},
         }
     )
     assert snap is not None
@@ -695,6 +753,7 @@ def test_parser_reads_widget_export() -> None:
     assert widget.group == 217
     assert widget.text == "Click here to continue"
     assert widget.bounds == (10, 400, 300, 20)
+    assert snap.tabs == {"inventory": (600, 550, 40, 40)}
     legacy = parse_snapshot(
         {
             "plugin": "target-lens",
@@ -704,6 +763,94 @@ def test_parser_reads_widget_export() -> None:
         }
     )
     assert legacy is not None and legacy.widgets is None
+
+
+def test_live_tutorial_hint_tab_mapping_and_tab_points() -> None:
+    hint = FeedWidget(
+        widget_id=1,
+        group=614,
+        child=8,
+        index=-1,
+        text="Click the flashing icon to open your skills menu.",
+        bounds=(16, 51, 260, 30),
+    )
+    snap = _snapshot(
+        widgets=(hint,),
+        tabs={"skills": (560, 570, 40, 40)},
+        player=FeedPlayer(),
+    )
+    ctx = FakeCtx(FakeFeed(snap))
+    env = LiveQuestEnvironment(ctx, feed=ctx.feed, log=ctx.log)
+    assert env._tutorial_hint_tab(snap) == "skills"
+    assert env._tab_point(snap, "skills") == (580, 590)
+    # Fallback geometry for resizable 765x651 when the plugin has no tabs.
+    fallback_snap = _snapshot(
+        canvas_w=765, canvas_h=651, is_resized=True, player=FeedPlayer()
+    )
+    inv = env._tab_point(fallback_snap, "inventory")
+    skills = env._tab_point(fallback_snap, "skills")
+    settings = env._tab_point(fallback_snap, "settings")
+    assert inv == (646, 587)
+    assert skills == (578, 587)
+    assert settings == (680, 623)
+    spanner_snap = _snapshot(
+        widgets=(
+            FeedWidget(
+                widget_id=3,
+                group=263,
+                child=1,
+                index=0,
+                text=(
+                    "Settings menu Please click on the flashing spanner icon "
+                    "found at the bottom right of your screen."
+                ),
+                bounds=(36, 519, 447, 76),
+            ),
+        ),
+        player=FeedPlayer(),
+    )
+    assert env._tutorial_hint_tab(spanner_snap) == "settings"
+
+
+def test_live_inventory_slot_bounds_and_tutorial_hint_refinement() -> None:
+    item_bounds = FeedWidget(
+        widget_id=1,
+        group=263,
+        child=0,
+        index=-1,
+        text=(
+            "You've been given an item To view the item you've been given, "
+            "you'll need to open your inventory. To do so, click on the "
+            "flashing backpack icon."
+        ),
+        bounds=(36, 523, 447, 68),
+    )
+    shrimp_hint = FeedWidget(
+        widget_id=2,
+        group=614,
+        child=0,
+        index=-1,
+        text="Click the shrimp in your inventory to select them.",
+        bounds=(16, 51, 260, 30),
+    )
+    snap = _snapshot(
+        widgets=(item_bounds,),
+        inventory_bounds=(581, 317, 168, 252),
+        player=FeedPlayer(),
+    )
+    ctx = FakeCtx(FakeFeed(snap))
+    env = LiveQuestEnvironment(ctx, feed=ctx.feed, log=ctx.log)
+    assert env._tutorial_hint_tab(snap) == "inventory"
+    assert env._inventory_slot_point(snap, 3) == (728, 335)
+    assert env._inventory_slot_point(snap, 4) == (602, 371)
+    shrimp_snap = _snapshot(widgets=(shrimp_hint,), player=FeedPlayer())
+    assert env._tutorial_hint_tab(shrimp_snap) == ""
+    # Fallback geometry for resizable 765x651 without plugin inventory bounds.
+    fallback = _snapshot(
+        canvas_w=765, canvas_h=651, is_resized=True, player=FeedPlayer()
+    )
+    assert env._inventory_slot_point(fallback, 3) == (728, 335)
+    assert env._inventory_slot_point(fallback, 4) == (602, 371)
 
 
 def test_live_widget_dialogue_options_and_continue() -> None:
@@ -735,6 +882,20 @@ def test_live_widget_dialogue_options_and_continue() -> None:
     hint_snap = _snapshot(widgets=(hint_only,), player=FeedPlayer())
     modal, rows = env._dialogue_state(
         np.zeros((503, 765, 3), dtype=np.uint8), hint_snap
+    )
+    assert modal is False
+    assert rows == []
+    notice = FeedWidget(
+        widget_id=12648450,
+        group=229,
+        child=0,
+        index=0,
+        text="I can't reach that! Click here to continue",
+        bounds=(19, 509, 479, 80),
+    )
+    notice_snap = _snapshot(widgets=(notice,), player=FeedPlayer())
+    modal, rows = env._dialogue_state(
+        np.zeros((503, 765, 3), dtype=np.uint8), notice_snap
     )
     assert modal is False
     assert rows == []
@@ -792,6 +953,106 @@ def test_live_dialogue_click_uses_widget_row_then_closes() -> None:
     )
     assert env.execute(converse) is True
     assert mouse.clicks and mouse.clicks[0][0] == 250 and mouse.clicks[0][1] == 610
+
+
+def test_live_widget_group_predicates() -> None:
+    widget = FeedWidget(
+        widget_id=1,
+        group=12,
+        child=0,
+        index=0,
+        text="The Bank of Gielinor (25)",
+        bounds=(37, 8, 476, 24),
+    )
+    snap = _snapshot(widgets=(widget,), player=FeedPlayer())
+    ctx = FakeCtx(FakeFeed(snap))
+    env = LiveQuestEnvironment(ctx, feed=ctx.feed, log=ctx.log)
+    assert env.check("widget_group:12") is True
+    assert env.check("widget_group:928") is False
+    assert env.check("no_widget_group:12") is False
+    assert env.check("no_widget_group:928") is True
+    # Missing widget export abstains rather than guessing.
+    old_snap = _snapshot(player=FeedPlayer())
+    old_ctx = FakeCtx(FakeFeed(old_snap))
+    old_env = LiveQuestEnvironment(old_ctx, feed=old_ctx.feed, log=old_ctx.log)
+    assert old_env.check("widget_group:12") is None
+
+
+def test_live_reach_predicate() -> None:
+    # 3x2 grid starting at (3090, 3360): only (3091, 3360) is reachable.
+    bits = bytearray(1)
+    bits[0] = 1 << 1
+    reach = FeedReach(x=3090, y=3360, width=3, height=2, bits=bytes(bits))
+    snap = _snapshot(player=FeedPlayer(world_x=3090, world_y=3360), reach=reach)
+    ctx = FakeCtx(FakeFeed(snap))
+    env = LiveQuestEnvironment(ctx, feed=ctx.feed, log=ctx.log)
+    assert env.check("reach:3091,3360") is True
+    assert env.check("reach:3090,3360") is False
+    assert env.check("reach:3092,3360") is False
+    # Outside the exported grid abstains.
+    assert env.check("reach:3200,3360") is None
+    plain = _snapshot(player=FeedPlayer())
+    plain_ctx = FakeCtx(FakeFeed(plain))
+    plain_env = LiveQuestEnvironment(plain_ctx, feed=plain_ctx.feed, log=plain_ctx.log)
+    assert plain_env.check("reach:3091,3360") is None
+
+
+def test_live_dialogue_skips_prompt_header_and_preserves_choices() -> None:
+    def continue_snap() -> FeedSnapshot:
+        return _snapshot(
+            widgets=(
+                FeedWidget(
+                    1, 231, 6, 0, "Well, you're all finished.", (12, 520, 500, 80)
+                ),
+                FeedWidget(2, 11, 0, 0, "Click here to continue", (20, 589, 400, 17)),
+            ),
+            player=FeedPlayer(),
+        )
+
+    def options_snap(header: str, texts: tuple[tuple[int, str], ...]) -> FeedSnapshot:
+        widgets = [
+            FeedWidget(10, 219, 1, 0, header, (20, 500, 400, 20)),
+        ]
+        y = 530
+        for index, text in texts:
+            widgets.append(FeedWidget(10, 219, 1, index, text, (20, y, 400, 20)))
+            y += 25
+        return _snapshot(widgets=tuple(widgets), player=FeedPlayer())
+
+    cont = continue_snap()
+    yes_no = options_snap(
+        "Do you want to go to the mainland?", ((1, "Yes."), (2, "No."))
+    )
+    iron = options_snap(
+        "Select an option",
+        ((1, "What's an Ironman?"), (2, "No, I'm not planning to do that.")),
+    )
+    closed = _snapshot(widgets=(), player=FeedPlayer())
+    # Reads: initial + loop-1 see the continue page; after that click each
+    # loop sees the next state (Yes/No prompt, another page, Ironman prompt,
+    # closed).
+    snapshots = [cont, cont, yes_no, cont, iron, closed, closed]
+    feed = FakeFeed(snapshots)
+    ctx = FakeCtx(feed)
+    mouse = FakeMouse()
+    env = LiveQuestEnvironment(ctx, feed=feed, mouse=mouse, log=ctx.log)
+    env._grab = lambda: np.zeros((503, 765, 3), dtype=np.uint8)  # type: ignore[method-assign]
+    env.sleep = lambda _seconds: True  # type: ignore[method-assign]
+    converse = step(
+        "final",
+        StepKind.CONVERSATION,
+        options=(1, 2),
+        max_clicks=8,
+        timeout=3.0,
+    )
+    assert env.execute(converse) is True
+    # Clicks: continue page, prompt header skipped -> Yes, continue page,
+    # then option 2 (No, not Ironman).
+    assert len(mouse.clicks) == 4
+    assert mouse.clicks[0] == (220, 597, "left")
+    assert mouse.clicks[1] == (220, 540, "left")
+    assert mouse.clicks[2] == (220, 597, "left")
+    assert mouse.clicks[3] == (220, 565, "left")
 
 
 def test_live_dialogue_state_prefers_blue_rows_over_chat_tab_chrome() -> None:
@@ -1017,3 +1278,127 @@ def test_questing_spec_registers_quest_picker() -> None:
     ]
     assert callable(SPEC.runner)
     assert SPEC.antiban_details
+
+
+def test_ernest_definitions_verify_basement_doors_and_tube_grab() -> None:
+    steps = {s.id: s for s in ERNEST_THE_CHICKEN.steps}
+    basement_doors = [
+        "open_door_1",
+        "return_door_1",
+        "open_door_3",
+        "open_door_4",
+        "open_door_5",
+        "open_door_6",
+        "open_door_7",
+        "return_door_7",
+        "return_door_6",
+        "exit_door_6",
+        "open_door_8",
+        "open_door_3_return",
+        "open_door_9",
+        "exit_door_9",
+    ]
+    for step_id in basement_doors:
+        verify = steps[step_id].verify
+        assert isinstance(verify, str) and verify.startswith("reach:"), step_id
+    assert steps["enter_sw_corridor"].verify == "reach:3100,3371"
+    assert steps["open_oddenstein_room_door"].verify == "reach:3109,3366"
+    assert steps["open_tube_room_door"].verify == "reach:3108,3367"
+    assert steps["grab_rubber_tube"].kind is StepKind.CUSTOM
+    assert steps["grab_rubber_tube"].verify == "item:rubber tube"
+
+
+def test_live_basement_door_open_fails_when_menu_has_no_open_row() -> None:
+    player = FeedPlayer(world_x=3108, world_y=9756, plane=0)
+    door = FeedObject(
+        obj_id=137,
+        name="Door",
+        kind="game",
+        world_x=3108,
+        world_y=9758,
+        plane=0,
+        distance=2,
+        actions=("Open",),
+        hit=(100, 200),
+        reachable=True,
+        category="door",
+    )
+    snap = _snapshot(player=player, objects=(door,))
+    feed = FakeFeed(snap)
+    ctx = FakeCtx(feed)
+    env = LiveQuestEnvironment(ctx, feed=feed, log=ctx.log)
+    env._hover_menu_click = lambda *args, **kwargs: False  # type: ignore[method-assign]
+    door_step = step(
+        "open_door_1",
+        StepKind.INTERACT_OBJECT,
+        target="Door",
+        action="Open",
+        world=(3108, 9758, 0),
+        tolerance=2.0,
+    )
+    assert env._basement_door_open(door_step) is False
+
+
+def test_live_basement_door_open_requires_verification_after_click() -> None:
+    player = FeedPlayer(world_x=3108, world_y=9756, plane=0)
+    door = FeedObject(
+        obj_id=137,
+        name="Door",
+        kind="game",
+        world_x=3108,
+        world_y=9758,
+        plane=0,
+        distance=2,
+        actions=("Open",),
+        hit=(100, 200),
+        reachable=True,
+        category="door",
+    )
+    snap = _snapshot(player=player, objects=(door,))
+    opened = _snapshot(player=player, objects=())
+    feed = FakeFeed([snap])
+    ctx = FakeCtx(feed)
+    env = LiveQuestEnvironment(ctx, feed=feed, log=ctx.log)
+    calls = {"n": 0}
+
+    def click_then_open(*_args: Any, **_kwargs: Any) -> bool:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            feed.snapshots = [opened]
+        return True
+
+    env._hover_menu_click = click_then_open  # type: ignore[method-assign]
+    door_step = step(
+        "open_door_1",
+        StepKind.INTERACT_OBJECT,
+        target="Door",
+        action="Open",
+        world=(3108, 9758, 0),
+        tolerance=2.0,
+    )
+    assert env._basement_door_open(door_step) is True
+    assert calls["n"] == 1
+
+
+def test_live_walker_never_auto_clicks_tube_room_door() -> None:
+    player = FeedPlayer(world_x=3106, world_y=3367, plane=0)
+    door = FeedObject(
+        obj_id=11712,
+        name="Door",
+        kind="wall",
+        world_x=3107,
+        world_y=3367,
+        plane=0,
+        distance=1,
+        actions=("Open",),
+        hit=(400, 300),
+        reachable=True,
+        category="door",
+    )
+    snap = _snapshot(player=player, objects=(door,))
+    feed = FakeFeed(snap)
+    ctx = FakeCtx(feed)
+    mouse = FakeMouse()
+    env = LiveQuestEnvironment(ctx, feed=feed, mouse=mouse, log=ctx.log)
+    assert env._open_nearby_door(snap) is None
+    assert mouse.clicks == []

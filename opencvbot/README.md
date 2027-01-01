@@ -116,15 +116,24 @@ are ignored by the bot.
   chatbox and clicked with the mouse (no Space/Enter keybinds). The updated
   Target Lens jar also exports visible widget text/bounds (`widgets`, cached
   at 5 Hz): dialogue groups 231 (NPC text), 217 (player text), 219 (option
-  rows) and 193 (sprite/continue text) are preferred, so options/Continue are
-  clicked at exact widget bounds and `widget_text:<substring>` can verify
-  tutorial/dialogue state; the blue-pixel detector is only the fallback for
-  older jars (lower 65% of the panel so top blue title text such as the
-  Tutorial Island "Moving on" hint is not treated as a clickable option).
+  rows; index 0 prompt headers are ignored) and 193 (sprite/continue text) and
+  11 (item/reward message pages) are preferred, so options/Continue are
+  clicked at exact widget bounds and `widget_text:<substring>` /
+  `widget_group:<n>` / `no_widget_group:<n>` can verify tutorial/dialogue
+  state. Tutorial flashing-tab hints (settings spanner, inventory, skills,
+  quest journal, equipment, combat, prayer, Account Management, magic, ...)
+  are followed by clicking the exported `tabs` bounds (fallback bottom-right
+  grid), inventory slots use `inventory_bounds` at any resizable size, and a
+  lit `Fire` plus the bank's no-action `Poll booth` are exported in
+  `quest_objects`; the blue-pixel detector is only the fallback for older jars
+  (lower 65% of the panel so top blue title text such as the Tutorial Island
+  "Moving on" hint is not treated as a clickable option).
 - **Bundled quest scripts:** `opencvbot/questing/definitions.py` encodes
-  clean-room OSRS Wiki walkthroughs for **Tutorial Island** (Gielinor Guide ->
-  Survival Expert -> Master Chef -> Quest Guide -> Mining/Smithing/Combat ->
-  Bank/Account Guide -> Chapel -> Magic Instructor), **Ernest the Chicken**
+  clean-room OSRS Wiki walkthroughs for **Tutorial Island** (Gielinor Guide/settings
+  -> Survival Expert fishing/cooking -> Master Chef -> Quest Guide + quest
+  journal -> mining/smithing -> combat equipment interface/melee/ranged ->
+  bank + poll booth + Account Management -> Prayer -> Magic Instructor/Wind
+  Strike/Home Teleport), **Ernest the Chicken**
   (Veronica, Draynor Manor items, full B/A/D/B/A/E/F/C/E basement lever/door
   sequence, oil can, spade/compost key, fountain pressure gauge, rubber tube,
   Professor Oddenstein) and **Romeo & Juliet** (Varrock Square Romeo, Leptoc

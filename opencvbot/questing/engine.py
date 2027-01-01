@@ -150,14 +150,14 @@ class QuestEngine:
 
     @staticmethod
     def _observable_ahead_verify(verify: Any) -> bool:
-        """True for persistent positive-state predicates usable for look-ahead.
+        """True for positive-state predicates usable for look-ahead.
 
         Ephemeral UI predicates (``dialogue``/``not_dialogue``), bare
         ``plane:`` checks and negative ``not_item:`` predicates are excluded:
         they can be true before the item/step is reached (no dialogue open,
         ground floor, or item not acquired yet), which would skip steps by
-        mistake.  Only a positive inventory item, a world position or a quest
-        reward can prove a later step is already done.
+        mistake.  Positive inventory items, world positions, rewards and
+        tutorial/quest widget hints can prove a later step is already done.
         """
         if not isinstance(verify, str):
             return False
@@ -172,6 +172,18 @@ class QuestEngine:
                 "chatbox_contains:",
             )
         )
+
+    @staticmethod
+    def _persistent_ahead_barrier(verify: str) -> bool:
+        """True for durable progress predicates (items/position/reward).
+
+        An unmet durable predicate blocks look-ahead (the player has not done
+        that step yet).  Transient widget/chatbox hints are not barriers: a
+        tutorial hint advances as tasks are completed, so an old hint text
+        being gone must not prevent skipping ahead to a later current hint.
+        """
+        text = verify.strip().lower()
+        return text.startswith(("item:", "pos:", "reward", "quest_reward"))
 
     def _find_ahead(self, index: int, steps: tuple[QuestStep, ...]) -> int | None:
         """Find a later step whose persistent completion predicate is true.
@@ -189,15 +201,29 @@ class QuestEngine:
         limit = min(len(steps), index + 1 + self.lookahead)
         for ahead in range(index + 1, limit):
             verify = steps[ahead].verify
-            if not self._observable_ahead_verify(verify):
+            if not isinstance(verify, str):
+                continue
+            # Composite OR predicates (e.g. "item:x|not_dialogue") must only
+            # use their positive observable parts for look-ahead; otherwise
+            # the ephemeral "not_dialogue" branch looks true with no dialogue
+            # open and skips whole tutorial sequences.
+            parts = [
+                part.strip()
+                for part in verify.split("|")
+                if part.strip() and self._observable_ahead_verify(part.strip())
+            ]
+            if not parts:
                 continue
             try:
-                verdict = self.env.check(verify)
+                verdicts = [self.env.check(part) for part in parts]
             except Exception:  # noqa: BLE001 - bad predicate never skips
                 return None
-            if verdict is True:
+            if any(verdict is True for verdict in verdicts):
                 return ahead
-            return None
+            if any(self._persistent_ahead_barrier(part) for part in parts):
+                return None
+            # Only transient UI hints here and none matched: keep looking at
+            # later steps for a current positive observable state.
         return None
 
     def _skip_to_ahead(
