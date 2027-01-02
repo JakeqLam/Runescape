@@ -34,7 +34,8 @@ framework or new dependency.
    - There is no footer action bar. Preview banner sits directly below the deck.
 2. **Compact vertical OSRS activity rail** (`_build_activity_rail`):
    - Fixed left of the scrollable workspace under the top deck, ~68 px wide,
-     with an `OA` brand tile and one 54×52 tile per production activity.
+     with one uniform 54×52 labelled tile per production activity beneath a
+     small top inset (no separate brand tile).
    - Uses bundled original OSRS skill sprites from `opencvbot/assets/skills`
      (Combat=`attack`, Woodcutting=`woodcutting`, Fishing=`fishing`,
      Travel=`agility`); Questing uses the transparent placeholder/text fallback.

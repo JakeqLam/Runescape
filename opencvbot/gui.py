@@ -652,19 +652,19 @@ class BotApp(RuntimeControllerMixin):
         self.header = tk.Frame(self.root, bg=PANEL)
         self.header.pack(side="top", fill="x")
         inner = tk.Frame(self.header, bg=PANEL)
-        inner.pack(fill="x", padx=16, pady=(8, 7))
+        inner.pack(fill="x", padx=18, pady=(10, 8))
 
         command = tk.Frame(inner, bg=PANEL)
         command.pack(fill="x")
         brand = tk.Frame(command, bg=PANEL)
-        brand.pack(side="left", padx=(0, 20))
-        tk.Frame(brand, bg=ACCENT, width=4, height=24).pack(side="left", padx=(0, 8))
+        brand.pack(side="left", padx=(0, 24))
+        tk.Frame(brand, bg=ACCENT, width=4, height=28).pack(side="left", padx=(0, 9))
         tk.Label(
             brand,
             text="OSRS Agent",
             bg=PANEL,
             fg=FG,
-            font=(UI_FONT, 14, "bold"),
+            font=(UI_FONT, 16, "bold"),
         ).pack(side="left")
 
         # The timer is the first thing across the top row after the wordmark.
@@ -675,37 +675,37 @@ class BotApp(RuntimeControllerMixin):
             text="Total elapsed",
             bg=PANEL,
             fg=MUTED,
-            font=(UI_FONT, 8, "bold"),
+            font=(UI_FONT, 9, "bold"),
         ).pack(anchor="w")
         self.elapsed_label = tk.Label(
             elapsed_box,
             text="00:00:00",
             bg=PANEL,
             fg=FG,
-            font=(MONO_FONT, 20, "bold"),
+            font=(MONO_FONT, 24, "bold"),
         )
         self.elapsed_label.pack(anchor="w", pady=(1, 0))
 
-        tk.Frame(command, bg=BORDER_STRONG, width=1, height=30).pack(
-            side="left", padx=14
+        tk.Frame(command, bg=BORDER_STRONG, width=1, height=38).pack(
+            side="left", padx=18
         )
         active_box = tk.Frame(command, bg=PANEL)
-        active_box.pack(side="left", padx=(0, 16))
+        active_box.pack(side="left", padx=(0, 20))
         tk.Label(
             active_box,
             text="Active",
             bg=PANEL,
             fg=MUTED,
-            font=(UI_FONT, 8, "bold"),
+            font=(UI_FONT, 9, "bold"),
         ).pack(anchor="w")
         self.active_label = tk.Label(
             active_box,
             text="00:00:00",
             bg=PANEL,
             fg=MUTED,
-            font=(MONO_FONT, 12, "bold"),
+            font=(MONO_FONT, 14, "bold"),
         )
-        self.active_label.pack(anchor="w", pady=(4, 0))
+        self.active_label.pack(anchor="w", pady=(3, 0))
 
         inactive_box = tk.Frame(command, bg=PANEL)
         inactive_box.pack(side="left")
@@ -716,7 +716,7 @@ class BotApp(RuntimeControllerMixin):
             text="Antiban",
             bg=PANEL,
             fg=MUTED,
-            font=(UI_FONT, 8, "bold"),
+            font=(UI_FONT, 9, "bold"),
         ).pack(side="left")
         _info_button(
             inactive_title,
@@ -735,9 +735,9 @@ class BotApp(RuntimeControllerMixin):
             text="00:00:00",
             bg=PANEL,
             fg=MUTED,
-            font=(MONO_FONT, 12, "bold"),
+            font=(MONO_FONT, 14, "bold"),
         )
-        self.inactive_label.pack(anchor="w", pady=(4, 0))
+        self.inactive_label.pack(anchor="w", pady=(3, 0))
 
         self.start_button = self._button(
             command,
@@ -745,9 +745,9 @@ class BotApp(RuntimeControllerMixin):
             self._on_start,
             bg=START_BG,
             active=START_HOVER,
-            font_size=10,
-            padx=16,
-            pady=6,
+            font_size=11,
+            padx=20,
+            pady=8,
         )
         self.start_button.pack(side="right", padx=(8, 0))
         self.stop_button = self._button(
@@ -758,9 +758,9 @@ class BotApp(RuntimeControllerMixin):
             active=STOP_HOVER,
             fg=DANGER,
             active_fg=DANGER_HOVER,
-            font_size=10,
-            padx=16,
-            pady=6,
+            font_size=11,
+            padx=20,
+            pady=8,
         )
         self.stop_button.configure(state="disabled")
         self.stop_button.pack(side="right")
@@ -770,18 +770,18 @@ class BotApp(RuntimeControllerMixin):
             text="Idle",
             bg=PANEL,
             fg=MUTED,
-            font=(UI_FONT, 10, "bold"),
+            font=(UI_FONT, 11, "bold"),
         )
-        self.state_label.pack(side="right", padx=(0, 12))
+        self.state_label.pack(side="right", padx=(0, 14))
 
         context = tk.Frame(inner, bg=PANEL)
-        context.pack(fill="x", pady=(6, 0))
+        context.pack(fill="x", pady=(7, 0))
         tk.Label(
             context,
             text="Activity",
             bg=PANEL,
             fg=ACCENT,
-            font=(UI_FONT, 8, "bold"),
+            font=(UI_FONT, 9, "bold"),
         ).pack(side="left", padx=(0, 8))
         self.activity_header_icon = tk.Label(
             context,
@@ -800,9 +800,9 @@ class BotApp(RuntimeControllerMixin):
             context,
             textvariable=self._activity_var,
             state="readonly",
-            width=14,
+            width=15,
             values=list(self._activity_by_label),
-            font=(UI_FONT, 10, "bold"),
+            font=(UI_FONT, 11, "bold"),
         )
         self.activity_combo.pack(side="left")
         self.activity_combo.bind("<<ComboboxSelected>>", self._on_activity_selected)
@@ -811,9 +811,9 @@ class BotApp(RuntimeControllerMixin):
             text="CONFIGURE",
             bg=SURFACE_ALT,
             fg=BLUE,
-            font=(UI_FONT, 8, "bold"),
-            padx=8,
-            pady=3,
+            font=(UI_FONT, 9, "bold"),
+            padx=9,
+            pady=4,
         )
         self.flow_badge_label.pack(side="left", padx=(10, 0))
         self.connection_label = tk.Button(
@@ -829,9 +829,9 @@ class BotApp(RuntimeControllerMixin):
             highlightthickness=1,
             highlightbackground=BORDER,
             highlightcolor=ACCENT,
-            font=(UI_FONT, 9, "bold"),
-            padx=10,
-            pady=4,
+            font=(UI_FONT, 10, "bold"),
+            padx=12,
+            pady=5,
             cursor="hand2",
             takefocus=1,
         )
@@ -904,17 +904,6 @@ class BotApp(RuntimeControllerMixin):
         self.activity_rail.pack_propagate(False)
         rail_inner = tk.Frame(self.activity_rail, bg=SURFACE_ALT)
         rail_inner.pack(fill="x", padx=6, pady=(8, 8))
-        tk.Label(
-            rail_inner,
-            text="OA",
-            bg=PANEL,
-            fg=ACCENT,
-            font=(UI_FONT, 9, "bold"),
-            width=4,
-            highlightbackground=BORDER_STRONG,
-            highlightthickness=1,
-            pady=6,
-        ).pack(fill="x", pady=(0, 10))
         for spec in self.specs:
             label = ACTIVITY_RAIL_LABELS.get(spec.id, spec.id[:5].title())
             icon_name = ACTIVITY_RAIL_ICONS.get(spec.id)
@@ -1993,7 +1982,7 @@ class BotApp(RuntimeControllerMixin):
         initials = (
             ("TR" if spec is not None and spec.id == "travel" else "QU")
             if spec is not None
-            else "OA"
+            else "—"
         )
         try:
             label.configure(image="", text=initials, width=3, height=1, fg=ACCENT)
