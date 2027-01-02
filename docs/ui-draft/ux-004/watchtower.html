@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Watchtower · UX-004</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="prototypes.js"></script>
+</head>
+<body class="prototype watchtower" data-concept="Watchtower">
+  <header class="appbar">
+    <a class="wordmark" href="index.html">OSRS Agent</a>
+    <div class="appbar-context"><span class="activity-chip"><img src="../../../opencvbot/assets/skills/attack.png" alt=""> Combat</span><span class="crumb">Modern V2 concept A</span></div>
+    <div class="client-state"><span class="state-dot warning"></span><span>RuneLite connected</span><span class="divider"></span><strong>Feed stale · 6.4s</strong><button class="icon-button" aria-label="About feed freshness" data-toast="Feed age is synthetic in this review prototype.">i</button></div>
+  </header>
+  <div class="prototype-ribbon"><span>Review prototype · synthetic data</span><nav aria-label="Other concepts"><a aria-current="page" href="watchtower.html">A Watchtower</a><a href="ledger.html">B Ledger</a><a href="rune-slate.html">C Rune slate</a></nav></div>
+  <main class="watch-layout">
+    <section class="watch-main">
+      <div class="page-title"><div><p class="eyebrow">Session workspace</p><h1>Combat session</h1></div><div class="phase-switch" role="group" aria-label="Session view"><button data-phase="configure" aria-pressed="false">Configure</button><button data-phase="monitor" aria-pressed="false">Monitor</button><button data-phase="review" aria-pressed="true">Review</button></div></div>
+      <section class="time-band" aria-label="Session time">
+        <div class="elapsed"><span>Total elapsed</span><strong data-timer>01:51:00</strong><small>Session time includes activity and antiban</small></div>
+        <div class="time-stat"><span>Active</span><strong data-active>01:42:18</strong></div>
+        <div class="time-stat"><span>Antiban</span><strong>00:08:42</strong></div>
+        <div class="split-rule" aria-hidden="true"></div>
+        <div class="time-stat compact"><span>Verified kills</span><strong>24</strong><small>From progress callbacks</small></div>
+      </section>
+      <section class="state-line" aria-label="Current session state">
+        <div class="state-intro"><span class="state-dot idle"></span><strong data-life>Stopped</strong><span>Lifecycle state age <b>00:00:02</b></span></div>
+        <div class="state-pairs"><span><small>Last operation</small><b data-operation>Kill confirmed</b></span><span class="health-label"><small>Target Lens feed</small><b class="tone-warning"><span aria-hidden="true">◌</span> Stale · feed age 6.4 s</b></span><span><small>Heartbeat</small><b class="tone-success">Fresh · 1.2 s</b></span></div>
+      </section>
+      <div class="work-columns">
+        <section class="activity-focus">
+          <div class="section-head"><div class="skill-ident"><img src="../../../opencvbot/assets/skills/strength.png" alt="Strength skill icon"><div><h2>Combat skills</h2><p>No baseline · no session XP attributed</p></div></div><span class="availability">XP observation unavailable</span></div>
+          <div class="skill-empty"><div class="empty-bar" aria-hidden="true"><span></span></div><p>No fresh skill observation for this session.</p><small>When available, XP change is shown as observed during the app session—not proven to be caused by it.</small></div>
+          <div class="evidence-grid"><div><span>Session XP</span><strong>—</strong><small>No baseline</small></div><div><span>XP / hour</span><strong>—</strong><small>Unavailable</small></div><div><span>Last verified work</span><strong>24 kills</strong><small>Progress callback</small></div></div>
+          <div class="subtle-divider"></div>
+          <div class="work-footer"><span class="sprite-label"><img src="../../../opencvbot/assets/skills/hitpoints.png" alt="">Original OSRS skill sprites</span><button class="text-action" data-toast="No skill snapshot is available in this synthetic state.">Why unavailable?</button></div>
+        </section>
+        <section class="event-focus">
+          <div class="section-head"><div><h2>Latest verified activity</h2><p>Evidence from this application session</p></div><button class="text-action" data-toast="Full event detail is only a local prototype.">View log</button></div>
+          <div class="event-current"><span class="event-mark success-mark" aria-hidden="true">✓</span><div><strong>Kill confirmed</strong><small>Combat · 13:28:11 · verified progress #24</small></div><span class="event-result">Verified</span></div>
+          <div class="event-row"><span class="event-mark info-mark" aria-hidden="true">i</span><div><strong>Target Lens observation</strong><small>Last snapshot · stale after 6.4 s</small></div><span class="tone-warning">Stale</span></div>
+          <div class="event-row"><span class="event-mark muted-mark" aria-hidden="true">○</span><div><strong>Client connection</strong><small>RuneLite · PID 19888 · foreground</small></div><span class="tone-success">Connected</span></div>
+          <div class="event-end"><span>Showing latest verified work</span><button data-tab="diagnostics" aria-pressed="false">Open diagnostics</button></div>
+        </section>
+      </div>
+    </section>
+    <aside class="config-rail" aria-label="Configuration">
+      <div class="rail-heading"><div><h2>Configuration</h2><p>Saved for the next run</p></div><button class="icon-button" aria-label="Configuration help" data-toast="Configuration is a local prototype; nothing is persisted.">i</button></div>
+      <details class="config-group" open><summary><span>Combat</span><small>goblin · radius 8</small></summary><div class="config-body"><label>Monster to kill<input value="goblin" autocomplete="off"></label><label>Loot items<input value="" placeholder="Use default drops" autocomplete="off"></label><div class="check-row"><label for="loot-check">Pick up loot after kills</label><input id="loot-check" type="checkbox" checked></div><label>Bank after kills<input type="number" value="25"></label><label>Kill radius<input type="number" value="8"><small>Tiles from start · 0 = unlimited</small></label></div></details>
+      <details class="config-group"><summary><span>Antiban &amp; timing</span><small>Breaks · input mode</small></summary><div class="config-body"><label>Input mode<select><option>Cursor</option><option>Background</option></select></label><div class="check-row"><label for="rotate">Occasional camera rotation</label><input id="rotate" type="checkbox"></div><label>Scheduled break after<input value="30–60 minutes"></label></div></details>
+      <details class="config-group"><summary><span>RuneLite client</span><small>PID 19888</small></summary><div class="config-body"><label>Bound client<select><option>PID 19888 · RuneLite · 1038×503</option></select></label><button class="secondary-button" data-toast="Client list refreshed in this local demo.">Refresh clients</button></div></details>
+      <div class="rail-note"><span class="state-dot warning"></span><p><strong>Feed needs attention</strong><br>Last observation is 6.4 seconds old. Bot actions are not started by this prototype.</p></div>
+    </aside>
+  </main>
+  <footer class="actionbar"><div class="action-context"><span class="state-dot idle"></span><span data-footer-state>Stopped · synthetic sample session</span></div><span class="action-hint">F12 stops a running bot in the app</span><div class="action-buttons"><button class="stop-button" data-demo-stop disabled>Stop</button><button class="start-button" data-demo-start>Start demo</button></div></footer>
+  <div class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

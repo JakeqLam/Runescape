@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Rune slate · UX-004</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="prototypes.js"></script>
+</head>
+<body class="prototype slate" data-concept="Rune slate">
+  <header class="appbar">
+    <a class="wordmark" href="index.html">OSRS Agent</a>
+    <div class="appbar-context"><span class="activity-chip"><img src="../../../opencvbot/assets/skills/fishing.png" alt=""> Fishing</span><span class="crumb">Modern V2 concept C</span></div>
+    <div class="client-state"><span class="state-dot info-dot"></span><span>Client connected</span><span class="divider"></span><strong class="tone-info">Feed available · 0.8s</strong></div>
+  </header>
+  <div class="prototype-ribbon"><span>Review prototype · synthetic data</span><nav aria-label="Other concepts"><a href="watchtower.html">A Watchtower</a><a href="ledger.html">B Ledger</a><a aria-current="page" href="rune-slate.html">C Rune slate</a></nav></div>
+  <main class="slate-layout">
+    <aside class="activity-rail" aria-label="Activity chooser"><div class="rail-brand" aria-hidden="true">OA</div><button class="rail-activity" aria-pressed="false" aria-label="Combat activity" data-toast="This prototype is focused on Fishing."><img src="../../../opencvbot/assets/skills/attack.png" alt=""></button><button class="rail-activity" aria-pressed="false" aria-label="Woodcutting activity" data-toast="This prototype is focused on Fishing."><img src="../../../opencvbot/assets/skills/woodcutting.png" alt=""></button><button class="rail-activity selected" aria-pressed="true" aria-label="Fishing activity"><img src="../../../opencvbot/assets/skills/fishing.png" alt=""></button><button class="rail-activity" aria-pressed="false" aria-label="Travel activity" data-toast="Travel has no skill attribution card.">TR</button><span class="rail-spacer"></span><a class="rail-activity" aria-label="Open design notes" href="README.md">?</a></aside>
+    <section class="slate-workspace">
+      <div class="slate-heading"><div><p class="eyebrow">Activity workspace · concept C</p><h1>Fishing</h1><p>Bound to RuneLite · PID 19888</p></div><div class="phase-switch" role="group" aria-label="Session view"><button data-phase="configure" aria-pressed="true">Configure</button><button data-phase="monitor" aria-pressed="false">Monitor</button><button data-phase="review" aria-pressed="false">Review</button></div></div>
+      <section class="slate-hero">
+        <div class="hero-copy"><div class="skill-stamp"><img src="../../../opencvbot/assets/skills/fishing.png" alt="Original Fishing skill sprite"><span>Original OSRS sprite</span></div><div class="hero-title"><h2>Cast. Observe. Confirm.</h2><p>A focused activity view, not a simulated game screen.</p></div></div>
+        <div class="hero-state"><span class="state-dot idle"></span><span data-life>Idle</span><small>Lifecycle age 00:00:02</small></div>
+      </section>
+      <section class="slate-metrics" aria-label="Session measures"><div class="slate-primary"><span>Total elapsed</span><strong data-timer>00:00:00</strong><small>Elapsed = active + antiban</small></div><div><span>Active</span><strong data-active>00:00:00</strong></div><div><span>Antiban</span><strong>00:00:00</strong></div><div><span>Verified fish</span><strong>—</strong><small>No session progress yet</small></div></section>
+      <section class="slate-evidence"><div class="evidence-title"><div><h2>What the app can verify</h2><p>Observed data and verified work are kept separate.</p></div><button class="icon-button" aria-label="Evidence help" data-toast="Only explicit progress callbacks count as verified work.">i</button></div><div class="evidence-row"><span class="evidence-symbol info-text">◌</span><div><strong>Skill observation</strong><small>No baseline for this session</small></div><span class="evidence-value muted-text">Unavailable</span></div><div class="evidence-row"><span class="evidence-symbol">✓</span><div><strong>Verified progress</strong><small>Counted from explicit progress callbacks</small></div><span class="evidence-value">—</span></div><div class="evidence-row"><span class="evidence-symbol warning-text">!</span><div><strong>Feed freshness</strong><small>Latest Target Lens observation</small></div><span class="evidence-value warning-text">Fresh · 0.8s</span></div></section>
+      <details class="slate-config" open><summary><span>Fishing setup</span><small>Show or hide activity options</small><span class="summary-chevron" aria-hidden="true">⌄</span></summary><div class="slate-form"><label>Spot action<select><option>Any fishing spot</option><option>Bait</option><option>Lure</option></select></label><label>Search radius<input type="number" value="30"></label><label class="inline-check"><input type="checkbox" checked> Bank when full</label><button class="text-action" data-toast="Advanced antiban options are preserved in the full app.">Antiban &amp; timing</button></div></details>
+    </section>
+  </main>
+  <footer class="actionbar"><div class="action-context"><span class="state-dot idle"></span><span data-footer-state>Idle · review prototype</span></div><span class="action-hint">Start demo only changes this page</span><div class="action-buttons"><button class="stop-button" data-demo-stop disabled>Stop</button><button class="start-button" data-demo-start>Start demo</button></div></footer>
+  <div class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
