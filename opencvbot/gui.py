@@ -1,12 +1,12 @@
-"""Tkinter single-session OSRS Agent dashboard + existing OpenCVBot runtime.
+"""Tkinter OSRS Agent dashboard + existing OpenCVBot runtime.
 
 Launch from the repository root::
 
     uv run python -m opencvbot.gui
     uv run python -m opencvbot.gui --preview combat-running
 
-The dashboard is a read-only presentation layer over the existing bots,
-observability status/journal, Target Lens feed and Win32 client binding::
+The Rune slate dashboard is a presentation layer over the existing bots,
+observability status/journal, Target Lens feed and Win32 client binding:
 Configure -> Monitor -> Review.  Lifecycle controls remain Start/Stop (F12
 also stops); there is no fabricated Pause control.  Travel route recording
 remains in the collapsible activity configuration / route dialog.
@@ -67,13 +67,6 @@ from opencvbot.runelite import RuneliteLaunch, prepare_launcher_integration
 from opencvbot.storage import (
     list_macros,
 )
-from opencvbot.ui_mode import (
-    UI_MODE_DEFAULT,
-    UI_MODE_LEGACY,
-    UI_MODE_MODERN,
-    load_ui_mode,
-    parse_interface_arg,
-)
 from opencvbot.vision import DEFAULT_TEMPLATES_DIR
 
 # Dark graphite palette — semantic tokens live in opencvbot.dashboard.THEME.
@@ -128,14 +121,24 @@ TONE_COLORS = {
 }
 
 
-def _format_duration(seconds: float) -> str:
-    """Format elapsed seconds as ``MM:SS`` or ``H:MM:SS`` (legacy helper)."""
-    total = max(0, int(seconds))
-    hours, remainder = divmod(total, 3600)
-    minutes, secs = divmod(remainder, 60)
-    if hours:
-        return f"{hours}:{minutes:02d}:{secs:02d}"
-    return f"{minutes:02d}:{secs:02d}"
+ACTIVITY_HEADER_ICONS = {
+    "combat": "attack",
+    "woodcutting": "woodcutting",
+    "fishing": "fishing",
+}
+ACTIVITY_RAIL_ICONS = {
+    "combat": "attack",
+    "woodcutting": "woodcutting",
+    "fishing": "fishing",
+    "travel": "agility",
+}
+ACTIVITY_RAIL_LABELS = {
+    "combat": "Combat",
+    "woodcutting": "Wood",
+    "fishing": "Fish",
+    "travel": "Travel",
+    "questing": "Quest",
+}
 
 
 def _info_button(
@@ -288,7 +291,6 @@ class BotApp(RuntimeControllerMixin):
             root,
             templates_dir,
             hover_dir,
-            ui_mode="modern",
             preview_scenario=preview_scenario,
         )
         self.log_store = LogStore(LOG_BUFFER_LIMIT)
@@ -305,6 +307,9 @@ class BotApp(RuntimeControllerMixin):
             self._activity_label_by_id[spec.id] = label
         self._skill_images: dict[str, tk.PhotoImage] = {}
         self._primary_icon_photo: tk.PhotoImage | None = None
+        self._activity_header_photo: tk.PhotoImage | None = None
+        self._rail_images: dict[str, tk.PhotoImage] = {}
+        self.activity_rail_buttons: dict[str, tk.Button] = {}
         self._extra_skills_signature: tuple[str, ...] = ()
         self._diag_value_labels: dict[str, tk.Label] = {}
         self._xp_fraction = 0.0
@@ -314,8 +319,8 @@ class BotApp(RuntimeControllerMixin):
         self._syncing_canvas = False
         self._canvas_last_size: tuple[int, int] = (0, 0)
         self._reason_visible = False
-        self._break_visible = False
         self._review_visible = False
+        self._rail_locked = False
         self._last_flow_stage: str | None = None
         self._log_row_records: dict[str, LogRecord] = {}
         self._skill_baseline_session_id: str | None = None
@@ -338,12 +343,14 @@ class BotApp(RuntimeControllerMixin):
         root.protocol("WM_DELETE_WINDOW", self._on_close)
 
         self._setup_style()
-        self._build_header()
-        self._build_footer()
-        # Scrollable body area: configuration groups and narrow-window stacks
-        # can grow beyond the viewport; header and lifecycle footer stay fixed.
-        wrap = tk.Frame(root, bg=BG)
-        wrap.pack(fill="both", expand=True)
+        self._build_top_bar()
+        # Rune slate shell: a compact vertical OSRS activity rail sits to the
+        # left of the scrollable workspace, under the fixed command deck.
+        self.workspace_shell = tk.Frame(root, bg=BG)
+        self.workspace_shell.pack(fill="both", expand=True)
+        self._build_activity_rail()
+        wrap = tk.Frame(self.workspace_shell, bg=BG)
+        wrap.pack(side="left", fill="both", expand=True)
         self.canvas = tk.Canvas(wrap, bg=BG, highlightthickness=0, bd=0)
         self.vscroll = ttk.Scrollbar(wrap, orient="vertical", command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=self.vscroll.set)
@@ -359,6 +366,7 @@ class BotApp(RuntimeControllerMixin):
         self.main_frame = tk.Frame(self.content, bg=BG)
         self.bot_frame = self.main_frame
         self._build_dashboard()
+        self._build_client_dialog()
 
         initial_spec: BotSpec | None = None
         if self._preview_fixture is not None:
@@ -633,15 +641,24 @@ class BotApp(RuntimeControllerMixin):
             takefocus=1,
         )
 
-    # ---------------------------------------------------------------- header
-    def _build_header(self) -> None:
+    # ---------------------------------------------------------------- top bar
+    def _build_top_bar(self) -> None:
+        """Build the fixed top command deck.
+
+        Rune slate keeps the timer, lifecycle controls, activity selector and
+        client connection at the top of the window instead of in a footer or
+        side column. Setup groups live at the top of the scrollable body.
+        """
         self.header = tk.Frame(self.root, bg=PANEL)
         self.header.pack(side="top", fill="x")
         inner = tk.Frame(self.header, bg=PANEL)
-        inner.pack(fill="x", padx=18, pady=10)
-        brand = tk.Frame(inner, bg=PANEL)
-        brand.pack(side="left")
-        tk.Frame(brand, bg=ACCENT, width=4, height=22).pack(side="left", padx=(0, 8))
+        inner.pack(fill="x", padx=16, pady=(8, 7))
+
+        command = tk.Frame(inner, bg=PANEL)
+        command.pack(fill="x")
+        brand = tk.Frame(command, bg=PANEL)
+        brand.pack(side="left", padx=(0, 20))
+        tk.Frame(brand, bg=ACCENT, width=4, height=24).pack(side="left", padx=(0, 8))
         tk.Label(
             brand,
             text="OSRS Agent",
@@ -649,201 +666,13 @@ class BotApp(RuntimeControllerMixin):
             fg=FG,
             font=(UI_FONT, 14, "bold"),
         ).pack(side="left")
-        tk.Label(
-            inner,
-            text="Activity",
-            bg=PANEL,
-            fg=ACCENT,
-            font=(UI_FONT, 8, "bold"),
-        ).pack(side="left", padx=(22, 6))
-        self.activity_combo = ttk.Combobox(
-            inner,
-            textvariable=self._activity_var,
-            state="readonly",
-            width=16,
-            values=list(self._activity_by_label),
-            font=(UI_FONT, 10, "bold"),
-        )
-        self.activity_combo.pack(side="left")
-        self.activity_combo.bind("<<ComboboxSelected>>", self._on_activity_selected)
-        self._make_interface_selector(
-            inner, bg=PANEL, fg=FG, muted=MUTED, font=(UI_FONT, 9)
-        ).pack(side="left", padx=(16, 0))
-        tk.Frame(inner, bg=PANEL).pack(side="left", fill="x", expand=True)
-        self.connection_label = tk.Label(
-            inner,
-            text="● Checking RuneLite…",
-            bg=PANEL,
-            fg=MUTED,
-            font=(UI_FONT, 9, "bold"),
-        )
-        self.connection_label.pack(side="left", padx=(0, 10))
-        _info_button(
-            inner,
-            lambda: self._show_help(
-                "About OSRS Agent",
-                "Single-session control dashboard for the existing OpenCVBot "
-                "runtime. Telemetry is read from opencvbot.observability and "
-                "Target Lens; the dashboard does not add gameplay controls, "
-                "pause/resume behavior or automatic recovery actions.",
-            ),
-            bg=PANEL,
-        ).pack(side="right")
-        tk.Frame(self.root, bg=BORDER, height=1).pack(side="top", fill="x")
-        if self._preview_fixture is not None:
-            self.preview_banner = tk.Label(
-                self.root,
-                text=(
-                    "PREVIEW FIXTURE  ·  Simulated telemetry for UI review only — "
-                    "not connected to RuneLite and no game actions can be started."
-                ),
-                bg=ACCENT_SURFACE,
-                fg=ACCENT,
-                font=(UI_FONT, 9, "bold"),
-                anchor="w",
-                padx=18,
-                pady=5,
-            )
-            self.preview_banner.pack(side="top", fill="x")
 
-    # ---------------------------------------------------------------- footer
-    def _build_footer(self) -> None:
-        self.footer = tk.Frame(
-            self.root,
-            bg=RAISED,
-            highlightbackground=BORDER,
-            highlightthickness=1,
-        )
-        self.footer.pack(side="bottom", fill="x")
-        inner = tk.Frame(self.footer, bg=RAISED)
-        inner.pack(fill="x", padx=18, pady=8)
-        self.start_button = self._button(
-            inner,
-            "▶  Start",
-            self._on_start,
-            bg=START_BG,
-            active=START_HOVER,
-            font_size=10,
-            padx=18,
-            pady=6,
-        )
-        self.start_button.pack(side="left")
-        self.stop_button = self._button(
-            inner,
-            "■  Stop",
-            self._on_stop,
-            bg=STOP_BG,
-            active=STOP_HOVER,
-            fg=DANGER,
-            active_fg=DANGER_HOVER,
-            font_size=10,
-            padx=18,
-            pady=6,
-        )
-        self.stop_button.configure(state="disabled")
-        self.stop_button.pack(side="left", padx=(8, 0))
-        tk.Label(
-            inner,
-            text="F12 stops a running session",
-            bg=RAISED,
-            fg=MUTED,
-            font=(UI_FONT, 9),
-        ).pack(side="left", padx=(14, 0))
-        tk.Frame(inner, bg=RAISED).pack(side="left", fill="x", expand=True)
-        self.stats_label = tk.Label(
-            inner, text="", bg=RAISED, fg=MUTED, font=(UI_FONT, 9)
-        )
-        self.stats_label.pack(side="right", padx=(12, 0))
-        self.state_label = tk.Label(
-            inner, text="Idle", bg=RAISED, fg=MUTED, font=(UI_FONT, 10, "bold")
-        )
-        self.state_label.pack(side="right")
-
-    # -------------------------------------------------------------- dashboard
-    def _build_dashboard(self) -> None:
-        self.main_frame.pack(fill="both", expand=True)
-        self.body_frame = tk.Frame(self.main_frame, bg=BG)
-        self.body_frame.pack(fill="both", expand=True, padx=16, pady=(12, 14))
-        self.left_column = tk.Frame(self.body_frame, bg=BG)
-        self.config_column = tk.Frame(self.body_frame, bg=BG)
-        self._build_timer_card()
-        self._build_state_card()
-        self._build_activity_card()
-        self._build_review_card()
-        self._build_workspace()
-        self._build_config_column()
-        self._apply_responsive_layout(1260)
-
-    def _apply_responsive_layout(self, width: int) -> None:
-        if not hasattr(self, "config_column"):
-            return
-        effective = int(width or 0)
-        if effective <= 0:
-            effective = 1260
-        stacked = effective < 1020
-        if self._layout_stacked == stacked:
-            return
-        self._layout_stacked = stacked
-        self.left_column.grid_forget()
-        self.config_column.grid_forget()
-        self.body_frame.columnconfigure(0, weight=1)
-        self.body_frame.rowconfigure(0, weight=1)
-        if stacked:
-            self.body_frame.columnconfigure(1, weight=0, minsize=0)
-            self.left_column.grid(row=0, column=0, sticky="nsew")
-            self.config_column.grid(row=1, column=0, sticky="ew", padx=0, pady=(12, 0))
-            self.body_frame.rowconfigure(1, weight=0)
-        else:
-            self.body_frame.columnconfigure(1, weight=0, minsize=360)
-            self.left_column.grid(row=0, column=0, sticky="nsew")
-            self.config_column.grid(row=0, column=1, sticky="new", padx=(16, 0), pady=0)
-            self.body_frame.rowconfigure(1, weight=0)
-
-    def _build_timer_card(self) -> None:
-        card = self._panel(self.left_column)
-        card.pack(fill="x")
-        identity = tk.Frame(card, bg=PANEL)
-        identity.pack(fill="x", padx=16, pady=(9, 0))
-        identity_left = tk.Frame(identity, bg=PANEL)
-        identity_left.pack(side="left", fill="x", expand=True)
-        self.activity_identity_name = tk.Label(
-            identity_left,
-            text="",
-            bg=PANEL,
-            fg=ACCENT,
-            font=(UI_FONT, 11, "bold"),
-            anchor="w",
-        )
-        self.activity_identity_name.pack(anchor="w")
-        self.activity_identity_tagline = tk.Label(
-            identity_left,
-            text="",
-            bg=PANEL,
-            fg=MUTED,
-            font=(UI_FONT, 8),
-            anchor="w",
-            justify="left",
-        )
-        self.activity_identity_tagline.pack(anchor="w")
-        self.flow_badge_label = tk.Label(
-            identity,
-            text="CONFIGURE",
-            bg=SURFACE_ALT,
-            fg=BLUE,
-            font=(UI_FONT, 8, "bold"),
-            padx=8,
-            pady=2,
-        )
-        self.flow_badge_label.pack(side="right", anchor="ne")
-        row = tk.Frame(card, bg=PANEL)
-        row.pack(fill="x", padx=16, pady=(4, 6))
-        for column in range(3):
-            row.columnconfigure(column, weight=1, uniform="timer")
-        elapsed_box = tk.Frame(row, bg=PANEL)
-        elapsed_box.grid(row=0, column=0, sticky="w")
+        # The timer is the first thing across the top row after the wordmark.
+        elapsed_box = tk.Frame(command, bg=PANEL)
+        elapsed_box.pack(side="left")
         tk.Label(
             elapsed_box,
-            text="TOTAL ELAPSED",
+            text="Total elapsed",
             bg=PANEL,
             fg=MUTED,
             font=(UI_FONT, 8, "bold"),
@@ -856,11 +685,15 @@ class BotApp(RuntimeControllerMixin):
             font=(MONO_FONT, 20, "bold"),
         )
         self.elapsed_label.pack(anchor="w", pady=(1, 0))
-        active_box = tk.Frame(row, bg=PANEL)
-        active_box.grid(row=0, column=1, sticky="w")
+
+        tk.Frame(command, bg=BORDER_STRONG, width=1, height=30).pack(
+            side="left", padx=14
+        )
+        active_box = tk.Frame(command, bg=PANEL)
+        active_box.pack(side="left", padx=(0, 16))
         tk.Label(
             active_box,
-            text="ACTIVE",
+            text="Active",
             bg=PANEL,
             fg=MUTED,
             font=(UI_FONT, 8, "bold"),
@@ -869,17 +702,18 @@ class BotApp(RuntimeControllerMixin):
             active_box,
             text="00:00:00",
             bg=PANEL,
-            fg=OK_COLOR,
-            font=(MONO_FONT, 15, "bold"),
+            fg=MUTED,
+            font=(MONO_FONT, 12, "bold"),
         )
-        self.active_label.pack(anchor="w", pady=(3, 0))
-        inactive_box = tk.Frame(row, bg=PANEL)
-        inactive_box.grid(row=0, column=2, sticky="w")
+        self.active_label.pack(anchor="w", pady=(4, 0))
+
+        inactive_box = tk.Frame(command, bg=PANEL)
+        inactive_box.pack(side="left")
         inactive_title = tk.Frame(inactive_box, bg=PANEL)
         inactive_title.pack(anchor="w")
         tk.Label(
             inactive_title,
-            text="INACTIVE",
+            text="Antiban",
             bg=PANEL,
             fg=MUTED,
             font=(UI_FONT, 8, "bold"),
@@ -900,28 +734,406 @@ class BotApp(RuntimeControllerMixin):
             inactive_box,
             text="00:00:00",
             bg=PANEL,
-            fg=FG,
-            font=(MONO_FONT, 15, "bold"),
+            fg=MUTED,
+            font=(MONO_FONT, 12, "bold"),
         )
-        self.inactive_label.pack(anchor="w", pady=(3, 0))
-        self.util_canvas = tk.Canvas(
-            card,
-            height=5,
-            bg=THEME["inactive_surface"],
-            highlightthickness=0,
+        self.inactive_label.pack(anchor="w", pady=(4, 0))
+
+        self.start_button = self._button(
+            command,
+            "▶  Start",
+            self._on_start,
+            bg=START_BG,
+            active=START_HOVER,
+            font_size=10,
+            padx=16,
+            pady=6,
+        )
+        self.start_button.pack(side="right", padx=(8, 0))
+        self.stop_button = self._button(
+            command,
+            "■  Stop",
+            self._on_stop,
+            bg=STOP_BG,
+            active=STOP_HOVER,
+            fg=DANGER,
+            active_fg=DANGER_HOVER,
+            font_size=10,
+            padx=16,
+            pady=6,
+        )
+        self.stop_button.configure(state="disabled")
+        self.stop_button.pack(side="right")
+
+        self.state_label = tk.Label(
+            command,
+            text="Idle",
+            bg=PANEL,
+            fg=MUTED,
+            font=(UI_FONT, 10, "bold"),
+        )
+        self.state_label.pack(side="right", padx=(0, 12))
+
+        context = tk.Frame(inner, bg=PANEL)
+        context.pack(fill="x", pady=(6, 0))
+        tk.Label(
+            context,
+            text="Activity",
+            bg=PANEL,
+            fg=ACCENT,
+            font=(UI_FONT, 8, "bold"),
+        ).pack(side="left", padx=(0, 8))
+        self.activity_header_icon = tk.Label(
+            context,
+            text="",
+            width=25,
+            height=25,
+            bg=SURFACE_ALT,
+            fg=MUTED,
+            font=(UI_FONT, 8, "bold"),
+            compound="center",
+            highlightbackground=BORDER,
+            highlightthickness=1,
+        )
+        self.activity_header_icon.pack(side="left", padx=(0, 5))
+        self.activity_combo = ttk.Combobox(
+            context,
+            textvariable=self._activity_var,
+            state="readonly",
+            width=14,
+            values=list(self._activity_by_label),
+            font=(UI_FONT, 10, "bold"),
+        )
+        self.activity_combo.pack(side="left")
+        self.activity_combo.bind("<<ComboboxSelected>>", self._on_activity_selected)
+        self.flow_badge_label = tk.Label(
+            context,
+            text="CONFIGURE",
+            bg=SURFACE_ALT,
+            fg=BLUE,
+            font=(UI_FONT, 8, "bold"),
+            padx=8,
+            pady=3,
+        )
+        self.flow_badge_label.pack(side="left", padx=(10, 0))
+        self.connection_label = tk.Button(
+            context,
+            text="● Checking RuneLite…  ▾",
+            command=self._open_client_dialog,
+            bg=SURFACE_ALT,
+            fg=MUTED,
+            activebackground=RAISED,
+            activeforeground=FG,
+            relief="flat",
             bd=0,
+            highlightthickness=1,
+            highlightbackground=BORDER,
+            highlightcolor=ACCENT,
+            font=(UI_FONT, 9, "bold"),
+            padx=10,
+            pady=4,
+            cursor="hand2",
+            takefocus=1,
         )
-        self.util_canvas.pack(fill="x", padx=16, pady=(0, 4))
-        self.util_canvas.bind("<Configure>", lambda _e: self._draw_utilization())
+        self.connection_label.pack(side="left", padx=(14, 0))
+        self.client_button = self.connection_label
         self.break_label = tk.Label(
-            card,
+            context,
             text="",
             bg=PANEL,
             fg=WARN,
             font=(UI_FONT, 9, "bold"),
-            anchor="w",
         )
-        self._break_visible = False
+        self.break_label.pack(side="left", padx=(12, 0))
+        _info_button(
+            context,
+            lambda: self._show_help(
+                "About OSRS Agent",
+                "Single-session Rune slate control dashboard for the existing "
+                "OpenCVBot runtime. Telemetry is read from opencvbot.observability "
+                "and Target Lens; the dashboard does not add gameplay controls, "
+                "pause/resume behavior or automatic recovery actions.",
+            ),
+            bg=PANEL,
+        ).pack(side="right")
+        tk.Label(
+            context,
+            text="F12 stops a running session",
+            bg=PANEL,
+            fg=MUTED,
+            font=(UI_FONT, 8),
+        ).pack(side="right", padx=(10, 8))
+
+        self.util_canvas = tk.Canvas(
+            self.header,
+            height=4,
+            bg=THEME["inactive_surface"],
+            highlightthickness=0,
+            bd=0,
+        )
+        self.util_canvas.pack(fill="x")
+        self.util_canvas.bind("<Configure>", lambda _e: self._draw_utilization())
+        tk.Frame(self.root, bg=BORDER, height=1).pack(side="top", fill="x")
+        if self._preview_fixture is not None:
+            self.preview_banner = tk.Label(
+                self.root,
+                text=(
+                    "PREVIEW FIXTURE  ·  Simulated telemetry for UI review only — "
+                    "not connected to RuneLite and no game actions can be started."
+                ),
+                bg=ACCENT_SURFACE,
+                fg=ACCENT,
+                font=(UI_FONT, 9, "bold"),
+                anchor="w",
+                padx=16,
+                pady=5,
+            )
+            self.preview_banner.pack(side="top", fill="x")
+
+    # ---------------------------------------------------------- activity rail
+    def _build_activity_rail(self) -> None:
+        """Compact vertical OSRS activity rail, fixed beside the workspace."""
+        self.activity_rail = tk.Frame(
+            self.workspace_shell,
+            bg=SURFACE_ALT,
+            width=68,
+            highlightbackground=BORDER,
+            highlightthickness=1,
+        )
+        self.activity_rail.pack(side="left", fill="y")
+        self.activity_rail.pack_propagate(False)
+        rail_inner = tk.Frame(self.activity_rail, bg=SURFACE_ALT)
+        rail_inner.pack(fill="x", padx=6, pady=(8, 8))
+        tk.Label(
+            rail_inner,
+            text="OA",
+            bg=PANEL,
+            fg=ACCENT,
+            font=(UI_FONT, 9, "bold"),
+            width=4,
+            highlightbackground=BORDER_STRONG,
+            highlightthickness=1,
+            pady=6,
+        ).pack(fill="x", pady=(0, 10))
+        for spec in self.specs:
+            label = ACTIVITY_RAIL_LABELS.get(spec.id, spec.id[:5].title())
+            icon_name = ACTIVITY_RAIL_ICONS.get(spec.id)
+            photo = None
+            if icon_name:
+                path = SKILL_ICON_DIR / f"{icon_name}.png"
+                if path.is_file():
+                    try:
+                        source = tk.PhotoImage(file=str(path))
+                        photo = tk.PhotoImage(width=25, height=25)
+                        offset_x = max(0, (25 - source.width()) // 2)
+                        offset_y = max(0, (25 - source.height()) // 2)
+                        photo.tk.call(
+                            photo,
+                            "copy",
+                            source,
+                            "-from",
+                            0,
+                            0,
+                            source.width(),
+                            source.height(),
+                            "-to",
+                            offset_x,
+                            offset_y,
+                        )
+                        self._rail_images[spec.id] = photo
+                    except tk.TclError:
+                        photo = None
+            if photo is None:
+                photo = tk.PhotoImage(width=25, height=25)
+                self._rail_images[spec.id] = photo
+            button = tk.Button(
+                rail_inner,
+                text=label,
+                image=photo,
+                compound="top",
+                command=lambda activity_id=spec.id: self._on_rail_activity(activity_id),
+                bg=SURFACE_ALT,
+                fg=MUTED,
+                activebackground=RAISED,
+                activeforeground=FG,
+                disabledforeground=MUTED,
+                relief="flat",
+                bd=0,
+                highlightthickness=1,
+                highlightbackground=SURFACE_ALT,
+                highlightcolor=ACCENT,
+                font=(UI_FONT, 8, "bold"),
+                padx=3,
+                pady=4,
+                cursor="hand2",
+                takefocus=1,
+            )
+            button.pack(fill="x", pady=(0, 5))
+            button.bind(
+                "<Return>",
+                lambda _event, widget=button: (
+                    widget.invoke() if widget["state"] != "disabled" else None
+                ),
+            )
+            button.bind(
+                "<space>",
+                lambda _event, widget=button: (
+                    widget.invoke() if widget["state"] != "disabled" else None
+                ),
+            )
+            self.activity_rail_buttons[spec.id] = button
+        self._update_activity_rail()
+
+    def _update_activity_rail(self) -> None:
+        spec = self.spec
+        current_id = spec.id if spec is not None else ""
+        locked = bool(
+            self._session_active()
+            or getattr(self, "_preview_fixture", None) is not None
+            or getattr(self, "_rail_locked", False)
+        )
+        for activity_id, button in self.activity_rail_buttons.items():
+            selected = activity_id == current_id
+            state = "disabled" if locked else "normal"
+            try:
+                button.configure(
+                    state=state,
+                    bg=ACCENT_SURFACE if selected else SURFACE_ALT,
+                    fg=ACCENT if selected else MUTED,
+                    disabledforeground=ACCENT if selected else MUTED,
+                    activebackground=RAISED if not selected else ACCENT_SURFACE,
+                    highlightbackground=(BORDER_STRONG if selected else SURFACE_ALT),
+                )
+            except tk.TclError:
+                pass
+
+    def _on_rail_activity(self, activity_id: str) -> None:
+        if getattr(self, "_preview_fixture", None) is not None:
+            self._update_activity_rail()
+            return
+        if self._session_active():
+            self._append_log(
+                "Stop the current session before changing activity.",
+                level="WARN",
+                source="Session",
+            )
+            self._update_activity_rail()
+            return
+        spec = next((item for item in self.specs if item.id == activity_id), None)
+        if spec is None or (self.spec is not None and spec.id == self.spec.id):
+            return
+        self._activity_var.set(self._activity_label_by_id.get(spec.id, spec.name))
+        self._on_activity_selected()
+
+    # -------------------------------------------------------------- dashboard
+    def _build_dashboard(self) -> None:
+        self.main_frame.pack(fill="both", expand=True)
+        self.body_frame = tk.Frame(self.main_frame, bg=BG)
+        self.body_frame.pack(fill="both", expand=True, padx=16, pady=(12, 16))
+        self._build_setup_band()
+        self.left_column = tk.Frame(self.body_frame, bg=BG)
+        self.left_column.pack(fill="both", expand=True, pady=(12, 0))
+        self._build_state_card()
+        self._build_activity_card()
+        self._build_review_card()
+        self._build_workspace()
+        self._apply_responsive_layout(1260)
+
+    def _build_setup_band(self) -> None:
+        """Top-of-page setup band: activity options and antiban settings."""
+        self.setup_band = tk.Frame(self.body_frame, bg=BG)
+        self.setup_band.pack(fill="x")
+        header = tk.Frame(self.setup_band, bg=BG)
+        header.pack(fill="x", pady=(0, 7))
+        tk.Label(
+            header,
+            text="Session setup",
+            bg=BG,
+            fg=FG,
+            font=(UI_FONT, 12, "bold"),
+        ).pack(side="left")
+        _info_button(
+            header,
+            lambda: self._show_help(
+                "Session setup",
+                "Activity options, antiban timing and the RuneLite client are "
+                "kept at the top of the dashboard. Values save to "
+                "gui_settings.json on change/focus loss and on Start; validation "
+                "is unchanged. Use the RuneLite client button to choose a window "
+                "or bind a process ID.",
+            ),
+            bg=BG,
+        ).pack(side="left", padx=(6, 0))
+        tk.Label(
+            header,
+            text="Activity, antiban and the RuneLite client live here before monitoring.",
+            bg=BG,
+            fg=MUTED,
+            font=(UI_FONT, 9),
+        ).pack(side="left", padx=(10, 0))
+        self.setup_client_button = self._button(
+            header,
+            "RuneLite client…",
+            self._open_client_dialog,
+            bg=FIELD,
+            active=FIELD_HOVER,
+            font_size=9,
+            padx=10,
+            pady=4,
+        )
+        self.setup_client_button.pack(side="right")
+
+        self.setup_grid = tk.Frame(self.setup_band, bg=BG)
+        self.setup_grid.pack(fill="x")
+        self.config_column = self.setup_grid
+        self.options_section = CollapsibleSection(
+            self.setup_grid,
+            "Activity configuration",
+            open=True,
+            info_command=self._show_activity_info,
+            on_change=self._schedule_canvas_sync,
+        )
+        self.options_content = tk.Frame(self.options_section.content, bg=PANEL)
+        self.options_content.pack(fill="x")
+        self.antiban_section = CollapsibleSection(
+            self.setup_grid,
+            "Antiban & timing",
+            open=False,
+            info_command=self._show_antiban_info,
+            on_change=self._schedule_canvas_sync,
+        )
+        self.antiban_content = tk.Frame(self.antiban_section.content, bg=PANEL)
+        self.antiban_content.pack(fill="x")
+
+    def _apply_responsive_layout(self, width: int) -> None:
+        if not hasattr(self, "setup_grid"):
+            return
+        effective = int(width or 0)
+        if effective <= 0:
+            effective = 1260
+        stacked = effective < 1080
+        if self._layout_stacked == stacked:
+            return
+        self._layout_stacked = stacked
+        self.options_section.frame.grid_forget()
+        self.antiban_section.frame.grid_forget()
+        self.setup_grid.columnconfigure(0, weight=1, uniform="setup")
+        if stacked:
+            self.setup_grid.columnconfigure(1, weight=0, uniform="")
+            self.options_section.frame.grid(
+                row=0, column=0, sticky="ew", padx=0, pady=0
+            )
+            self.antiban_section.frame.grid(
+                row=1, column=0, sticky="ew", padx=0, pady=(8, 0)
+            )
+        else:
+            self.setup_grid.columnconfigure(1, weight=1, uniform="setup")
+            self.options_section.frame.grid(
+                row=0, column=0, sticky="new", padx=(0, 8), pady=0
+            )
+            self.antiban_section.frame.grid(
+                row=0, column=1, sticky="new", padx=(8, 0), pady=0
+            )
 
     def _build_state_card(self) -> None:
         card = self._panel(self.left_column)
@@ -930,10 +1142,10 @@ class BotApp(RuntimeControllerMixin):
         title_row.pack(fill="x", padx=16, pady=(8, 0))
         tk.Label(
             title_row,
-            text="SESSION STATE",
+            text="Session state",
             bg=PANEL,
-            fg=MUTED,
-            font=(UI_FONT, 9, "bold"),
+            fg=FG,
+            font=(UI_FONT, 10, "bold"),
         ).pack(side="left")
         _info_button(
             title_row,
@@ -949,6 +1161,17 @@ class BotApp(RuntimeControllerMixin):
             ),
             bg=PANEL,
         ).pack(side="left", padx=(6, 0))
+        self.stats_label = tk.Label(
+            title_row,
+            text="",
+            bg=PANEL,
+            fg=MUTED,
+            font=(UI_FONT, 8),
+            anchor="e",
+            justify="right",
+            wraplength=460,
+        )
+        self.stats_label.pack(side="right")
         grid = tk.Frame(card, bg=PANEL)
         grid.pack(fill="x", padx=16, pady=(5, 2))
         for column, weight in ((0, 1), (1, 1), (2, 2), (3, 1), (4, 1)):
@@ -997,8 +1220,29 @@ class BotApp(RuntimeControllerMixin):
     def _build_activity_card(self) -> None:
         card = self._panel(self.left_column)
         card.pack(fill="x", pady=(8, 0))
+        identity = tk.Frame(card, bg=PANEL)
+        identity.pack(fill="x", padx=16, pady=(9, 0))
+        self.activity_identity_name = tk.Label(
+            identity,
+            text="",
+            bg=PANEL,
+            fg=ACCENT,
+            font=(UI_FONT, 11, "bold"),
+            anchor="w",
+        )
+        self.activity_identity_name.pack(anchor="w")
+        self.activity_identity_tagline = tk.Label(
+            identity,
+            text="",
+            bg=PANEL,
+            fg=MUTED,
+            font=(UI_FONT, 8),
+            anchor="w",
+            justify="left",
+        )
+        self.activity_identity_tagline.pack(anchor="w", pady=(2, 0))
         header = tk.Frame(card, bg=PANEL)
-        header.pack(fill="x", padx=16, pady=(9, 2))
+        header.pack(fill="x", padx=16, pady=(7, 2))
         icon_box = tk.Frame(
             header,
             bg=SURFACE_ALT,
@@ -1452,90 +1696,78 @@ class BotApp(RuntimeControllerMixin):
             font=(UI_FONT, 8),
         ).pack(side="right")
 
-    # ----------------------------------------------------------- configuration
-    def _build_config_column(self) -> None:
-        header = tk.Frame(self.config_column, bg=BG)
-        header.pack(fill="x", pady=(0, 8))
+    # -------------------------------------------------------- client dialog
+    def _build_client_dialog(self) -> None:
+        """Build the hidden RuneLite client dialog opened from the top bar."""
+        dlg = tk.Toplevel(self.root)
+        dlg.withdraw()
+        self._client_dialog = dlg
+        dlg.title("RuneLite client & connection")
+        dlg.configure(bg=PANEL)
+        dlg.resizable(False, False)
+        dlg.protocol("WM_DELETE_WINDOW", self._close_client_dialog)
+        dlg.bind("<Escape>", lambda _event: self._close_client_dialog())
+
+        shell = tk.Frame(dlg, bg=PANEL)
+        shell.pack(fill="both", expand=True, padx=16, pady=14)
+        title_row = tk.Frame(shell, bg=PANEL)
+        title_row.pack(fill="x")
         tk.Label(
-            header,
-            text="Configuration",
-            bg=BG,
-            fg=FG,
+            title_row,
+            text="RuneLite client & connection",
+            bg=PANEL,
+            fg=ACCENT,
             font=(UI_FONT, 12, "bold"),
         ).pack(side="left")
         _info_button(
-            header,
-            lambda: self._show_help(
-                "Configuration",
-                "All existing bot, antiban and RuneLite client settings remain "
-                "available in collapsible groups. Values save to "
-                "gui_settings.json on change/focus loss and on Start; validation "
-                "is unchanged.",
-            ),
-            bg=BG,
-        ).pack(side="left", padx=(6, 0))
-
-        self.options_section = CollapsibleSection(
-            self.config_column,
-            "Activity configuration",
-            open=True,
-            info_command=self._show_activity_info,
-            on_change=self._schedule_canvas_sync,
-        )
-        self.options_section.frame.pack(fill="x", pady=(0, 8))
-        self.options_content = tk.Frame(self.options_section.content, bg=PANEL)
-        self.options_content.pack(fill="x")
-
-        self.antiban_section = CollapsibleSection(
-            self.config_column,
-            "Antiban & timing",
-            open=False,
-            info_command=self._show_antiban_info,
-            on_change=self._schedule_canvas_sync,
-        )
-        self.antiban_section.frame.pack(fill="x", pady=(0, 8))
-        self.antiban_content = tk.Frame(self.antiban_section.content, bg=PANEL)
-        self.antiban_content.pack(fill="x")
-
-        self.client_section = CollapsibleSection(
-            self.config_column,
-            "RuneLite client & connection",
-            open=True,
-            info_command=self._show_client_info,
-            on_change=self._schedule_canvas_sync,
-        )
-        self.client_section.frame.pack(fill="x", pady=(0, 8))
-        self._build_client_controls(self.client_section.content)
-
-    def _build_client_controls(self, parent: tk.Frame) -> None:
-        self.main_window_label = tk.Label(
-            parent,
-            text="Checking RuneLite…",
+            title_row,
+            self._show_client_info,
             bg=PANEL,
+        ).pack(side="right")
+        tk.Label(
+            shell,
+            text=(
+                "Choose a visible RuneLite window or bind its PID. The bound "
+                "client is saved and used for the Target Lens feed filter."
+            ),
+            bg=PANEL,
+            fg=MUTED,
+            font=(UI_FONT, 9),
+            anchor="w",
+            justify="left",
+            wraplength=560,
+        ).pack(fill="x", pady=(4, 8))
+        self.main_window_label = tk.Label(
+            shell,
+            text="Checking RuneLite…",
+            bg=SURFACE_ALT,
             fg=FG,
             font=(UI_FONT, 9),
             anchor="w",
             justify="left",
-            wraplength=320,
+            wraplength=544,
+            padx=10,
+            pady=8,
+            highlightbackground=BORDER,
+            highlightthickness=1,
         )
-        self.main_window_label.pack(fill="x", anchor="w")
+        self.main_window_label.pack(fill="x")
         self._window_labels.append(self.main_window_label)
-        client_row = tk.Frame(parent, bg=PANEL)
-        client_row.pack(fill="x", pady=(8, 0))
+
         tk.Label(
-            client_row,
-            text="RuneLite client",
+            shell,
+            text="Visible RuneLite windows",
             bg=PANEL,
             fg=MUTED,
-            font=(UI_FONT, 9),
-        ).pack(anchor="w")
-        combo_row = tk.Frame(parent, bg=PANEL)
-        combo_row.pack(fill="x", pady=(3, 0))
+            font=(UI_FONT, 8, "bold"),
+        ).pack(anchor="w", pady=(12, 3))
+        combo_row = tk.Frame(shell, bg=PANEL)
+        combo_row.pack(fill="x")
         self.client_combo = ttk.Combobox(
             combo_row,
             textvariable=self._client_var,
             state="disabled",
-            width=30,
+            width=52,
             font=(UI_FONT, 9),
         )
         self.client_combo.pack(side="left", fill="x", expand=True)
@@ -1546,29 +1778,78 @@ class BotApp(RuntimeControllerMixin):
             style="Small.TButton",
             command=self._on_client_refresh,
         )
-        self.client_refresh_button.pack(side="left", padx=(6, 0))
-        self.assets_label = tk.Label(
-            parent,
-            text="",
+        self.client_refresh_button.pack(side="left", padx=(8, 0))
+
+        tk.Label(
+            shell,
+            text="Bind by PID",
+            bg=PANEL,
+            fg=MUTED,
+            font=(UI_FONT, 8, "bold"),
+        ).pack(anchor="w", pady=(12, 3))
+        pid_row = tk.Frame(shell, bg=PANEL)
+        pid_row.pack(fill="x")
+        self.client_pid_var = tk.StringVar(value="")
+        self.client_pid_entry = tk.Entry(
+            pid_row,
+            textvariable=self.client_pid_var,
+            width=16,
+            bg=FIELD,
+            fg=FG,
+            disabledbackground=SURFACE_ALT,
+            disabledforeground=MUTED,
+            insertbackground=FG,
+            relief="flat",
+            highlightthickness=1,
+            highlightbackground=BORDER_STRONG,
+            highlightcolor=ACCENT,
+            font=(MONO_FONT, 10),
+        )
+        self.client_pid_entry.pack(side="left")
+        self.client_pid_entry.bind("<Return>", lambda _event: self._on_bind_pid())
+        self.client_bind_button = self._button(
+            pid_row,
+            "Bind PID",
+            self._on_bind_pid,
+            bg=FIELD,
+            active=FIELD_HOVER,
+            font_size=9,
+            padx=12,
+            pady=4,
+        )
+        self.client_bind_button.pack(side="left", padx=(8, 0))
+        tk.Label(
+            pid_row,
+            text="Use when more than one client is open.",
             bg=PANEL,
             fg=MUTED,
             font=(UI_FONT, 8),
+        ).pack(side="left", padx=(10, 0))
+        self._client_feedback_var = tk.StringVar(value="")
+        self._client_feedback_label = tk.Label(
+            shell,
+            textvariable=self._client_feedback_var,
+            bg=PANEL,
+            fg=MUTED,
+            font=(UI_FONT, 9),
             anchor="w",
             justify="left",
-            wraplength=320,
+            wraplength=560,
         )
-        self.assets_label.pack(fill="x", anchor="w", pady=(6, 0))
-        login_row = tk.Frame(parent, bg=PANEL)
-        login_row.pack(fill="x", pady=(8, 0))
+        self._client_feedback_label.pack(fill="x", pady=(6, 0))
+
+        tk.Frame(shell, bg=BORDER, height=1).pack(fill="x", pady=(12, 10))
+        login_row = tk.Frame(shell, bg=PANEL)
+        login_row.pack(fill="x")
         self.login_button = self._button(
             login_row,
             "Log in to game",
             self._on_login,
             bg=BLUE,
             active=BLUE,
-            font_size=8,
-            padx=10,
-            pady=4,
+            font_size=9,
+            padx=12,
+            pady=5,
         )
         self.login_button.pack(side="left")
         self.login_status_label = tk.Label(
@@ -1579,11 +1860,146 @@ class BotApp(RuntimeControllerMixin):
             font=(UI_FONT, 8),
             anchor="w",
             justify="left",
-            wraplength=210,
+            wraplength=410,
         )
-        self.login_status_label.pack(side="left", fill="x", expand=True, padx=(8, 0))
+        self.login_status_label.pack(side="left", fill="x", expand=True, padx=(10, 0))
+        self.assets_label = tk.Label(
+            shell,
+            text="",
+            bg=PANEL,
+            fg=MUTED,
+            font=(UI_FONT, 8),
+            anchor="w",
+            justify="left",
+            wraplength=560,
+        )
+        self.assets_label.pack(fill="x", pady=(10, 0))
+        footer = tk.Frame(shell, bg=PANEL)
+        footer.pack(fill="x", pady=(12, 0))
+        tk.Label(
+            footer,
+            text="Target Lens is read-only; opening the panel never launches RuneLite.",
+            bg=PANEL,
+            fg=MUTED,
+            font=(UI_FONT, 8),
+        ).pack(side="left")
+        close_button = self._button(
+            footer,
+            "Close",
+            self._close_client_dialog,
+            bg=FIELD,
+            active=FIELD_HOVER,
+            font_size=9,
+            padx=14,
+            pady=5,
+        )
+        close_button.pack(side="right")
+
+    def _client_dialog_exists(self) -> bool:
+        dlg = getattr(self, "_client_dialog", None)
+        if dlg is None:
+            return False
+        try:
+            return bool(dlg.winfo_exists())
+        except tk.TclError:
+            return False
+
+    def _open_client_dialog(self) -> None:
+        if not self._client_dialog_exists():
+            self._build_client_dialog()
+        dlg = self._client_dialog
+        assert dlg is not None
+        if self._preview_fixture is None:
+            self._refresh_clients()
+        else:
+            self._refresh_clients_placeholder()
+        self._refresh_status()
+        self._refresh_assets_label()
+        info = self.bound_client()
+        if info is not None:
+            self.client_pid_var.set(str(info["pid"]))
+        self._set_client_feedback("", MUTED)
+        try:
+            visible_root = self.root.state() != "withdrawn"
+            dlg.transient(self.root if visible_root else "")
+        except tk.TclError:
+            pass
+        dlg.deiconify()
+        dlg.lift()
+        try:
+            self.root.update_idletasks()
+            x = self.root.winfo_rootx() + max(24, (self.root.winfo_width() - 620) // 2)
+            y = self.root.winfo_rooty() + max(24, (self.root.winfo_height() - 420) // 3)
+            dlg.geometry(f"+{max(0, x)}+{max(0, y)}")
+        except tk.TclError:
+            pass
+        if self._preview_fixture is None:
+            self.client_combo.focus_set()
+        else:
+            dlg.focus_set()
+
+    def _close_client_dialog(self) -> None:
+        dlg = getattr(self, "_client_dialog", None)
+        if dlg is not None:
+            try:
+                dlg.withdraw()
+            except tk.TclError:
+                pass
+        try:
+            self.connection_label.focus_set()
+        except (AttributeError, tk.TclError):
+            pass
+
+    def _set_client_feedback(self, text: str, color: str = MUTED) -> None:
+        var = getattr(self, "_client_feedback_var", None)
+        label = getattr(self, "_client_feedback_label", None)
+        if var is None or label is None:
+            return
+        try:
+            var.set(str(text or ""))
+            label.configure(fg=color)
+        except tk.TclError:
+            pass
+
+    def _on_bind_pid(self) -> None:
+        self._bind_client_pid(self.client_pid_var.get())
 
     # ------------------------------------------------------------- bot switch
+    def _update_activity_header_icon(self) -> None:
+        label = getattr(self, "activity_header_icon", None)
+        if label is None:
+            return
+        spec = self.spec
+        icon_key = ACTIVITY_HEADER_ICONS.get(spec.id if spec is not None else "", "")
+        path = SKILL_ICON_DIR / f"{icon_key}.png" if icon_key else None
+        photo = None
+        if path is not None and path.is_file():
+            cache_key = f"{path}:header"
+            photo = self._skill_images.get(cache_key)
+            if photo is None:
+                try:
+                    photo = tk.PhotoImage(file=str(path))
+                    self._skill_images[cache_key] = photo
+                except tk.TclError:
+                    photo = None
+        if photo is not None:
+            self._activity_header_photo = photo
+            try:
+                label.configure(image=photo, text="", width=25, height=25, fg=MUTED)
+            except tk.TclError:
+                pass
+            return
+        self._activity_header_photo = None
+        initials = (
+            ("TR" if spec is not None and spec.id == "travel" else "QU")
+            if spec is not None
+            else "OA"
+        )
+        try:
+            label.configure(image="", text=initials, width=3, height=1, fg=ACCENT)
+        except tk.TclError:
+            pass
+
     def _set_activity_locked(self, locked: bool) -> None:
         combo = getattr(self, "activity_combo", None)
         if combo is None:
@@ -1596,6 +2012,8 @@ class BotApp(RuntimeControllerMixin):
             )
         except tk.TclError:
             pass
+        self._rail_locked = bool(locked)
+        self._update_activity_rail()
 
     def _on_activity_selected(self, _event: object = None) -> None:
         if self._preview_fixture is not None:
@@ -1633,6 +2051,8 @@ class BotApp(RuntimeControllerMixin):
         self.spec = spec
         label = self._activity_label_by_id.get(spec.id, spec.name)
         self._activity_var.set(label)
+        self._update_activity_header_icon()
+        self._update_activity_rail()
         if hasattr(self, "options_content"):
             for child in self.options_content.winfo_children():
                 child.destroy()
@@ -2163,23 +2583,29 @@ class BotApp(RuntimeControllerMixin):
         """Clearly-labelled placeholder for preview mode (no live window scan)."""
         self._clients = []
         self._selected_hwnd = None
+        self._target_feed.set_player_name(None)
         self._client_var.set("Preview fixture — simulated connection")
         combo = getattr(self, "client_combo", None)
         if combo is not None:
-            combo.configure(values=("Preview fixture — simulated connection",))
-            combo.configure(state="disabled")
-        for button_name in ("login_button", "client_refresh_button"):
-            button = getattr(self, button_name, None)
-            if button is not None:
-                try:
-                    button.configure(state="disabled")
-                except tk.TclError:
-                    pass
-        for combo in getattr(self, "_interface_combos", ()):
             try:
+                combo.configure(values=("Preview fixture — simulated connection",))
                 combo.configure(state="disabled")
             except tk.TclError:
                 pass
+        try:
+            self.client_combo.configure(state="disabled")
+            self.login_button.configure(state="disabled")
+            self.login_status_label.configure(
+                text="Preview fixture — live login disabled", fg=self.UI_WARN
+            )
+            self.client_pid_entry.configure(state="disabled")
+            self.client_bind_button.configure(state="disabled")
+            self.client_refresh_button.configure(state="disabled")
+            self._set_client_feedback(
+                "Preview fixture — client binding is disabled.", self.UI_WARN
+            )
+        except (AttributeError, tk.TclError):
+            pass
         self._refresh_assets_label()
 
     def _refresh_status(self) -> None:
@@ -2244,7 +2670,11 @@ class BotApp(RuntimeControllerMixin):
         header_label = getattr(self, "connection_label", None)
         if header_label is not None:
             try:
-                header_label.configure(text=short, fg=short_color)
+                header_label.configure(
+                    text=f"{short}  ▾",
+                    fg=short_color,
+                    activeforeground=short_color,
+                )
             except tk.TclError:
                 pass
 
@@ -2293,16 +2723,8 @@ class BotApp(RuntimeControllerMixin):
                 self.break_label.configure(
                     text=f"Break {format_hms(max(0.0, break_remaining))} left"
                 )
-                if not self._break_visible:
-                    self.break_label.pack(fill="x", padx=16, pady=(0, 7))
-                    self._break_visible = True
-                    self._schedule_canvas_sync()
             else:
                 self.break_label.configure(text="")
-                if self._break_visible:
-                    self.break_label.pack_forget()
-                    self._break_visible = False
-                    self._schedule_canvas_sync()
             self._util_active_fraction = (
                 max(0.0, min(1.0, float(active) / float(elapsed)))
                 if elapsed > 0
@@ -2944,13 +3366,17 @@ class BotApp(RuntimeControllerMixin):
             self.options_section.set_summary(self._activity_config_summary())
         if hasattr(self, "antiban_section"):
             self.antiban_section.set_summary(self._antiban_summary())
-        if hasattr(self, "client_section"):
-            client_summary = view.client.label
-            if view.client.pid:
-                client_summary += f" · PID {view.client.pid}"
-            if view.preview:
-                client_summary = "Preview fixture"
-            self.client_section.set_summary(client_summary)
+        client_summary = view.client.label
+        if view.client.pid:
+            client_summary += f" · PID {view.client.pid}"
+        if view.preview:
+            client_summary = "Preview fixture"
+        setup_client = getattr(self, "setup_client_button", None)
+        if setup_client is not None:
+            try:
+                setup_client.configure(text=f"RuneLite client · {client_summary}…")
+            except tk.TclError:
+                pass
 
         skill = view.primary_skill
         self._set_skill_icon(skill)
@@ -3740,37 +4166,18 @@ def _preview_from_args(argv: list[str]) -> str | None:
     return scenario
 
 
-def create_interface_app(
-    root: tk.Tk,
-    mode: str,
-    *,
-    preview_scenario: str | None = None,
-) -> Any:
-    """Create exactly one interface/controller instance for the chosen mode."""
-    normalized = mode if mode in {UI_MODE_MODERN, UI_MODE_LEGACY} else UI_MODE_DEFAULT
-    if normalized == UI_MODE_LEGACY:
-        from opencvbot.gui_legacy import LegacyBotApp
-
-        return LegacyBotApp(root)
-    return BotApp(root, preview_scenario=preview_scenario)
-
-
-def _resolve_launch_mode(
-    argv: list[str], *, persisted_mode: str | None = None
-) -> tuple[str, str | None]:
-    preview = _preview_from_args(argv)
-    interface_override = parse_interface_arg(argv)
-    if preview is not None and interface_override == UI_MODE_LEGACY:
-        raise SystemExit("--preview fixtures are available only in Modern V2")
-    if preview is not None:
-        return UI_MODE_MODERN, preview
-    mode = interface_override or persisted_mode or load_ui_mode()
-    return (mode if mode in {UI_MODE_MODERN, UI_MODE_LEGACY} else UI_MODE_DEFAULT), None
+def _check_retired_args(argv: list[str] | tuple[str, ...]) -> None:
+    for arg in argv:
+        if arg == "--interface" or str(arg).startswith("--interface="):
+            raise SystemExit(
+                "--interface was retired: OSRS Agent now has one Rune slate UI."
+            )
 
 
 def main() -> None:
     argv = sys.argv[1:]
-    mode, preview = _resolve_launch_mode(argv)
+    _check_retired_args(argv)
+    preview = _preview_from_args(argv)
     win32.enable_dpi_awareness()
     launch: RuneliteLaunch | None = None
     if preview is None:
@@ -3785,19 +4192,11 @@ def main() -> None:
             launch = RuneliteLaunch(
                 "failed", f"Could not configure Target Lens for RuneLite: {exc}"
             )
-    while True:
-        root = tk.Tk()
-        app = create_interface_app(
-            root, mode, preview_scenario=preview if mode == UI_MODE_MODERN else None
-        )
-        if launch is not None:
-            app.set_runelite_launch(launch)
-        root.mainloop()
-        restart = getattr(app, "restart_interface", None)
-        if not restart:
-            break
-        mode = restart
-        preview = None
+    root = tk.Tk()
+    app = BotApp(root, preview_scenario=preview)
+    if launch is not None:
+        app.set_runelite_launch(launch)
+    root.mainloop()
 
 
 if __name__ == "__main__":

@@ -1,9 +1,7 @@
-"""Shared runtime/controller mixin for Legacy V1 and Modern V2 interfaces.
+"""Runtime/controller mixin for the OSRS Agent Tkinter interface.
 
-Both interface modules inherit these session, client, settings, login,
-recorder, timer and durability methods so there is only one runtime/controller
-implementation. Layout, rendering and interface-specific dialogs live in the
-UI modules.
+The mixin owns session, client, settings, login, recorder, timer and durability
+behavior. Layout and presentation live in ``opencvbot.gui``.
 """
 
 from __future__ import annotations
@@ -33,15 +31,6 @@ from opencvbot.storage import (
     save_macro,
     user_data_dir,
 )
-from opencvbot.ui_mode import (
-    UI_MODE_DEFAULT,
-    UI_MODE_LABELS,
-    UI_MODE_MODERN,
-    UI_MODES,
-    mode_label,
-    normalize_ui_mode,
-    save_ui_mode,
-)
 
 POLL_MS = 120
 STATUS_MS = 800
@@ -53,7 +42,7 @@ MONO_FONT = "Consolas"
 
 
 class RuntimeControllerMixin:
-    """Single shared runtime/controller layer for both Tk interface modes."""
+    """Runtime/controller layer for the single Tk interface."""
 
     UI_OK_COLOR = "#83ca91"
     UI_WARN = "#eda54d"
@@ -66,7 +55,6 @@ class RuntimeControllerMixin:
         templates_dir: Path | str,
         hover_dir: Path | str,
         *,
-        ui_mode: str = UI_MODE_MODERN,
         preview_scenario: str | None = None,
     ) -> None:
         self.root = root
@@ -100,15 +88,13 @@ class RuntimeControllerMixin:
         self._client_label_by_hwnd: dict[int, str] = {}
         self._client_values: tuple[str, ...] = ()
         self._client_var = tk.StringVar(value="")
+        self.client_combo: ttk.Combobox | None = None
+        self._client_dialog: tk.Toplevel | None = None
         self._login_thread: threading.Thread | None = None
         self._login_stop: threading.Event | None = None
         self.run_timer: RunTimer | None = None
         self._worker_had_error = False
         self._initializing = True
-        self._ui_mode = normalize_ui_mode(ui_mode) or UI_MODE_DEFAULT
-        self._interface_var = tk.StringVar(value=mode_label(self._ui_mode))
-        self._interface_combos: list[ttk.Combobox] = []
-        self.restart_interface: str | None = None
         self._preview_scenario = (
             str(preview_scenario).strip() if preview_scenario else None
         )
@@ -173,83 +159,8 @@ class RuntimeControllerMixin:
             or (self._login_thread is not None and self._login_thread.is_alive())
         )
 
-    # ------------------------------------------------------ interface switch
-    def _make_interface_selector(
-        self,
-        parent: tk.Misc,
-        *,
-        bg: str,
-        fg: str,
-        muted: str,
-        font: tuple[str, int] | None = None,
-    ) -> tk.Frame:
-        frame = tk.Frame(parent, bg=bg)
-        tk.Label(
-            frame,
-            text="Interface",
-            bg=bg,
-            fg=muted,
-            font=font or (UI_FONT, 9),
-        ).pack(side="left", padx=(0, 4))
-        combo = ttk.Combobox(
-            frame,
-            textvariable=self._interface_var,
-            state="readonly",
-            width=10,
-            values=[UI_MODE_LABELS[mode] for mode in UI_MODES],
-            font=font or (UI_FONT, 9),
-        )
-        combo.pack(side="left")
-        combo.bind("<<ComboboxSelected>>", self._on_interface_selected)
-        self._interface_combos.append(combo)
-        return frame
-
-    def _on_interface_selected(self, _event: object = None) -> None:
-        selected = normalize_ui_mode(self._interface_var.get())
-        if selected is None or selected == self._ui_mode:
-            self._interface_var.set(mode_label(self._ui_mode))
-            return
-        if getattr(self, "_preview_fixture", None) is not None:
-            messagebox.showinfo(
-                "Preview fixture",
-                "Exit preview mode before switching interfaces.",
-                parent=self.root,
-            )
-            self._interface_var.set(mode_label(self._ui_mode))
-            return
-        if self._session_active():
-            messagebox.showinfo(
-                "Session active",
-                "Stop the session before switching interfaces.",
-                parent=self.root,
-            )
-            self._interface_var.set(mode_label(self._ui_mode))
-            return
-        self._request_interface_switch(selected)
-
-    def _request_interface_switch(self, mode: str) -> bool:
-        normalized = normalize_ui_mode(mode)
-        if normalized is None or normalized == self._ui_mode:
-            return False
-        if self._session_active():
-            messagebox.showinfo(
-                "Session active",
-                "Stop the session before switching interfaces.",
-                parent=self.root,
-            )
-            return False
-        self._save_settings()
-        self._settings["interface"] = normalized
-        try:
-            save_ui_mode(normalized)
-        except OSError:
-            pass
-        self.restart_interface = normalized
-        self._on_close()
-        return True
-
     def _save_settings(self) -> None:
-        """Persist run settings, bot options, client and interface preference."""
+        """Persist run settings, bot options and bound client."""
         if getattr(self, "_preview_fixture", None) is not None:
             return
         saved_run = self._settings.get("run")
@@ -318,14 +229,11 @@ class RuntimeControllerMixin:
         existing = dict(self._settings)
         settings: dict[str, Any] = {"version": 1, "run": run, "options": options}
         for key, value in existing.items():
-            if key not in {"version", "run", "options", "client"}:
+            if key not in {"version", "run", "options", "client", "interface"}:
                 settings[key] = value
         saved_client = self._settings.get("client")
         if isinstance(saved_client, dict) and saved_client:
             settings["client"] = dict(saved_client)
-        interface = normalize_ui_mode(self._settings.get("interface"))
-        if interface is not None:
-            settings["interface"] = interface
         self._settings = settings
         try:
             save_gui_settings(self._settings)
@@ -422,15 +330,8 @@ class RuntimeControllerMixin:
         self._client_labels = label_to_hwnd
         self._client_label_by_hwnd = label_by_hwnd
         value_tuple = tuple(values)
-        combo = getattr(self, "client_combo", None)
-        if combo is not None:
-            if value_tuple != self._client_values:
-                combo.configure(values=values)
-                self._client_values = value_tuple
-            try:
-                combo.configure(state="readonly" if values else "disabled")
-            except tk.TclError:
-                pass
+        self._client_values = value_tuple
+        self._sync_client_controls()
         target: int | None = None
         current = self._selected_hwnd
         if current is not None and any(item[0] == current for item in windows):
@@ -456,6 +357,27 @@ class RuntimeControllerMixin:
                     target = windows[0][0]
         self._apply_client_binding(target, persist=persist)
 
+    def _sync_client_controls(self) -> None:
+        """Populate the client picker when its modal is open."""
+        combo = getattr(self, "client_combo", None)
+        if combo is None:
+            return
+        if getattr(self, "_preview_fixture", None) is not None:
+            values = ("Preview fixture — simulated connection",)
+            state = "disabled"
+        else:
+            values = self._client_values
+            state = "readonly" if values else "disabled"
+        try:
+            if not combo.winfo_exists():
+                return
+            if tuple(str(value) for value in combo.cget("values")) != tuple(values):
+                combo.configure(values=values)
+            if str(combo.cget("state")) != state:
+                combo.configure(state=state)
+        except tk.TclError:
+            pass
+
     def _on_client_selected(self, _event: object = None) -> None:
         hwnd = self._client_labels.get(self._client_var.get())
         if hwnd is None:
@@ -466,9 +388,15 @@ class RuntimeControllerMixin:
             self._append_log(
                 f"Bound to {info['title']} (PID {info['pid']}, hwnd {info['hwnd']})."
             )
+            self._set_client_feedback(
+                f"Bound to {info['title']} · PID {info['pid']}.", self.UI_OK_COLOR
+            )
         self._refresh_status()
+        self._refresh_dashboard()
 
     def _on_client_refresh(self) -> None:
+        if getattr(self, "_preview_fixture", None) is not None:
+            return
         self._refresh_clients()
         self._refresh_status()
         info = self.bound_client()
@@ -476,6 +404,51 @@ class RuntimeControllerMixin:
             self._append_log(
                 f"Bound to {info['title']} (PID {info['pid']}, hwnd {info['hwnd']})."
             )
+        self._set_client_feedback(
+            f"Found {len(self._clients)} RuneLite window(s).",
+            self.UI_OK_COLOR if self._clients else self.UI_WARN,
+        )
+
+    def _bind_client_pid(self, raw: str) -> bool:
+        """Bind the client with an entered PID and persist it on success."""
+        if getattr(self, "_preview_fixture", None) is not None:
+            return False
+        text = str(raw or "").strip()
+        try:
+            pid = int(text)
+        except ValueError:
+            self._set_client_feedback(
+                "Enter a numeric process ID, for example 19356.", self.UI_DANGER
+            )
+            return False
+        if pid <= 0:
+            self._set_client_feedback(
+                "Process ID must be a positive whole number.", self.UI_DANGER
+            )
+            return False
+        self._refresh_clients()
+        target = next(
+            (item[0] for item in self._clients if item[2] == pid),
+            None,
+        )
+        if target is None:
+            self._set_client_feedback(
+                f"No RuneLite window found with PID {pid}. Refresh and try again.",
+                self.UI_DANGER,
+            )
+            return False
+        self._apply_client_binding(target, persist=True)
+        info = self.bound_client()
+        if info is not None:
+            self._append_log(
+                f"Bound to {info['title']} (PID {info['pid']}, hwnd {info['hwnd']})."
+            )
+            self._set_client_feedback(
+                f"Bound to {info['title']} · PID {info['pid']}.", self.UI_OK_COLOR
+            )
+        self._refresh_status()
+        self._refresh_dashboard()
+        return True
 
     def select_client(self, *, hwnd: int | None = None, pid: int | None = None) -> bool:
         """Bind the GUI (and its feed filter) to a specific RuneLite client.
@@ -667,7 +640,7 @@ class RuntimeControllerMixin:
         return break_after, break_for, idle_after, idle_for
 
     def _parse_world_hop_settings(self) -> tuple[bool, float] | None:
-        """Parse the Modern V2 post-break / timer world-hop controls."""
+        """Parse the Rune slate post-break / timer world-hop controls."""
         after_var = getattr(self, "world_hop_after_break_var", None)
         timer_var = getattr(self, "world_hop_timer_var", None)
         after = False
@@ -1342,7 +1315,7 @@ class RuntimeControllerMixin:
             self._log_refresh_after = None
         if self._recorder is not None:
             self._cancel_recorder()
-        for dialog_attr in ("_sense_dialog", "_help_dialog"):
+        for dialog_attr in ("_client_dialog", "_sense_dialog", "_help_dialog"):
             dialog = getattr(self, dialog_attr, None)
             if dialog is not None:
                 try:

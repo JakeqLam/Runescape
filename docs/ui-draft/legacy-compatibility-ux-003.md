@@ -1,4 +1,8 @@
-# UX-003 — Legacy V1 interface compatibility
+# UX-003 - Legacy V1 interface compatibility
+
+> **Superseded by UX-005:** Legacy V1 is retired and its code/selector were
+> removed. See [`ux-005-rune-slate.md`](ux-005-rune-slate.md). This page records
+> the historical compatibility design only.
 
 Branch: `draft/session-dashboard` (local only; not pushed/merged)
 Preserved modern milestone: `d2f4b45`

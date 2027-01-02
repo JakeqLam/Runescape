@@ -1,4 +1,4 @@
-"""GUI smoke test: main screen bot picker, bot pages, back navigation."""
+"""Rune slate GUI smoke tests: shell, settings, logs, exports and evidence."""
 
 from __future__ import annotations
 
@@ -69,8 +69,8 @@ def test_gui_can_switch_between_bots_and_back(tmp_path, monkeypatch) -> None:
             "travel",
             "questing",
         ]
-        # Single dashboard shell: header, timer row, state strip, XP card,
-        # bottom workspace, right configuration column, lifecycle footer.
+        # Rune slate shell: fixed top command deck (timer, start/stop, client),
+        # top-of-page setup band, main dashboard and workspace.
         assert app.main_frame.winfo_manager() == "pack"
         assert app.bottom_tabs.index("end") == 2
         assert app.bottom_tabs.tab(0, "text") == "Activity log"
@@ -79,9 +79,23 @@ def test_gui_can_switch_between_bots_and_back(tmp_path, monkeypatch) -> None:
         assert app.antiban_section.is_open is False
         app.antiban_section.toggle()
         assert app.antiban_section.is_open is True
-        app.client_section.set_open(False)
-        assert app.client_section.is_open is False
-        app.client_section.set_open(True)
+        assert app.options_section.frame.master is app.setup_grid
+        assert app.antiban_section.frame.master is app.setup_grid
+        assert app.start_button.winfo_toplevel() is root
+        assert str(app.start_button).startswith(str(app.header))
+        assert str(app.elapsed_label).startswith(str(app.header))
+        assert str(app.connection_label).startswith(str(app.header))
+        assert app.setup_band.winfo_manager() == "pack"
+        body_children = app.body_frame.pack_slaves()
+        assert body_children[0] is app.setup_band
+        assert body_children[1] is app.left_column
+        assert app.client_combo.winfo_exists()
+        assert app._client_dialog is not None
+        assert app._client_dialog.state() == "withdrawn"
+        app._open_client_dialog()
+        assert app._client_dialog.state() == "normal"
+        app._close_client_dialog()
+        assert app._client_dialog.state() == "withdrawn"
 
         assert app.activity_identity_name.cget("text") == "Combat Fighter"
         assert app.flow_badge_label.cget("text") == "CONFIGURE"
@@ -329,14 +343,16 @@ def test_dashboard_responsive_layout_and_activity_lock(tmp_path, monkeypatch) ->
         from opencvbot.gui import BotApp
 
         app = BotApp(root)
-        assert app.config_column.grid_info()["row"] == 0
-        assert app.config_column.grid_info()["column"] == 1
+        assert app.options_section.frame.grid_info()["row"] == 0
+        assert app.options_section.frame.grid_info()["column"] == 0
+        assert app.antiban_section.frame.grid_info()["row"] == 0
+        assert app.antiban_section.frame.grid_info()["column"] == 1
         app._apply_responsive_layout(900)
-        narrow = app.config_column.grid_info()
+        narrow = app.antiban_section.frame.grid_info()
         assert narrow["row"] == 1
         assert narrow["column"] == 0
         app._apply_responsive_layout(1260)
-        wide = app.config_column.grid_info()
+        wide = app.antiban_section.frame.grid_info()
         assert wide["row"] == 0
         assert wide["column"] == 1
 
@@ -359,9 +375,17 @@ def test_dashboard_responsive_layout_and_activity_lock(tmp_path, monkeypatch) ->
         assert app._activity_var.get() == "Combat"
         app._set_activity_locked(True)
         assert str(app.activity_combo.cget("state")) == "disabled"
+        assert all(
+            str(button.cget("state")) == "disabled"
+            for button in app.activity_rail_buttons.values()
+        )
         app.worker = original_worker
         app._set_activity_locked(False)
         assert str(app.activity_combo.cget("state")) == "readonly"
+        assert all(
+            str(button.cget("state")) == "normal"
+            for button in app.activity_rail_buttons.values()
+        )
         app.telemetry.close(final_state="closed")
     finally:
         root.destroy()
@@ -465,6 +489,10 @@ def test_preview_fixture_mode_is_labelled_and_locks_live_controls(
         assert app.health_value.cget("text").startswith("\u25cf Healthy")
         assert app.health_reason_label.winfo_manager() == ""
         assert str(app.activity_combo.cget("state")) == "disabled"
+        assert all(
+            str(button.cget("state")) == "disabled"
+            for button in app.activity_rail_buttons.values()
+        )
         assert app.start_button.cget("state") == "disabled"
         assert app.stop_button.cget("state") == "disabled"
         assert app.login_button.cget("state") == "disabled"

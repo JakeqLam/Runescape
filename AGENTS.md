@@ -188,8 +188,12 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   ground-item steps need Show ground items on. The Questing bot has no
   screen-CV fallback and never claims verified quest completion without a
   reward predicate (`completed_unverified` when unobserved).
-- `opencvbot/gui.py` — Tkinter control panel, recording dialogs, saved
-  settings, persistent `PlayerSense` profile wiring.
+- `opencvbot/gui.py` — sole Rune slate Tkinter dashboard (fixed top timer/action
+  deck, compact vertical OSRS activity rail, top setup band, client PID/window
+  dialog, session/skill cards, logs, recording dialogs, saved settings);
+  Legacy V1 (`gui_legacy.py`/`ui_mode.py`) is retired. Approved design
+  conventions and acceptance criteria live in
+  `.opencode/skills/rune-slate/SKILL.md`.
 - `opencvbot/antiban.py`, `playersense.py`, `pathing.py` — human-like mouse
   paths, timing policy, short/long breaks, per-account persistent traits.
 - `opencvbot/background.py` / `antiban.HumanMouse` / `input.py` — background

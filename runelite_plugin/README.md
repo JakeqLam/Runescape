@@ -193,7 +193,7 @@ ticks, including when the window is covered.
   the cache was refreshed. The writer never reads or changes gameplay state,
   and an older feed without this field stays compatible (`plugin_feed.py` marks
   `skills_supported=false`). Rebuild/install the jar and restart RuneLite to
-  load it. Only the Modern V2 dashboard presents skill telemetry.
+  load it. Only the Rune slate dashboard presents skill telemetry.
 - `reach`: `null` when the collision map is unavailable, otherwise the full
   flood-fill grid for the local scene: `x`/`y` base world tile, `w`/`h` grid
   size (usually 104x104), and `bits` a base64 bitmask in row-major world tile

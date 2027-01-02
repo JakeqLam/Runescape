@@ -444,23 +444,38 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
 
 ## Control panel (`gui.py`)
 
-- **Interface modes (UX-003):** `Modern V2` is the default single-session
-  dashboard; `Legacy V1` restores the original bot-picker/tabbed bot-page
-  interface from the pre-modernization revision and is feature-frozen (no
-  skill XP, loot/GP, modern diagnostics/review or activity visualizations
-  backported). Both inherit the same `RuntimeControllerMixin` runtime,
-  settings, clients, controllers, telemetry and observers. Switch via the
-  **Interface** selector visible in both UIs (blocked while a session is
-  active; restarts the UI cleanly), or override for one run with
-  `--interface legacy|modern`. The preference persists in
-  `gui_settings.json["interface"]`; new installations default to Modern V2.
-  Existing settings, options, client binding and legacy break ranges load in
-  either interface. `--preview` fixtures remain Modern V2 only.
-- **Single-session OSRS Agent dashboard:** header with app name, activity
-  selector, connection status and contextual help; **Total elapsed** is the
-  primary metric with **Active** and **Inactive** (antiban) time shown as
-  `HH:MM:SS` with a utilization strip. A session-state strip shows lifecycle,
-  phase, current operation, time in state and runtime health/reason.
+- **Single Rune slate interface (UX-005):** Legacy V1 is retired. The obsolete
+  `LegacyBotApp` UI, interface selector, persisted `interface` preference and
+  `--interface` override were removed; `--interface` exits with a clear retired
+  message. Existing `gui_settings.json` run settings, bot options, client
+  binding and legacy break ranges still load in the sole Tkinter interface, and
+  the old `interface` key is dropped on the next save. Every session, client,
+  recorder and timer method comes from `RuntimeControllerMixin`.
+- **Top command deck:** a fixed top bar holds **Total elapsed** first, then
+  **Active** and **Antiban** time (`HH:MM:SS` with the utilization strip),
+  lifecycle state, **Start**/**Stop**, the activity selector, phase badge and
+  the connected-client button. F12 still stops a running session; there is no
+  footer action bar and no fabricated Pause action. Opening the client button
+  (or the setup band's **RuneLite client…** button) opens a dialog with visible
+  window selection, **Refresh**, **Bind PID** with numeric validation,
+  **Log in to game** and asset status.
+- **Compact vertical OSRS activity rail:** a fixed rail sits to the left of the
+  scrollable workspace under the top deck, with an `OA` mark and labelled tiles
+  for Combat, Wood, Fish, Travel and Quest using bundled OSRS sprites (Travel
+  uses the Agility sprite; Questing uses a text fallback). It stays in sync
+  with the top activity selector, reloads that activity's options, and locks
+  together with the selector during an active session or preview fixture.
+- **Setup band at the top:** activity configuration and antiban/timing are
+  collapsible groups side-by-side at the top of the page, above session state,
+  the skill card and the workspace. Below 1080 px the groups stack. Activity
+  configuration preserves every existing bot option (combat
+  monster/loot/bank/kill radius/camera, woodcutting tree/radius/bank/camera,
+  fishing action/bank/camera, travel route/repeat plus route recorder/refresh
+  choices); antiban preserves input mode, scheduled break ranges, idle breaks,
+  world hopping, camera rotation and the PlayerSense dialog. Contextual `i`
+  buttons open keyboard-dismissible help instead of permanent help walls.
+  Rune Slate conventions are captured in
+  `.opencode/skills/rune-slate/SKILL.md`.
 - **Runtime health (read-only presentation):** `opencvbot/dashboard.py` is a
   pure adapter over the existing observability status/journal, `RunTimer`,
   Target Lens feed and Win32 client binding. It separates heartbeat freshness,
@@ -468,12 +483,12 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
   unavailable telemetry; a fresh heartbeat never marks stalled progress or a
   stale feed healthy. Missing values stay `Unavailable`/`—` (never fabricated
   zeroes). No gameplay, input, agent-policy or recovery behavior is added.
-- **XP / skill card (Modern V2 only):** bundled original OSRS Wiki skill
+- **XP / skill card:** bundled original OSRS Wiki skill
   icons (24 PNGs under `opencvbot/assets/skills/` with `ATTRIBUTION.md`, including Sailing),
   exact OSRS XP-to-level table, level/progress-to-next/XP remaining, session XP
   and XP/hr over total elapsed. Live observations come from the read-only
   `skills` block in the Target Lens feed (OBS-001: cached ~1 Hz; rebuild/install
-  the bundled plugin jar and restart RuneLite to load it). The Modern V2 GUI
+  the bundled plugin jar and restart RuneLite to load it). The GUI
   captures a per-session, per-character baseline from the first fresh
   observation once a session starts, derives observed session XP against that
   baseline, keeps last-known values marked **STALE** if the feed disappears,
@@ -489,27 +504,19 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
   optional `metrics.skills` / `details.skills` observations
   (`{skill: {xp, session_start_xp, observed_at_epoch, level?, boosted?}}`), and
   an older plugin jar or missing field shows unavailable instead of inventing
-  XP. Legacy V1 is feature-frozen and has no skill card/feed observations.
-- **Activity & configuration column:** no left navigation sidebar. The
-  activity selector locks while a session is active. Right-column collapsible
-  groups preserve every existing bot option (combat monster/loot/bank/kill
-  radius/camera, woodcutting tree/radius/bank/camera, fishing action/bank/
-  camera, travel route/repeat plus route recorder/refresh choices), all shared
-  antiban controls (input mode, scheduled break ranges, idle breaks, camera
-  rotation, PlayerSense dialog) and the RuneLite client picker / **Log in to
-  game** / assets status. Contextual `i` buttons open keyboard-dismissible help
-  instead of permanent help walls. Narrow windows stack configuration below
-  the main content. Only **Start**/**Stop** are offered (runtime has no Pause).
+  XP.
+- **Session state & review:** the state strip shows lifecycle, phase, current
+  operation, **Lifecycle state age** (time since the last Telemetry
+  `state_change` / `session_start` journal timestamp; fallback
+  `status.updated_epoch`, distinct from verified progress age) and runtime
+  health/reason.
 - **Flow & review:** the dashboard follows `Configure -> Monitor -> Review`.
   During monitoring, nonessential configuration groups collapse to compact
   summaries; after Stop/Complete/Error a session review band presents final
   elapsed/active/inactive, activity count, verified outcomes and errors from
-  existing telemetry, while configuration reopens for another session. The
-  state field is labelled **Lifecycle state age** (time since the last
-  Telemetry `state_change` / `session_start` journal timestamp; fallback
-  `status.updated_epoch`), distinct from verified progress age. Design tokens,
-  telemetry discovery and changelog live under `docs/ui-draft/`.
-- **Bottom workspace:** **Activity log** is a searchable structured table
+  existing telemetry, while configuration reopens for another session. Design
+  tokens, discovery notes and changelog live under `docs/ui-draft/`.
+- **Structured workspace:** **Activity log** is a searchable structured table
   (timestamp, severity, source, message; severity/source filters, copy,
   filtered JSON export, view-only clear — never deletes `app.log`/journals).
   **Diagnostics** shows heartbeat age, last verified progress age, client
@@ -520,15 +527,16 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
   combat-running` (or `woodcutting-running`, `fishing-running`,
   `stalled-progress`, `disconnected`, `stale-telemetry`, `missing-xp`,
   `multiple-skills`, `idle`, `stopped`) shows explicitly labelled simulated telemetry
-  with Start/Stop/Login locked; it is for visual review/tests only and never
-  connects to RuneLite or performs game actions.
-- **RuneLite client picker:** the collapsible client group lists every game
-  window as `PID <pid> · <title> · <size>`. The selected client (remembered in
-  `gui_settings.json`, or preselected with `OPENCVBOT_CLIENT_PID=<pid>` /
-  `app.select_client(pid=...)`) is used for status, Start, Log in to game and
-  recording. The shared Target Lens feed is filtered to that window's
-  character name with a short cache so interleaved writes from another client
-  do not flip the bot onto the wrong feed.
+  with live binding, Start/Stop and Login locked; it is for visual review/tests
+  only and never connects to RuneLite or performs game actions.
+- **RuneLite client binding:** the top-bar client dialog lists every game
+  window as `PID <pid> · <title> · <size>`, or binds a manually entered PID
+  after validating it against the currently visible windows. The selected
+  client (remembered in `gui_settings.json`, or preselected with
+  `OPENCVBOT_CLIENT_PID=<pid>` / `app.select_client(pid=...)`) is used for
+  status, Start, Log in to game and recording. The shared Target Lens feed is
+  filtered to that window's character name with a short cache so interleaved
+  writes from another client do not flip the bot onto the wrong feed.
 - **Recorder dialog:** Travel **Record new route** opens a small topmost dialog;
   record real mouse clicks in RuneLite, press F9 or Stop & save. Clicks carry
   their delays; manual clicks use WindMouse timing with jittered delays. Combat,
@@ -667,7 +675,7 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
 
 ```text
 opencvbot/
-  gui.py               # Tkinter control panel: bot picker, pages, recorder, settings/log
+  gui.py               # Rune slate dashboard: top timer/actions/setup, client modal, logs
   login.py             # RuneLite login/logout screen handler (Play Now/lobby/disconnect/logout)
 observability.py     # reusable atomic status/heartbeat/log/session-journal telemetry
   bots/
