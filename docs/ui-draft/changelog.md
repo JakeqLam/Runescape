@@ -180,3 +180,40 @@ Baseline milestone: `7d090b6` — initial single-session dashboard draft.
 - Release candidate package:
   [`rel-001-release-candidate.md`](rel-001-release-candidate.md) and
   [`rel-001/`](rel-001/).
+
+## UX-005 / UX-006 — Rune Slate production release candidate
+
+- Promoted Rune Slate into `opencvbot/gui.py`: fixed top command deck with
+  `Total elapsed` first, Active/Antiban, lifecycle state, Start/Stop, activity
+  selector and RuneLite connection control; compact vertical OSRS activity rail
+  on the left of the workspace (Combat/Woodcutting/Fishing/Travel sprites and
+  Questing text fallback); top-of-page Activity configuration and Antiban
+  panels; RuneLite client window/PID dialog; preserved skill/XP, logs,
+  diagnostics, review, semantic colors, preview fixtures and session controls.
+- Retired Legacy V1: deleted `opencvbot/gui_legacy.py`, `opencvbot/ui_mode.py`
+  and `opencvbot/tests/test_ui_modes.py`; removed interface switching and
+  `--interface` (now exits with a retirement message); existing settings,
+  options, client and legacy break ranges migrate into the sole interface.
+- Added project-scoped design review skills (UI/UX Pro Max, Impeccable,
+  Frontend Design), Rune Slate HTML review prototypes, and the reusable
+  `.opencode/skills/rune-slate/SKILL.md` convention skill. Final targeted
+  review produced only production rail/icon/label usability fixes.
+- Verified bundled Target Lens JAR against a fresh compile of current Java
+  source (15/15 class hashes identical); retained verified JAR and recorded
+  hashes. No plugin source change was required.
+- Rebuilt `dist/OSRS OpenCV Bot.exe` (71,701,356 bytes; SHA-256
+  `6DD690E5A40ABE6724AC8A64A6B79E03A0E38D7D575ED12BA59719F0C959B12C`) from
+  commit `0b187cd`. Packaged acceptance captured idle, running, multiple-skill,
+  stopped/review, client dialog, diagnostics, stale, disconnected, narrow
+  (960×760), wide (1440×1000) and normal-production states; archive contains all
+  24 OSRS skill PNGs and matching plugin JARs; normal mode showed no preview
+  fixture data.
+- Validation: Ruff format/lint clean; targeted GUI/dashboard/settings/
+  telemetry suite 82 passed and 2 intermittent Tk/Tcl startup skips (83 passed
+  on an earlier identical run); full suite 519 passed, 1 skipped, 1 failed.
+  The single failure is the pre-existing unrelated questing lookahead
+  `MemoryError` baseline defect documented in
+  [`ux-006-release-acceptance.md`](ux-006-release-acceptance.md).
+- Release record, screenshots, limitations, plugin hashes and rollback steps:
+  [`ux-006-release-acceptance.md`](ux-006-release-acceptance.md) and
+  [`ux-006/`](ux-006/). No push or merge performed.
