@@ -888,9 +888,11 @@ class BotApp(RuntimeControllerMixin):
             inactive_title,
             lambda: self._show_help(
                 "Inactive time",
-                "Antiban time: scheduled long breaks, short idle breaks and "
-                "explicit sleeps/pauses. Elapsed = active + inactive for "
-                "RunTimer sessions; break countdowns do not add extra time.",
+                "Antiban time: scheduled long breaks, short idle breaks, "
+                "world hops and explicit human action pauses. Normal "
+                "fight/scan/loot/bank/reaction waits count as active. "
+                "Elapsed = active + inactive for RunTimer sessions; break "
+                "countdowns do not add extra time.",
             ),
             bg=PANEL,
         ).pack(side="left", padx=(4, 0))

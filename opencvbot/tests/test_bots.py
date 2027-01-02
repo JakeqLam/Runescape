@@ -107,6 +107,54 @@ def test_run_timer_tracks_active_and_antiban_time() -> None:
     assert timer.break_remaining(now=300.0) is None
 
 
+def test_normal_sleeps_stay_active_while_explicit_antiban_sleep_is_inactive(
+    monkeypatch,
+) -> None:
+    import random
+    import threading
+
+    import opencvbot.bots.base as base_mod
+    from opencvbot.antiban import AntibanPolicy, RunTimer
+    from opencvbot.bot import GoblinBot
+    from opencvbot.bots.base import BotRunContext
+
+    clock = {"now": 100.0}
+    monkeypatch.setattr(base_mod.time, "monotonic", lambda: clock["now"])
+    monkeypatch.setattr(
+        base_mod.time,
+        "sleep",
+        lambda seconds: clock.__setitem__(
+            "now", clock["now"] + max(0.0, float(seconds))
+        ),
+    )
+    timer = RunTimer()
+    timer.start(now=100.0)
+    ctx = BotRunContext(
+        hwnd=1,
+        background=True,
+        stop_event=threading.Event(),
+        log=lambda _message: None,
+        rng=random.Random(1),
+        policy=AntibanPolicy(),
+        timer=timer,
+    )
+    ctx.stopping = lambda: False  # type: ignore[method-assign]
+    assert ctx.sleep(2.0) is True
+    elapsed, active, antiban = timer.times(now=clock["now"])
+    assert (elapsed, active, antiban) == pytest.approx((2.0, 2.0, 0.0))
+    assert ctx.antiban_sleep(3.0) is True
+    elapsed, active, antiban = timer.times(now=clock["now"])
+    assert (elapsed, active, antiban) == pytest.approx((5.0, 2.0, 3.0))
+
+    bot = object.__new__(GoblinBot)
+    bot.timer = timer
+    bot._stopping = lambda: False  # type: ignore[method-assign]
+    assert bot._sleep(1.0) is True
+    assert timer.times(now=clock["now"]) == pytest.approx((6.0, 3.0, 3.0))
+    assert bot._antiban_sleep(2.0) is True
+    assert timer.times(now=clock["now"]) == pytest.approx((8.0, 3.0, 5.0))
+
+
 def test_progress_callbacks_forward_meaningful_work_without_changing_stats() -> None:
     import random
     import threading

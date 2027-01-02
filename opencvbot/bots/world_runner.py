@@ -214,7 +214,7 @@ class WorldToolRunner:
         if delay <= 0.0:
             return True
         self.log(f"human pause: waiting {delay:.1f}s before the next {before}")
-        return bool(self.ctx.sleep(delay))
+        return bool(self.ctx.antiban_sleep(delay))
 
     def _log_throttled(self, key: str, message: str, interval: float = 8.0) -> None:
         now = time.monotonic()

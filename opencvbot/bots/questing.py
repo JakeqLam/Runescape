@@ -89,7 +89,7 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> Tally:
             pause = ctx.policy.action_pause_delay(ctx.rng)
             if pause > 0.0 and not ctx.stopping():
                 ctx.log(f"quest: human pause before next step: waiting {pause:.1f}s")
-                ctx.sleep(pause)
+                ctx.antiban_sleep(pause)
         elif outcome == "ahead":
             tally.bump("ahead")
         elif outcome == "skipped":

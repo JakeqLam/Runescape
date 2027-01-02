@@ -612,7 +612,7 @@ class _FishingRunner(WorldToolRunner):
                 length = short_breaks.take()
                 self.tally.bump("breaks")
                 self.log(f"taking a short idle break ({length:.0f}s)")
-                if not ctx.sleep(length):
+                if not ctx.antiban_sleep(length):
                     break
                 continue
 

@@ -130,7 +130,7 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> Tally:
             length = short_breaks.take()
             tally.bump("breaks")
             ctx.log(f"taking a short idle break ({length:.0f}s)")
-            if not ctx.sleep(length):
+            if not ctx.antiban_sleep(length):
                 break
             continue
         if not focus_ready(ctx.hwnd, require_foreground):
@@ -162,7 +162,9 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> Tally:
                 ctx.log(
                     f"human pause: waiting {extra_pause:.1f}s before the next route"
                 )
-            if not ctx.sleep(ctx.rng.uniform(0.4, 0.9) + extra_pause):
+                if not ctx.antiban_sleep(extra_pause):
+                    break
+            if not ctx.sleep(ctx.rng.uniform(0.4, 0.9)):
                 break
     ctx.log("travel finished: " + tally.summary())
     return tally

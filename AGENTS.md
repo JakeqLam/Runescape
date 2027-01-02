@@ -442,9 +442,11 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   and post-combat logout delay to clear first, a failed logout aborts the run
   (never idles online), and stopping during the break leaves the character
   logged out and aborts the run. `RunTimer` (`antiban.py`) tracks total
-  elapsed, active time and **antiban time** (breaks, idle breaks and explicit
-  sleep/pause waits); the GUI shows a live ticking `Active / Antiban time /
-  Elapsed` readout and final `BotStats`/`Tally` summaries include all three.
+  elapsed, active time and **antiban time** (scheduled long breaks, short idle
+  breaks, world hops and explicit human action pauses; ordinary bot sleep /
+  fight / scan / loot / bank / reaction waits are active, not antiban); the GUI
+  shows a live ticking `Active / Antiban time / Elapsed` readout and final
+  `BotStats`/`Tally` summaries include all three.
   Idle breaks have `Idle break: after [min] minutes, for [sec] seconds (0 =
   off)` fields in the same Antiban tab (short breaks ±25% around them; both 0
   disables them; use the same fields on combat, woodcutting, fishing and

@@ -38,11 +38,13 @@ Guard = Callable[[], bool]
 class RunTimer:
     """Tracks total elapsed, active and antiban (break/pause) time for a run.
 
-    ``antiban_seconds`` accumulates completed pause intervals; a currently
-    open pause is included live in :meth:`times`.  Nested pause scopes are
-    reference-counted so wrapping a long break around its own sleeps does not
-    double-count time.  A lock keeps the GUI status loop safe while the worker
-    thread updates the timer.
+    ``antiban_seconds`` accumulates completed explicit pause intervals
+    (scheduled/idle breaks, world hops, explicit human action pauses); a
+    currently open pause is included live in :meth:`times`.  Ordinary bot
+    sleeps are active unless wrapped in a pause by the caller.  Nested pause
+    scopes are reference-counted so wrapping a long break around its own
+    sleeps does not double-count time.  A lock keeps the GUI status loop safe
+    while the worker thread updates the timer.
     """
 
     started_at: float = 0.0

@@ -379,10 +379,12 @@ are ignored by the bot.
   background mode, where the real OS cursor does not move).
 - **Run timer:** the GUI shows a live ticking `Active / Antiban time / Elapsed`
   readout, plus a live `Break MM:SS left` countdown while a scheduled long
-  break is active. `RunTimer` (`antiban.py`) accumulates breaks, idle breaks and
-  explicit bot sleep/pause waits as **antiban time**; `active = elapsed -
-  antiban`. Final `BotStats`/`Tally` summaries include `elapsed`, `active` and
-  `antiban` seconds.
+  break is active. `RunTimer` (`antiban.py`) counts scheduled long breaks,
+  short idle breaks, world hops and the occasional explicit human action
+  pauses as **antiban time**; ordinary bot waits (fight/tracking waits, scans,
+  loot/bank/reaction delays, startup camera settling) remain **active** time,
+  so `active = elapsed - antiban`. Final `BotStats`/`Tally` summaries include
+  `elapsed`, `active` and `antiban` seconds.
 - **Observability:** `observability.py` publishes per-run atomic
   `runs/<session_id>.json` snapshots plus a single-owner legacy
   `runtime_status.json` mirror (OS lock with owner takeover), bounded

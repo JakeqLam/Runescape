@@ -202,15 +202,24 @@ class BotRunContext:
             self.timer.end_pause()
 
     def sleep(self, seconds: float) -> bool:
-        """Interruptible sleep; False when stopping."""
+        """Interruptible sleep; False when stopping.
+
+        Ordinary bot waits (fight waits, scans, loot/reaction/bank delays) are
+        part of active session time; only explicit breaks and pauses use
+        :meth:`antiban_sleep`.
+        """
+        deadline = time.monotonic() + max(0.0, float(seconds))
+        while time.monotonic() < deadline:
+            if self.stopping():
+                return False
+            time.sleep(min(0.04, max(0.0, deadline - time.monotonic())))
+        return not self.stopping()
+
+    def antiban_sleep(self, seconds: float) -> bool:
+        """Interruptible sleep counted as antiban/inactive time."""
         self.timer.begin_pause()
         try:
-            deadline = time.monotonic() + max(0.0, float(seconds))
-            while time.monotonic() < deadline:
-                if self.stopping():
-                    return False
-                time.sleep(min(0.04, max(0.0, deadline - time.monotonic())))
-            return not self.stopping()
+            return self.sleep(seconds)
         finally:
             self.timer.end_pause()
 

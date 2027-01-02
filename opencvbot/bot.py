@@ -456,17 +456,26 @@ class GoblinBot:
         return bool(win32.is_key_down(self.stop_key))
 
     def _sleep(self, seconds: float) -> bool:
-        """Sleep unless stopping; returns False when interrupted by stop."""
+        """Sleep unless stopping; returns False when interrupted by stop.
+
+        Normal combat waits/scans/pauses count toward active time; only
+        explicit breaks and human pauses wrap the sleep in a timer pause via
+        :meth:`_antiban_sleep`.
+        """
+        deadline = time.monotonic() + max(0.0, float(seconds))
+        while time.monotonic() < deadline:
+            if self._stopping():
+                return False
+            time.sleep(min(0.04, max(0.0, deadline - time.monotonic())))
+        return not self._stopping()
+
+    def _antiban_sleep(self, seconds: float) -> bool:
+        """Sleep counted as antiban time (idle break / long human pause)."""
         timer = getattr(self, "timer", None)
         if timer is not None:
             timer.begin_pause()
         try:
-            deadline = time.monotonic() + max(0.0, float(seconds))
-            while time.monotonic() < deadline:
-                if self._stopping():
-                    return False
-                time.sleep(min(0.04, max(0.0, deadline - time.monotonic())))
-            return not self._stopping()
+            return self._sleep(seconds)
         finally:
             if timer is not None:
                 timer.end_pause()
@@ -1161,7 +1170,7 @@ class GoblinBot:
                     top + int(height * self.rng.uniform(0.25, 0.35)),
                     speed=0.8,
                 )
-            self._sleep(length)
+            self._antiban_sleep(length)
             return
         step = self.path.plan(idle_scans)
         pause = step.pause
@@ -1499,6 +1508,7 @@ class GoblinBot:
         delay = self.policy.between_kills(self.rng)
         if delay > self.policy.post_kill[1]:
             self.log(f"human pause: waiting {delay:.1f}s before the next fight")
+            return self._antiban_sleep(delay)
         return self._sleep(delay)
 
     def _effective_layout(self, snapshot: FeedSnapshot | None) -> str:
@@ -2522,7 +2532,7 @@ class GoblinBot:
             length = self.breaks.take(now)
             self.stats.breaks += 1
             self.log(f"taking a short idle break ({length:.0f}s)")
-            self._sleep(length)
+            self._antiban_sleep(length)
             return
         self._sleep(self.rng.uniform(0.2, 0.45))
         if self._empty_looks >= 6 and self._empty_looks % 6 == 0:
