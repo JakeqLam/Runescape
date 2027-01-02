@@ -280,6 +280,9 @@ class GoblinBot:
         occasional_camera_rotation: bool = True,
         break_after_range: tuple[float, float] = (0.0, 0.0),
         break_for_range: tuple[float, float] = (0.0, 0.0),
+        break_schedule_callback: (
+            Callable[[float | None, float | None, float | None], None] | None
+        ) = None,
         timer: RunTimer | None = None,
         progress_callback: Callable[[str, dict[str, Any]], None] | None = None,
         world_hop_after_break: bool = False,
@@ -311,6 +314,7 @@ class GoblinBot:
             self.rng,
             break_after_range=break_after_range,
             break_for_range=break_for_range,
+            on_schedule=break_schedule_callback,
         )
         self.world_hop_after_break = bool(world_hop_after_break)
         self.world_hop_every_minutes = max(0.0, float(world_hop_every_minutes))

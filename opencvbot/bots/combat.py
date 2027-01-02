@@ -166,6 +166,7 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> BotStats:
                 occasional_camera_rotation=ctx.occasional_camera_rotation,
                 break_after_range=ctx.break_after_range,
                 break_for_range=ctx.break_for_range,
+                break_schedule_callback=ctx.break_schedule_callback,
                 timer=ctx.timer,
                 target_feed=ctx.feed,
                 progress_callback=ctx.record_progress,

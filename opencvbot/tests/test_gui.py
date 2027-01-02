@@ -124,9 +124,18 @@ def test_gui_can_switch_between_bots_and_back(tmp_path, monkeypatch) -> None:
         assert app.active_label.cget("text") == "00:00:10"
         assert app.inactive_label.cget("text") == "00:00:05"
         app._update_timer_label(15.0, 10.0, 5.0, break_remaining=90.0)
-        assert "Break 00:01:30 left" in app.break_label.cget("text")
+        app.run_timer = timer
+        timer.begin_break(90.0, now=115.0)
+        app._update_break_bar(now=120.0)
+        assert app._break_bar_title == "On break"
+        assert app._break_bar_value == "00:01:25 left"
+        assert abs(app._break_bar_fraction - (85.0 / 90.0)) < 1e-6
+        timer.end_break()
+        app.run_timer = None
         app._update_timer_label(15.0, 10.0, 5.0)
-        assert app.break_label.cget("text") == ""
+        app._update_break_bar(now=120.0)
+        assert app._break_bar_title == "Time until break"
+        assert app._break_bar_value == "—"
 
         assert app.specs[0].antiban_details
         assert app.break_after_min_var.get()
@@ -478,6 +487,8 @@ def test_preview_fixture_mode_is_labelled_and_locks_live_controls(
         assert app.elapsed_label.cget("text") == "00:41:49"
         assert app.active_label.cget("text") == "00:05:24"
         assert app.inactive_label.cget("text") == "00:36:25"
+        assert app._break_bar_title == "Time until break"
+        assert app._break_bar_value == "00:18:47"
         assert app.skill_name_label.cget("text") == "Strength"
         assert app.xp_gain_value.cget("text") == "3,240"
         assert app.xp_rate_value.cget("text") == "4,649"

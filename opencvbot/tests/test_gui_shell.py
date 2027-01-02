@@ -176,11 +176,94 @@ def test_rune_slate_shell_pins_timer_actions_and_setup_to_top(
         assert app.client_pid_entry.winfo_exists()
         assert app.client_bind_button.winfo_exists()
         assert app.login_button.winfo_exists()
+        assert app.break_bar.winfo_exists()
+        assert int(app.break_bar.cget("height")) >= 20
+        assert app._break_bar_title == "Time until break"
+        assert app._break_bar_value == "—"
         assert app._client_dialog.state() == "withdrawn"
         app._open_client_dialog()
         assert app._client_dialog.state() == "normal"
         app._close_client_dialog()
         assert app._client_dialog.state() == "withdrawn"
+    finally:
+        if app is not None:
+            _close_app(root, app)
+        else:
+            root.destroy()
+
+
+def test_break_countdown_tracks_long_break_scheduler_and_bar_states(
+    tmp_path, monkeypatch
+) -> None:
+    import random
+
+    from opencvbot.antiban import LongBreakScheduler, RunTimer
+
+    states: list[tuple[float | None, float | None, float | None]] = []
+    scheduler = LongBreakScheduler(
+        random.Random(2),
+        (30.0, 60.0),
+        (5.0, 15.0),
+        now=0.0,
+        on_schedule=lambda *args: states.append(args),
+    )
+    assert len(states) == 1
+    cycle_start, next_at, interval = states[-1]
+    assert cycle_start == 0.0 and next_at is not None and interval is not None
+    assert 30 * 60.0 <= interval <= 60 * 60.0
+    assert abs(cycle_start + interval - next_at) < 1e-6
+    old_next = scheduler.next_at
+    length = scheduler.take(now=old_next)
+    assert states[-1][0] == old_next + length
+    assert states[-1][1] is not None and states[-1][2] is not None
+    assert states[-1][2] > 0
+    disabled_states: list[tuple[float | None, float | None, float | None]] = []
+    disabled = LongBreakScheduler(
+        random.Random(1),
+        (0.0, 0.0),
+        (5.0, 15.0),
+        now=0.0,
+        on_schedule=lambda *args: disabled_states.append(args),
+    )
+    assert not disabled.enabled
+    assert disabled_states == [(None, None, None)]
+
+    monkeypatch.setenv("OPENCVBOT_DATA", str(tmp_path))
+    root = _make_root()
+    app = None
+    try:
+        from opencvbot.gui import BotApp
+
+        app = BotApp(root)
+        app._begin_break_schedule_tracking(True)
+        app._on_break_schedule(1000.0, 2800.0, 1800.0)
+        app.run_timer = RunTimer()
+        app.run_timer.start(now=1000.0)
+        app._update_break_bar(now=1200.0)
+        assert app._break_bar_title == "Time until break"
+        assert app._break_bar_value == "00:26:40"
+        assert abs(app._break_bar_fraction - (1600.0 / 1800.0)) < 1e-6
+
+        app._update_break_bar(now=2800.0)
+        assert app._break_bar_value == "Due now"
+        assert app._break_bar_fraction == 0.0
+
+        app.run_timer.begin_break(90.0, now=2800.0)
+        app._update_break_bar(now=2830.0)
+        assert app._break_bar_title == "On break"
+        assert app._break_bar_value == "00:01:00 left"
+        assert abs(app._break_bar_fraction - (60.0 / 90.0)) < 1e-6
+
+        app.run_timer.end_break()
+        app._begin_break_schedule_tracking(False)
+        app._update_break_bar(now=2830.0)
+        assert app._break_bar_title == "Time until break"
+        assert app._break_bar_value == "Off"
+        assert app._break_bar_fraction == 0.0
+
+        app.run_timer = None
+        app._update_break_bar()
+        assert app._break_bar_value == "—"
     finally:
         if app is not None:
             _close_app(root, app)

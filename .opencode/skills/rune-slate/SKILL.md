@@ -27,10 +27,15 @@ framework or new dependency.
    - Row 1: `OSRS Agent` wordmark, **Total elapsed** as the primary timer,
      **Active**, **Antiban** (with `i` help), lifecycle state, **Start** and
      **Stop**. `elapsed = active + antiban`; F12 stops a running session.
-   - Utilization strip spans the deck bottom.
    - Row 2: activity selector with 25px OSRS sprite fallback, phase badge
      (`CONFIGURE` / `MONITOR` / `REVIEW`), clickable client connection button
-     (`● Connected · PID … · feed state ▾`), break countdown and F12 hint.
+     (`● Connected · PID … · feed state ▾`) and F12 hint.
+   - Below the rows is a full-width, 30px tall **Time until break** bar. It
+     must not show an active-time ratio: the right side shows a live countdown
+     to the bot's actual scheduled long break (reported from
+     `LongBreakScheduler`), `On break` with remaining time during a break, or
+     `Off`/`—`/`Not scheduled` when unavailable. Text stays readable over both
+     green fill and dark track; bar fill drains with the countdown.
    - There is no footer action bar. Preview banner sits directly below the deck.
 2. **Compact vertical OSRS activity rail** (`_build_activity_rail`):
    - Fixed left of the scrollable workspace under the top deck, ~68 px wide,

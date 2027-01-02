@@ -2026,6 +2026,8 @@ def get_preview_fixture(
         "active_s": 324.0,
         "inactive_s": 2185.0,
         "break_remaining_s": None,
+        "break_next_in_s": 1127.0,
+        "break_interval_s": 1800.0,
         "state_entered_epoch": current - 2495.0,
         "activity_id": "combat",
         "activity_name": "Combat",

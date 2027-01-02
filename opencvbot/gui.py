@@ -314,7 +314,10 @@ class BotApp(RuntimeControllerMixin):
         self._diag_value_labels: dict[str, tk.Label] = {}
         self._xp_fraction = 0.0
         self._xp_fill_color = OK_COLOR
-        self._util_active_fraction = 0.0
+        self._break_bar_fraction = 0.0
+        self._break_bar_title = "Time until break"
+        self._break_bar_value = "—"
+        self._break_bar_muted = True
         self._canvas_sync_after: str | None = None
         self._syncing_canvas = False
         self._canvas_last_size: tuple[int, int] = (0, 0)
@@ -642,6 +645,54 @@ class BotApp(RuntimeControllerMixin):
         )
 
     # ---------------------------------------------------------------- top bar
+    # ---------------------------------------------------- break countdown telemetry
+    def _reset_break_schedule(self) -> None:
+        with self._break_schedule_lock:
+            self._break_enabled_for_run = False
+            self._break_schedule_received = False
+            self._break_cycle_started_at = None
+            self._next_break_at = None
+            self._break_interval_s = None
+
+    def _begin_break_schedule_tracking(self, enabled: bool) -> None:
+        with self._break_schedule_lock:
+            self._break_enabled_for_run = bool(enabled)
+            self._break_schedule_received = False
+            self._break_cycle_started_at = None
+            self._next_break_at = None
+            self._break_interval_s = None
+
+    def _on_break_schedule(
+        self,
+        cycle_started_at: float | None,
+        next_break_at: float | None,
+        interval_seconds: float | None,
+    ) -> None:
+        with self._break_schedule_lock:
+            self._break_cycle_started_at = cycle_started_at
+            self._next_break_at = next_break_at
+            self._break_interval_s = interval_seconds
+            self._break_schedule_received = True
+
+    def _get_break_schedule(
+        self,
+    ) -> tuple[
+        bool,
+        bool,
+        float | None,
+        float | None,
+        float | None,
+    ]:
+        with self._break_schedule_lock:
+            return (
+                self._break_enabled_for_run,
+                self._break_schedule_received,
+                self._break_cycle_started_at,
+                self._next_break_at,
+                self._break_interval_s,
+            )
+
+    # ---------------------------------------------------------------- top bar
     def _build_top_bar(self) -> None:
         """Build the fixed top command deck.
 
@@ -726,7 +777,9 @@ class BotApp(RuntimeControllerMixin):
                 "world hops and explicit human action pauses. Normal "
                 "fight/scan/loot/bank/reaction waits count as active. "
                 "Elapsed = active + inactive for RunTimer sessions; break "
-                "countdowns do not add extra time.",
+                "countdowns do not add extra time. The bar below the command "
+                "deck shows the countdown to the next scheduled long break "
+                "(or remaining break time while on a break).",
             ),
             bg=PANEL,
         ).pack(side="left", padx=(4, 0))
@@ -837,14 +890,6 @@ class BotApp(RuntimeControllerMixin):
         )
         self.connection_label.pack(side="left", padx=(14, 0))
         self.client_button = self.connection_label
-        self.break_label = tk.Label(
-            context,
-            text="",
-            bg=PANEL,
-            fg=WARN,
-            font=(UI_FONT, 9, "bold"),
-        )
-        self.break_label.pack(side="left", padx=(12, 0))
         _info_button(
             context,
             lambda: self._show_help(
@@ -864,15 +909,15 @@ class BotApp(RuntimeControllerMixin):
             font=(UI_FONT, 8),
         ).pack(side="right", padx=(10, 8))
 
-        self.util_canvas = tk.Canvas(
+        self.break_bar = tk.Canvas(
             self.header,
-            height=4,
-            bg=THEME["inactive_surface"],
+            height=30,
+            bg=SURFACE_ALT,
             highlightthickness=0,
             bd=0,
         )
-        self.util_canvas.pack(fill="x")
-        self.util_canvas.bind("<Configure>", lambda _e: self._draw_utilization())
+        self.break_bar.pack(fill="x")
+        self.break_bar.bind("<Configure>", lambda _e: self._draw_break_bar())
         tk.Frame(self.root, bg=BORDER, height=1).pack(side="top", fill="x")
         if self._preview_fixture is not None:
             self.preview_banner = tk.Label(
@@ -2708,18 +2753,7 @@ class BotApp(RuntimeControllerMixin):
             self.inactive_label.configure(
                 text=format_hms(antiban), fg=FG if antiban > 0 else MUTED
             )
-            if break_remaining is not None:
-                self.break_label.configure(
-                    text=f"Break {format_hms(max(0.0, break_remaining))} left"
-                )
-            else:
-                self.break_label.configure(text="")
-            self._util_active_fraction = (
-                max(0.0, min(1.0, float(active) / float(elapsed)))
-                if elapsed > 0
-                else 0.0
-            )
-            self._draw_utilization()
+            self._update_break_bar()
         except tk.TclError:
             pass
 
@@ -3464,23 +3498,107 @@ class BotApp(RuntimeControllerMixin):
         )
         self._render_extra_skills(extras)
 
-    def _draw_utilization(self) -> None:
-        canvas = getattr(self, "util_canvas", None)
+    def _update_break_bar(self, *, now: float | None = None) -> None:
+        """Update the Time until break bar from scheduler/runtime telemetry."""
+        current = time.monotonic() if now is None else float(now)
+        title = "Time until break"
+        value = "—"
+        fraction = 0.0
+        muted = True
+        fixture = getattr(self, "_preview_fixture", None)
+        view = getattr(self, "current_view", None)
+        if fixture is not None:
+            if view is not None and view.flow_stage == "monitor":
+                raw_next = fixture.get("break_next_in_s")
+                raw_interval = fixture.get("break_interval_s")
+                if raw_next is not None and raw_interval:
+                    remaining = max(0.0, float(raw_next))
+                    interval = max(1.0, float(raw_interval))
+                    value = format_hms(remaining) if remaining > 0 else "Due now"
+                    fraction = max(0.0, min(1.0, remaining / interval))
+                    muted = False
+        else:
+            timer = getattr(self, "run_timer", None)
+            if timer is not None:
+                progress = timer.break_progress(now=current)
+                if progress is not None:
+                    remaining, total = progress
+                    title = "On break"
+                    value = (
+                        f"{format_hms(max(0.0, remaining))} left"
+                        if remaining > 0
+                        else "Finishing"
+                    )
+                    fraction = (
+                        max(0.0, min(1.0, remaining / total)) if total > 0 else 0.0
+                    )
+                    muted = False
+                else:
+                    enabled, received, _cycle_start, next_at, interval = (
+                        self._get_break_schedule()
+                    )
+                    if not enabled:
+                        value = "Off"
+                    elif next_at is not None:
+                        remaining = max(0.0, float(next_at) - current)
+                        value = "Due now" if remaining <= 0 else format_hms(remaining)
+                        if interval is not None and interval > 0:
+                            fraction = max(0.0, min(1.0, remaining / float(interval)))
+                        muted = False
+                    elif self.spec is not None and self.spec.id == "questing":
+                        value = "Not scheduled"
+                    elif not received:
+                        value = "Scheduling…"
+        self._break_bar_title = title
+        self._break_bar_value = value
+        self._break_bar_fraction = max(0.0, min(1.0, fraction))
+        self._break_bar_muted = muted
+        self._draw_break_bar()
+
+    def _draw_break_bar(self) -> None:
+        canvas = getattr(self, "break_bar", None)
         if canvas is None:
             return
         try:
-            width = max(1, canvas.winfo_width())
+            width = max(1, int(canvas.winfo_width()))
             height = max(1, int(canvas.cget("height")))
             canvas.delete("all")
-            if self._util_active_fraction > 0:
+            canvas.create_rectangle(0, 0, width, height, fill=SURFACE_ALT, outline="")
+            fill_width = int(width * self._break_bar_fraction)
+            if fill_width > 0:
                 canvas.create_rectangle(
-                    0,
-                    0,
-                    int(width * self._util_active_fraction),
-                    height,
-                    fill=OK_COLOR,
-                    outline="",
+                    0, 0, fill_width, height, fill=OK_COLOR, outline=""
                 )
+            canvas.create_line(0, 0, width, 0, fill=BORDER)
+            canvas.create_line(0, height - 1, width, height - 1, fill=BORDER)
+            center_y = height // 2
+            left_color = BG if fill_width >= 120 else MUTED
+            canvas.create_text(
+                12,
+                center_y,
+                text=self._break_bar_title,
+                anchor="w",
+                fill=left_color,
+                font=(UI_FONT, 9, "bold"),
+            )
+            is_time_value = any(ch.isdigit() for ch in self._break_bar_value)
+            right_font = (
+                (MONO_FONT, 11, "bold")
+                if is_time_value and not self._break_bar_muted
+                else (UI_FONT, 9, "bold")
+            )
+            if self._break_bar_muted:
+                right_color = BG if fill_width >= max(0, width - 120) else MUTED
+            else:
+                right_color = BG if fill_width >= max(0, width - 120) else FG
+            canvas.create_text(
+                width - 12,
+                center_y,
+                text=self._break_bar_value,
+                anchor="e",
+                fill=right_color,
+                font=right_font,
+            )
         except tk.TclError:
             pass
 

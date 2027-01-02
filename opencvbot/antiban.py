@@ -52,6 +52,7 @@ class RunTimer:
     _pause_depth: int = field(default=0, repr=False)
     _pause_started_at: float | None = field(default=None, repr=False)
     _break_until: float | None = field(default=None, repr=False)
+    _break_total_s: float = field(default=0.0, repr=False)
     _lock: threading.Lock = field(
         default_factory=threading.Lock, repr=False, compare=False
     )
@@ -65,6 +66,7 @@ class RunTimer:
             self._pause_depth = 0
             self._pause_started_at = None
             self._break_until = None
+            self._break_total_s = 0.0
             return current
 
     def begin_pause(self, now: float | None = None) -> None:
@@ -116,14 +118,17 @@ class RunTimer:
     def begin_break(self, seconds: float, now: float | None = None) -> None:
         """Start a live countdown for a scheduled long break."""
         current = time.monotonic() if now is None else float(now)
+        duration = max(0.0, float(seconds))
         with self._lock:
-            self._break_until = current + max(0.0, float(seconds))
+            self._break_until = current + duration
+            self._break_total_s = duration
 
     def end_break(self, now: float | None = None) -> None:
         """Clear the scheduled-break countdown."""
         _ = now
         with self._lock:
             self._break_until = None
+            self._break_total_s = 0.0
 
     def break_remaining(self, now: float | None = None) -> float | None:
         """Remaining seconds in the active scheduled break, or None."""
@@ -132,6 +137,15 @@ class RunTimer:
             if self._break_until is None:
                 return None
             return max(0.0, self._break_until - current)
+
+    def break_progress(self, now: float | None = None) -> tuple[float, float] | None:
+        """Return ``(remaining, total)`` seconds for the active break, or None."""
+        current = time.monotonic() if now is None else float(now)
+        with self._lock:
+            if self._break_until is None:
+                return None
+            remaining = max(0.0, self._break_until - current)
+            return remaining, max(0.0, self._break_total_s)
 
 
 #: (min, max) seconds between cursor updates in the path loop.
@@ -720,13 +734,41 @@ class LongBreakScheduler:
         break_after_range: tuple[float, float] = (0.0, 0.0),
         break_for_range: tuple[float, float] = (0.0, 0.0),
         now: float | None = None,
+        on_schedule: Callable[[float | None, float | None, float | None], None]
+        | None = None,
     ) -> None:
         self.rng = rng
         self.after_range = normalize_minutes_range(break_after_range)
         self.for_range = normalize_minutes_range(break_for_range)
         self.enabled = self.after_range[0] > 0.0 and self.for_range[0] > 0.0
+        self._on_schedule = on_schedule
         start = time.monotonic() if now is None else float(now)
-        self.next_at = start + self._next_interval_seconds()
+        if self.enabled:
+            interval = self._next_interval_seconds()
+            self._cycle_started_at: float | None = start
+            self.next_at = start + interval
+        else:
+            self._cycle_started_at = None
+            self.next_at = float("inf")
+        self._report_schedule()
+
+    def _report_schedule(self) -> None:
+        callback = self._on_schedule
+        if callback is None:
+            return
+        if not self.enabled or self._cycle_started_at is None:
+            args: tuple[float | None, float | None, float | None] = (
+                None,
+                None,
+                None,
+            )
+        else:
+            interval = max(0.0, self.next_at - self._cycle_started_at)
+            args = (self._cycle_started_at, self.next_at, interval)
+        try:
+            callback(*args)
+        except Exception:  # noqa: BLE001, S110 - telemetry must not break the bot
+            pass
 
     def _next_interval_seconds(self) -> float:
         return range_break_minutes(*self.after_range, self.rng) * 60.0
@@ -741,7 +783,9 @@ class LongBreakScheduler:
         """Return the break duration in seconds and schedule the next break."""
         current = time.monotonic() if now is None else float(now)
         length = max(1.0, range_break_minutes(*self.for_range, self.rng)) * 60.0
-        self.next_at = current + length + self._next_interval_seconds()
+        self._cycle_started_at = current + length
+        self.next_at = self._cycle_started_at + self._next_interval_seconds()
+        self._report_schedule()
         return length
 
 

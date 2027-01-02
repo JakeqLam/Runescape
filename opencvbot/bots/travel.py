@@ -72,6 +72,7 @@ def run(options: dict[str, Any], ctx: BotRunContext) -> Tally:
         ctx.rng,
         break_after_range=ctx.break_after_range,
         break_for_range=ctx.break_for_range,
+        on_schedule=ctx.break_schedule_callback,
     )
     short_breaks = BreakScheduler(ctx.rng, ctx.policy)
     world_hops = WorldHopScheduler(ctx.world_hop_timer_minutes)

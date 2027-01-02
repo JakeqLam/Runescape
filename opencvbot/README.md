@@ -452,13 +452,17 @@ authenticate manually in the Jagex Launcher/panel first. F12 stops a run.
   the old `interface` key is dropped on the next save. Every session, client,
   recorder and timer method comes from `RuntimeControllerMixin`.
 - **Top command deck:** a fixed top bar holds **Total elapsed** first, then
-  **Active** and **Antiban** time (`HH:MM:SS` with the utilization strip),
-  lifecycle state, **Start**/**Stop**, the activity selector, phase badge and
-  the connected-client button. F12 still stops a running session; there is no
-  footer action bar and no fabricated Pause action. Opening the client button
-  (or the setup band's **RuneLite client…** button) opens a dialog with visible
-  window selection, **Refresh**, **Bind PID** with numeric validation,
-  **Log in to game** and asset status.
+  **Active** and **Antiban** time (`HH:MM:SS`), lifecycle state,
+  **Start**/**Stop**, the activity selector, phase badge and the
+  connected-client button. Beneath those rows is a 30px **Time until break**
+  bar showing the live countdown to the next scheduled long break, the
+  remaining time during a break (`On break`), or `Off`/`—` when disabled or
+  idle; the scheduler reports its actual random next-break timestamp to the
+  GUI, so the countdown matches the bot rather than a fixed guess. F12 still
+  stops a running session; there is no footer action bar and no fabricated
+  Pause action. Opening the client button (or the setup band's **RuneLite
+  client…** button) opens a dialog with visible window selection, **Refresh**,
+  **Bind PID** with numeric validation, **Log in to game** and asset status.
 - **Compact vertical OSRS activity rail:** a fixed rail sits to the left of the
   scrollable workspace under the top deck, with an `OA` mark and labelled tiles
   for Combat, Wood, Fish, Travel and Quest using bundled OSRS sprites (Travel

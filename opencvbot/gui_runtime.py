@@ -105,6 +105,12 @@ class RuntimeControllerMixin:
             self._preview_fixture = get_preview_fixture(self._preview_scenario)
         self._last_timer_times: tuple[float, float, float] = (0.0, 0.0, 0.0)
         self._last_break_remaining: float | None = None
+        self._break_schedule_lock = threading.Lock()
+        self._break_enabled_for_run = False
+        self._break_schedule_received = False
+        self._break_cycle_started_at: float | None = None
+        self._next_break_at: float | None = None
+        self._break_interval_s: float | None = None
         self._last_progress_note = ""
         self._last_progress_fields: dict[str, Any] = {}
         self._current_operation = ""
@@ -819,6 +825,7 @@ class RuntimeControllerMixin:
             policy=sense.tuned_policy(base_policy),
             break_after_range=break_after,
             break_for_range=break_for,
+            break_schedule_callback=self._on_break_schedule,
             occasional_camera_rotation=bool(self.camera_rotation_var.get()),
             mouse_speed=sense.trait("mouse_speed_bias"),
             timer=self.run_timer,
@@ -879,6 +886,7 @@ class RuntimeControllerMixin:
                     ),
                 )
             )
+        self._begin_break_schedule_tracking(break_after[1] > 0 and break_for[1] > 0)
         self.q.put(("log", sense.summary()))
         self.start_button.configure(state="disabled")
         self.stop_button.configure(state="normal")
@@ -1121,6 +1129,7 @@ class RuntimeControllerMixin:
         if timer_times is not None:
             self._update_timer_label(*timer_times)
         self._last_break_remaining = None
+        self._reset_break_schedule()
         self.run_timer = None
         overlay = getattr(self, "_mouse_overlay", None)
         if overlay is not None:

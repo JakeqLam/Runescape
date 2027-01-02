@@ -105,6 +105,9 @@ class BotRunContext:
     layout: str = "auto"
     break_after_range: tuple[float, float] = (0.0, 0.0)
     break_for_range: tuple[float, float] = (0.0, 0.0)
+    break_schedule_callback: (
+        Callable[[float | None, float | None, float | None], None] | None
+    ) = None
     occasional_camera_rotation: bool = True
     mouse_speed: float = 1.0
     timer: RunTimer = field(default_factory=RunTimer)
