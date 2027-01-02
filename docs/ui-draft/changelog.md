@@ -201,10 +201,10 @@ Baseline milestone: `7d090b6` — initial single-session dashboard draft.
 - Verified bundled Target Lens JAR against a fresh compile of current Java
   source (15/15 class hashes identical); retained verified JAR and recorded
   hashes. No plugin source change was required.
-- Rebuilt `dist/OSRS OpenCV Bot.exe` (71,699,528 bytes after the final rail/top
-  deck polish; SHA-256
-  `03E9F422D31122B4766DB1BD2E498DE546D35380B259233839E6DB676CE4B3EC`) from
-  commit `42e0a1c`. Packaged acceptance captured idle, running, multiple-skill,
+- Rebuilt `dist/OSRS OpenCV Bot.exe` (71,703,537 bytes after the break-countdown
+  change; SHA-256
+  `F67A945B04287281BBB9DF53264C7B888FCCBA0BD92F9CB7CB7F2C278D50EE98`) from
+  commit `859cd60`. Packaged acceptance captured idle, running, multiple-skill,
   stopped/review, client dialog, diagnostics, stale, disconnected, narrow
   (960×760), wide (1440×1000) and normal-production states; archive contains all
   24 OSRS skill PNGs and matching plugin JARs; normal mode showed no preview
@@ -214,11 +214,16 @@ Baseline milestone: `7d090b6` — initial single-session dashboard draft.
   24pt elapsed timer, 14pt Active/Antiban values, 11pt Start/Stop and larger
   padding) while retaining the 960px layout; rebuilt and re-captured the
   packaged exe.
+- Break countdown (`859cd60`): replaced the active-time utilization strip with
+  a 30px **Time until break** bar fed by the actual `LongBreakScheduler`
+  timestamp via a thread-safe runtime callback; added `On break`, `Off`,
+  `Not scheduled`, idle and scheduled/due states plus preview fixture countdown
+  values and tests. Rebuilt and re-captured the packaged exe.
 - Validation: Ruff format/lint clean; targeted GUI/dashboard/settings/
-  telemetry suite 82 passed and 2 intermittent Tk/Tcl startup skips (83 passed
-  on an earlier identical run); full suite 519 passed, 1 skipped, 1 failed.
-  The single failure is the pre-existing unrelated questing lookahead
-  `MemoryError` baseline defect documented in
+  telemetry/runtime suite 149 passed after the break-countdown change. Full
+  suite 519 passed, 2 failed, 1 skipped: the pre-existing questing lookahead
+  `MemoryError` baseline defect and one transient log-rotation concurrency test
+  that passed on isolated rerun (`1 passed`). Details are in
   [`ux-006-release-acceptance.md`](ux-006-release-acceptance.md).
 - Release record, screenshots, limitations, plugin hashes and rollback steps:
   [`ux-006-release-acceptance.md`](ux-006-release-acceptance.md) and

@@ -12,9 +12,13 @@ documented below. Nothing was pushed or merged.
   (`gui_legacy.py`, `ui_mode.py`, interface switching and `--interface`) is
   retired. `--interface` exits with a retirement message.
 - **Fixed top command deck:** `Total elapsed` is the primary timer at the top,
-  with `Active`, `Antiban` and the utilization strip. Lifecycle state,
-  **Start** / **Stop**, activity selector, phase badge and the RuneLite
-  connection control are in the same top deck. There is no footer action bar.
+  with `Active`, `Antiban` and a 30px **Time until break** bar below the rows.
+  The bar shows the actual countdown to the bot's scheduled long break
+  (reported from `LongBreakScheduler`), switches to `On break` with remaining
+  time during a break, and shows `—`/`Off`/`Not scheduled` when unavailable.
+  Lifecycle state, **Start** / **Stop**, activity selector, phase badge and the
+  RuneLite connection control are in the same top deck. There is no footer
+  action bar.
 - **Production activity rail:** a compact vertical rail (`activity_rail`) sits
   left of the scrollable workspace below the top deck. It contains one uniform
   54×52 labelled tile for each of the five activities, using bundled OSRS
@@ -23,10 +27,15 @@ documented below. Nothing was pushed or merged.
   placeholder with a `Quest` label. All sprites are padded to a uniform 25×25
   canvas. Selecting a tile updates the top selector and activity form; rail
   and selector lock together during active sessions and preview fixtures.
-- **Post-acceptance polish:** the rail's `OA` brand tile was removed, and the
-  top command deck was enlarged modestly (16pt wordmark, 24pt elapsed timer,
-  14pt Active/Antiban values, 11pt Start/Stop and larger padding) while still
-  fitting the 960 px layout.
+- **Post-acceptance polish (`42e0a1c`):** the rail's `OA` brand tile was
+  removed, and the top command deck was enlarged modestly (16pt wordmark,
+  24pt elapsed timer, 14pt Active/Antiban values, 11pt Start/Stop and larger
+  padding) while still fitting the 960 px layout.
+- **Break countdown (`859cd60`):** replaced the active-time utilization strip
+  with the taller **Time until break** bar and wired the bot's actual random
+  `LongBreakScheduler` timestamp/interval through a thread-safe runtime
+  callback. Added preview-fixture countdown values and regression tests for
+  scheduled, due, active-break, disabled and idle states.
 - **Top setup band:** `Activity configuration` and `Antiban & timing` are
   collapsible groups side-by-side at the top of the body (stacked below
   1080 px), above session state, activity evidence and the workspace. All
@@ -53,15 +62,15 @@ documented below. Nothing was pushed or merged.
 ## Release artifacts
 
 - Executable: `dist/OSRS OpenCV Bot.exe`
-- Size: **71,699,528 bytes (68.4 MiB)**
-- SHA-256: `03E9F422D31122B4766DB1BD2E498DE546D35380B259233839E6DB676CE4B3EC`
+- Size: **71,703,537 bytes (68.4 MiB)**
+- SHA-256: `F67A945B04287281BBB9DF53264C7B888FCCBA0BD92F9CB7CB7F2C278D50EE98`
 - Source revision used for packaging:
-  `42e0a1c38f1c22618cf1d05df1dc462c6cc3a83c` (`feat(ui): remove rail brand
-  mark and enlarge command deck`; includes production commit `8b474b1` and
-  release documentation/skill commits `0b187cd` / `0c36372`)
+  `859cd606d6053579a42c1af7fff8283199af22fd` (`feat(ui): show scheduled break
+  countdown in top bar`; includes production commit `8b474b1`, post-polish
+  `42e0a1c` and earlier release/skill commits)
 - Built with the established `opencvbot/build_exe.ps1` workflow and PyInstaller
-  6.22.3 after the final post-acceptance polish. No tracked source file changed
-  after packaging; only this release documentation was added afterwards.
+  6.22.3 after the break-countdown change. No tracked source file changed after
+  packaging; only this release documentation was added afterwards.
 
 ### Target Lens / plugin compatibility
 
@@ -108,7 +117,9 @@ gameplay actions were initiated.
 
 Acceptance observations:
 
-- All captures show the Rune Slate top deck and production activity rail.
+- All captures show the Rune Slate top deck, production activity rail and the
+  30px **Time until break** bar. Running preview captures show the synthetic
+  00:18:47 countdown; idle/production captures show `Time until break —`.
 - Normal production launch showed title `OSRS Agent — OSRS OpenCV Bot`, no
   `PREVIEW FIXTURE` banner, and real read-only RuneLite connection
   (`PID 19356 · 796×503 · feed stale`). The amber preview-banner pixel fraction
@@ -140,16 +151,20 @@ Results:
 - Ruff format check: **94 files already formatted**.
 - Ruff lint: **all checks passed**.
 - `git diff --check`: clean.
-- Targeted GUI/dashboard/settings/telemetry/timer suite: **82 passed, 2 skipped**
-  on the final run (an earlier run of the same command was 83 passed, 1
-  skipped). Both skips are intermittent Tk/Tcl environment startup failures
-  in `test_gui.py` (`Can't find a usable init.tcl` / `tk.tcl`); the affected
-  tests pass in other runs and are a known environment flake, not UI logic
-  assertions. The post-acceptance rail/top-bar polish was revalidated with this
-  command, the full GUI/shell/settings subset (`18 passed, 1 skipped`) and
-  refreshed packaged captures.
-- Full suite: **519 passed, 1 failed, 1 skipped** in 94.19s. The skipped test
-  is the same intermittent Tk/Tcl startup condition.
+- Targeted GUI/dashboard/settings/telemetry/timer/runtime suite: **149 passed**
+  after the break-countdown change (GUI, settings, dashboard, plugin feed,
+  observability, antiban, bots, lens, fishing, woodcutting). The earlier
+  post-polish broad run was **82 passed, 2 skipped** (intermittent Tk/Tcl
+  startup skips in `test_gui.py`).
+- Full suite after the break-countdown change: **519 passed, 2 failed, 1
+  skipped** in 81.79s.
+  - `test_engine_lookahead_ignores_ephemeral_branch_inside_or_predicate` is the
+    pre-existing baseline quest failure documented below.
+  - `test_multiple_worker_processes_single_legacy_owner_and_safe_log_rotation`
+    failed transiently because the redacted log shard rotated during the
+    concurrent-inspection window; its isolated rerun passed (`1 passed in
+    0.68s`). It is an existing concurrency/log-rotation test flake unrelated to
+    the UI change.
 - **Baseline quest failure (not this release):**
   `test_engine_lookahead_ignores_ephemeral_branch_inside_or_predicate` fails
   with `MemoryError` at `FakeEnv.check` after `QuestEngine._await_completion`
@@ -185,7 +200,9 @@ Results:
   FPS/CPU/RSS measurement, no Pause action, no standalone History tab,
   synthetic preview fixtures locked to read-only, and Questing's rail tile uses
   a text fallback because no bundled OSRS quest sprite exists (Travel uses the
-  bundled Agility sprite).
+  bundled Agility sprite). Questing does not run a `LongBreakScheduler`, so its
+  bar shows `Not scheduled` when long breaks are configured; preview fixture
+  countdowns are explicitly synthetic/static.
 - `javac` is not configured on PATH/standard build-script paths; the verified
   bundled JAR is retained. Set `TARGET_LENS_JDK` if Java source changes.
 - The unrelated quest lookahead test defect above remains in the baseline.
@@ -201,13 +218,17 @@ The source changes are local commits:
 2. `0b187cd` — `docs(ux): add Rune Slate design skills, prototypes and conventions`
 3. `0c36372` — `docs(release): record UX-006 Rune Slate release acceptance`
 4. `42e0a1c` — `feat(ui): remove rail brand mark and enlarge command deck`
-5. The final documentation-refresh commit containing this updated file (see
+5. `da52c80` — `docs(release): refresh UX-006 acceptance after top bar polish`
+6. `859cd60` — `feat(ui): show scheduled break countdown in top bar`
+7. The final documentation-refresh commit containing this updated file (see
    `git log -1`).
 
 To roll back source, revert in reverse order, for example:
 
 ```powershell
-git revert --no-edit <docs-refresh-commit>
+git revert --no-edit <final-docs-refresh-commit>
+git revert --no-edit 859cd60
+git revert --no-edit da52c80
 git revert --no-edit 42e0a1c
 git revert --no-edit 0c36372
 git revert --no-edit 0b187cd
