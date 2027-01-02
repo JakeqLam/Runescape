@@ -319,7 +319,8 @@ def test_combat_long_break_uses_shared_logout_login_helper(monkeypatch) -> None:
     bot._last_combat_at = 100.0
     quiet = type("Snap", (), {"logged_in": True, "player": None, "npcs": ()})()
     assert bot._long_break_blocked(quiet, now=105.0) is True
-    assert bot._long_break_blocked(quiet, now=116.0) is False
+    assert bot._long_break_blocked(quiet, now=119.0) is True
+    assert bot._long_break_blocked(quiet, now=121.0) is False
     fighting = type(
         "Snap",
         (),
@@ -329,7 +330,7 @@ def test_combat_long_break_uses_shared_logout_login_helper(monkeypatch) -> None:
             "npcs": (),
         },
     )()
-    assert bot._long_break_blocked(fighting, now=116.0) is True
+    assert bot._long_break_blocked(fighting, now=121.0) is True
 
 
 def test_combat_auto_bank_runs_after_configured_kills() -> None:

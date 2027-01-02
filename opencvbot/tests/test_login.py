@@ -50,16 +50,17 @@ def _frame(state: str) -> np.ndarray:
     elif state == "lobby":
         colour = RED
         key = "lobby_button"
-    elif state in ("in_game", "logout_panel"):
+    elif state in ("in_game", "logout_panel", "logout_panel_locked"):
         image[:HEIGHT, :CANVAS] = YELLOW
         colour = None
         key = None
-        if state == "logout_panel":
+        if state in ("logout_panel", "logout_panel_locked"):
             fx0, fy0, fx1, fy1 = REGIONS["logout_button"]
             x0, x1 = round(fx0 * CANVAS), round(fx1 * CANVAS)
             y0, y1 = round(fy0 * HEIGHT), round(fy1 * HEIGHT)
             image[y0:y1, x0:x1] = RED
-            image[y0 + 12 : y0 + 24, x0 + 8 : x0 + 120] = WHITE
+            if state == "logout_panel":
+                image[y0 + 12 : y0 + 24, x0 + 8 : x0 + 120] = WHITE
     else:
         image[:] = (0, 0, 0)
         colour = None
@@ -222,11 +223,20 @@ def test_shared_session_state_mapping_and_feed_override():
         select_game_client,
     )
 
-    for state in ("play_now", "disconnected", "lobby", "in_game", "logout_panel"):
+    for state in (
+        "play_now",
+        "disconnected",
+        "lobby",
+        "in_game",
+        "logout_panel",
+        "logout_panel_locked",
+    ):
         result = detect_session_state(_frame(state))
         assert result.effective_state == state
         assert result.visual_state == state
-        assert result.logged_in is (state in {"in_game", "logout_panel"})
+        assert result.logged_in is (
+            state in {"in_game", "logout_panel", "logout_panel_locked"}
+        )
         assert result.confidence > 0.0
         assert result.guidance
     unknown = detect_session_state(_frame("unknown"))
@@ -349,14 +359,37 @@ def test_observe_crops_canvas_inside_classic_fixed_client_frame(
 
 
 def test_logout_panel_fixed_classic_layout_is_classified() -> None:
-    # Real fixed-classic logout panel: large red button at x .73-.95,
-    # y .53-.90 with white "Click here to logout" text near y .70-.73.
+    # Real fixed-classic logout panel: red button at x .748-.929,
+    # y .827-.889 with white "Click here to logout" text inside the button.
     canvas = np.full((HEIGHT, CANVAS, 3), YELLOW, np.uint8)
-    canvas[267:455, 556:729] = RED
-    canvas[354:367, 579:704] = WHITE
+    canvas[416:448, 572:712] = RED
+    canvas[427:439, 592:691] = WHITE
     assert detect_auth_state(canvas, CANVAS) == "logout_panel"
     normal = np.full((HEIGHT, CANVAS, 3), YELLOW, np.uint8)
     assert detect_auth_state(normal, CANVAS) != "logout_panel"
+
+
+def test_real_disabled_logout_panel_capture_is_locked_and_not_in_game() -> None:
+    from opencvbot.session import detect_session_state
+
+    frame = cv2.imread(str(FIXTURES / "logout_panel_disabled_live.png"))
+    assert frame is not None and frame.shape[:2] == (HEIGHT, CANVAS)
+    features = screen_features(frame, CANVAS)
+    assert features["logout_button"]["red"] >= 0.20
+    assert features["logout_button"]["white"] < 0.015
+    assert features["logout_button_fixed"]["red"] >= 0.20
+    assert detect_auth_state(frame, CANVAS) == "logout_panel_locked"
+
+    snapshot = _snapshot("LOGGED_IN", logged_in=True)
+    state = detect_session_state(frame, snapshot=snapshot)
+    assert state.visual_state == "logout_panel_locked"
+    assert state.effective_state == "logout_panel_locked"
+    assert state.logged_in is True
+    assert state.feed_used is False
+
+    enabled = cv2.imread(str(FIXTURES / "logout_panel_enabled_live.png"))
+    assert enabled is not None and enabled.shape[:2] == (HEIGHT, CANVAS)
+    assert detect_auth_state(enabled, CANVAS) == "logout_panel"
 
 
 def test_dpi_aware_geometry_maps_physical_canvas_to_logical_frame(monkeypatch) -> None:
@@ -475,6 +508,77 @@ def test_logout_idempotent_when_logged_out_and_rejects_lobby() -> None:
         handler.logout()
 
 
+def test_logout_waits_for_locked_panel_to_enable_without_reclicking_door() -> None:
+    handler, _capture, mouse, _ = _handler(
+        [
+            "in_game",
+            "logout_panel_locked",
+            "logout_panel_locked",
+            "logout_panel",
+            "play_now",
+        ]
+    )
+    result = handler.logout(settle_ms=0)
+    assert result.final_state == "play_now"
+    assert [c["purpose"] for c in result.clicks] == [
+        "open_logout_panel",
+        "click_here_to_logout",
+    ]
+    assert mouse.clicks == [(688, 545), (687, 495)]
+    assert "reached:logout_panel_locked" in result.steps
+    assert "logout_panel_enabled" in result.steps
+
+
+def test_logout_from_already_open_locked_panel_skips_door_click() -> None:
+    handler, _capture, mouse, _ = _handler(
+        ["logout_panel_locked", "logout_panel", "play_now"]
+    )
+    result = handler.logout(settle_ms=0)
+    assert result.final_state == "play_now"
+    assert [c["purpose"] for c in result.clicks] == ["click_here_to_logout"]
+    assert mouse.clicks == [(687, 495)]
+
+
+def test_logout_times_out_when_panel_stays_locked() -> None:
+    clock = {"now": 0.0}
+
+    def sleep(seconds: float) -> None:
+        clock["now"] += float(seconds)
+
+    handler = LoginHandler(
+        123,
+        mouse=FakeMouse(),
+        feed=FakeFeed(),
+        capture=FakeCapture(["logout_panel_locked"]),
+        guard=lambda: True,
+        clock=lambda: clock["now"],
+        sleep=sleep,
+    )
+    with pytest.raises(LoginError, match="logout_panel_locked"):
+        handler.logout(settle_ms=0, enable_timeout_s=2.0, poll_s=0.5)
+
+
+def test_fixed_classic_logout_does_not_fall_back_to_minimap_x() -> None:
+    clock = {"now": 0.0}
+
+    def sleep(seconds: float) -> None:
+        clock["now"] += float(seconds)
+
+    mouse = FakeMouse()
+    handler = LoginHandler(
+        123,
+        mouse=mouse,
+        feed=FakeFeed(),
+        capture=FakeCapture(["in_game"]),
+        guard=lambda: True,
+        clock=lambda: clock["now"],
+        sleep=sleep,
+    )
+    with pytest.raises(LoginError, match="Timed out waiting"):
+        handler.logout(settle_ms=0, timeout_s=2.0, poll_s=0.5)
+    assert mouse.clicks == [(688, 545)]
+
+
 def test_feed_hints_override_unknown_visual_state_and_visual_panel_wins() -> None:
     # Visual frame is unknown, but a fresh logged-in feed identifies the game.
     handler, _capture, mouse, _ = _handler(
@@ -583,6 +687,7 @@ def test_is_logged_in_boolean_and_helper() -> None:
     for state, expected in (
         ("in_game", True),
         ("logout_panel", True),
+        ("logout_panel_locked", True),
         ("play_now", False),
         ("lobby", False),
         ("disconnected", False),

@@ -29,9 +29,9 @@ REGIONS = {
     "play_button": (0.36, 0.46, 0.64, 0.59),
     "lobby_button": (0.35, 0.60, 0.65, 0.77),
     # Resizable layout anchors the red logout button near the bottom-right;
-    # fixed-classic places the same panel higher above the chatbox.
+    # fixed-classic places the same button at y ~.83-.89, just above the tabs.
     "logout_button": (0.74, 0.80, 0.96, 0.93),
-    "logout_button_fixed": (0.74, 0.63, 0.94, 0.82),
+    "logout_button_fixed": (0.74, 0.82, 0.94, 0.90),
     "welcome": (0.27, 0.31, 0.70, 0.42),
 }
 
@@ -42,14 +42,22 @@ AUTH_STATES = (
     "lobby",
     "in_game",
     "logout_panel",
+    "logout_panel_locked",
     "login_choice",
     "unknown",
 )
 
-LOGGED_IN_STATES = frozenset({"in_game", "logout_panel"})
+LOGGED_IN_STATES = frozenset({"in_game", "logout_panel", "logout_panel_locked"})
 LOGGED_OUT_STATES = frozenset({"play_now", "disconnected", "lobby", "login_choice"})
 EXPLICIT_VISUAL_STATES = frozenset(
-    {"play_now", "disconnected", "lobby", "logout_panel", "in_game"}
+    {
+        "play_now",
+        "disconnected",
+        "lobby",
+        "logout_panel",
+        "logout_panel_locked",
+        "in_game",
+    }
 )
 
 # An OSRS in-game canvas is dominated by the warm/green world palette (grass,
@@ -62,6 +70,7 @@ IN_GAME_MIN_BRIGHTNESS = 40.0
 STATE_CONFIDENCE = {
     "in_game": 0.9,
     "logout_panel": 0.8,
+    "logout_panel_locked": 0.8,
     "play_now": 0.9,
     "lobby": 0.9,
     "disconnected": 0.75,
@@ -93,6 +102,10 @@ AUTHENTICATION_GUIDANCE = {
     "in_game": "Character is logged in and in game.",
     "logout_panel": (
         "Character is logged in with the logout/world-switcher panel open."
+    ),
+    "logout_panel_locked": (
+        "Character is logged in with the logout panel open, but the logout "
+        "button is disabled (usually the 10 second post-combat logout delay)."
     ),
     "unknown": (
         "Unrecognized authentication/game screen. Capture a fresh frame or "
@@ -170,10 +183,13 @@ def _auth_state_from_features(features: dict[str, Any]) -> str:
     logout = features["logout_button"]
     logout_fixed = features.get("logout_button_fixed", logout)
     welcome = features["welcome"]
-    if (logout["red"] >= 0.20 and logout["white"] >= 0.015) or (
-        logout_fixed["red"] >= 0.20 and logout_fixed["white"] >= 0.015
-    ):
-        return "logout_panel"
+    button_features = [
+        region for region in (logout, logout_fixed) if region["red"] >= 0.20
+    ]
+    if button_features:
+        if any(region["white"] >= 0.015 for region in button_features):
+            return "logout_panel"
+        return "logout_panel_locked"
     if lobby["red"] >= 0.45:
         return "lobby"
     if play["white"] >= 0.015 and play["yellow"] < 0.05 and play["red"] < 0.05:

@@ -28,6 +28,7 @@ import numpy as np
 from opencvbot import win32
 from opencvbot.antiban import AntibanPolicy, HumanMouse
 from opencvbot.background import BackgroundMouse
+from opencvbot.layout import is_fixed_classic_canvas, is_fixed_classic_snapshot
 from opencvbot.plugin_feed import FeedSnapshot, TargetFeed
 from opencvbot.session import (
     AUTH_STATES,
@@ -274,7 +275,7 @@ class LoginHandler:
                 _, _, state, _ = self._observe()
             except Exception:  # noqa: BLE001 - boolean check must not crash
                 state = "unknown"
-            if state in {"in_game", "logout_panel"}:
+            if state in {"in_game", "logout_panel", "logout_panel_locked"}:
                 return True
             if state in {"play_now", "lobby", "disconnected", "login_choice"}:
                 return False
@@ -335,7 +336,11 @@ class LoginHandler:
             else:
                 say(f"break: login failed: {exc}")
             return False
-        if result.final_state not in {"in_game", "logout_panel"}:
+        if result.final_state not in {
+            "in_game",
+            "logout_panel",
+            "logout_panel_locked",
+        }:
             say(f"break: login did not reach in-game ({result.final_state})")
             return False
         say(f"break: logged in ({result.summary()})")
@@ -368,7 +373,7 @@ class LoginHandler:
         steps.append(f"initial:{state}")
         if state == "play_now":
             raise LoginError("Cannot hop worlds while logged out.")
-        if state not in {"in_game", "logout_panel"}:
+        if state not in {"in_game", "logout_panel", "logout_panel_locked"}:
             raise LoginError(f"Cannot hop worlds from screen state {state!r}.")
         frame = None
         for _attempt in range(20):
@@ -743,7 +748,7 @@ class LoginHandler:
                 "RuneLite is at the legacy New User/Existing User login screen; "
                 "authenticate via the Jagex Accounts panel or log in manually first."
             )
-        if state == "logout_panel":
+        if state in {"logout_panel", "logout_panel_locked"}:
             self._click(geometry, "minimap_x", "close_logout_panel", clicks)
             _, _, state, _ = self._wait_for(
                 {"in_game"}, timeout_s=timeout_s, poll_s=poll_s
@@ -788,12 +793,18 @@ class LoginHandler:
         settle_ms: int = 5000,
         timeout_s: float = 20.0,
         poll_s: float = 0.25,
+        enable_timeout_s: float | None = None,
     ) -> LoginResult:
-        """Log out through minimap X -> Click here to logout."""
+        """Log out through the logout panel -> Click here to logout.
+
+        A combat-locked logout panel (red disabled button text) is still a
+        logout panel.  Poll it until the button becomes enabled before clicking
+        it; do not treat the disabled panel as in-game or re-click the door tab.
+        """
         started = perf_counter()
         clicks: list[dict[str, Any]] = []
         steps: list[str] = []
-        _, geometry, state, _ = self._observe()
+        _, geometry, state, snapshot = self._observe()
         steps.append(f"initial:{state}")
         if state == "play_now":
             return self._result("logout", state, True, clicks, steps, started)
@@ -802,26 +813,29 @@ class LoginHandler:
             if wait_ms:
                 self.sleep(wait_ms / 1000.0)
                 steps.append(f"settle_ms:{wait_ms}")
-                _, geometry, state, _ = self._observe()
+                _, geometry, state, snapshot = self._observe()
                 steps.append(f"after_settle:{state}")
             if state == "in_game":
                 clicked_panel = False
                 last_error: LoginError | None = None
-                for key, purpose in (
-                    ("logout_door", "open_logout_panel"),
-                    ("minimap_x", "open_logout_panel_x"),
-                ):
+                fixed_classic = is_fixed_classic_snapshot(snapshot) or (
+                    is_fixed_classic_canvas(geometry[2], geometry[3])
+                )
+                keys = [("logout_door", "open_logout_panel")]
+                if not fixed_classic:
+                    keys.append(("minimap_x", "open_logout_panel_x"))
+                for key, purpose in keys:
                     if not self._not_stopped():
                         raise LoginError("login/logout aborted by stop request")
                     self._click(geometry, key, purpose, clicks)
                     steps.append(f"clicked:{purpose}")
                     try:
                         _, geometry, state, _ = self._wait_for(
-                            {"logout_panel"},
-                            timeout_s=min(timeout_s, 1.5),
+                            {"logout_panel", "logout_panel_locked"},
+                            timeout_s=min(timeout_s, 3.0),
                             poll_s=poll_s,
                         )
-                        steps.append("reached:logout_panel")
+                        steps.append(f"reached:{state}")
                         clicked_panel = True
                         break
                     except LoginError as exc:
@@ -829,8 +843,8 @@ class LoginHandler:
                         if not self._not_stopped() or "stop request" in str(exc):
                             raise
                         _, geometry, state, _ = self._observe()
-                        if state == "logout_panel":
-                            steps.append("reached:logout_panel")
+                        if state in {"logout_panel", "logout_panel_locked"}:
+                            steps.append(f"reached:{state}")
                             clicked_panel = True
                             break
                         if state != "in_game":
@@ -841,10 +855,20 @@ class LoginHandler:
                     raise last_error or LoginError("Could not open logout panel.")
             elif state == "play_now":
                 return self._result("logout", state, True, clicks, steps, started)
-            elif state != "logout_panel":
+            elif state not in {"logout_panel", "logout_panel_locked"}:
                 raise LoginError(f"Cannot log out from screen state {state!r}.")
-        elif state != "logout_panel":
+        elif state not in {"logout_panel", "logout_panel_locked"}:
             raise LoginError(f"Cannot log out from screen state {state!r}.")
+
+        if state == "logout_panel_locked":
+            if enable_timeout_s is None:
+                enable_timeout_s = max(2.0, min(float(timeout_s), 12.0))
+            _, geometry, state, _ = self._wait_for(
+                {"logout_panel"},
+                timeout_s=max(0.0, float(enable_timeout_s)),
+                poll_s=poll_s,
+            )
+            steps.append("logout_panel_enabled")
 
         self._click(geometry, "logout", "click_here_to_logout", clicks)
         steps.append("clicked:click_here_to_logout")
@@ -1068,7 +1092,7 @@ def world_hop_window(
             try:
                 if handler._not_stopped():
                     _, _, state, _ = handler._observe()
-                    if state == "logout_panel":
+                    if state in {"logout_panel", "logout_panel_locked"}:
                         handler.login(timeout_s=2.0, poll_s=0.1)
             except Exception:  # noqa: BLE001, S110 - preserve original error
                 pass

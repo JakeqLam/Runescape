@@ -144,9 +144,10 @@ REALISTIC_MAX_PROBES = 4
 #: still gets found; it drops back to 4 as soon as one is.
 REALISTIC_MAX_ESCALATED_PROBES = 8
 
-#: OSRS blocks logout for a short period after combat; scheduled long breaks
-#: wait this long after the last fight before logging out.
-LOGOUT_COMBAT_DELAY_S = 15.0
+#: OSRS blocks logout for 10 seconds after combat; scheduled long breaks wait
+#: this long after the last fight (including the assumed-kill fallback) before
+#: logging out, leaving margin for feed/server timing.
+LOGOUT_COMBAT_DELAY_S = 20.0
 
 #: After this many consecutive empty looks in realistic mode, start rotating
 #: the camera to look for monsters instead of staring at the same empty spot.
