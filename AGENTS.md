@@ -275,8 +275,9 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
 - Startup camera (when enabled) sets a **~45° player-view** pitch (2048 JAU14,
   random ±3° offset, no horizontal turn) using Target Lens
   `canvas.camera_pitch` feedback when available and a smooth middle-button drag
-  in both directions; the no-telemetry fallback only drags in the raising
-  direction. This is the classic angled third-person view looking at the
+  in both directions with human-like under-corrections, jittered grab points,
+  random settle pauses and a stall cap; the no-telemetry fallback only drags in
+  the raising direction. This is the classic angled third-person view looking at the
   player — not flat first-person and not top-down birdseye.
 - Never attack monsters engaged by other players: the plugin filters enemy NPCs
   that another player is interacting with or that are retaliating against

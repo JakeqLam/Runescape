@@ -27,6 +27,7 @@ import time
 
 from opencvbot import win32
 from opencvbot.antiban import Guard, human_path
+from opencvbot.camera import tilt_start_fraction
 
 WM_MOUSEMOVE = 0x0200
 WM_LBUTTONDOWN = 0x0201
@@ -406,9 +407,10 @@ class BackgroundMouse:
         if dy == 0:
             return True
         # Start high for a downward drag and low for an upward drag so long
-        # tilts stay inside the canvas instead of clamping at its edge.
-        start_y = 0.22 if direction > 0 else 0.78
-        return self._perform_middle_drag(0, dy, arc=0.0, start_frac=(0.5, start_y))
+        # tilts stay inside the canvas instead of clamping at its edge; the
+        # interior grab point is jittered like a real hand.
+        start_frac = tilt_start_fraction(self.rng, dy)
+        return self._perform_middle_drag(0, dy, arc=0.0, start_frac=start_frac)
 
     # ------------------------------------------------------------------ clicking
     def click_current(

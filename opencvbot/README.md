@@ -311,8 +311,11 @@ are ignored by the bot.
   ≈ 22.5° is flat first-person level, 4096 = top-down). It reads
   `canvas.camera_pitch` from the Target Lens feed and drags the middle mouse
   button (real drag in cursor mode, posted drag in background mode) in a closed
-  loop both up/down until the pitch is within tolerance. Without feed telemetry
-  it only drags in the raising direction (never clamps to the flat end). No
+  loop both up/down until the pitch is within tolerance. Adjustments are
+  humanised: a short reach pause, imperfect proportional drags with jittered
+  grab points, natural settle pauses, and a stall guard instead of repeating
+  identical drags. Without feed telemetry it only drags in the raising
+  direction (never clamps to the flat end). No
   horizontal turn is made. Controlled by **45° camera at startup** (persisted).
 - **Occasional camera rotation:** the Antiban tab checkbox
   **Occasional camera rotation (left/right arrow keys, up to 180 deg)**

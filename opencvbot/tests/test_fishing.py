@@ -729,9 +729,9 @@ def test_fishing_startup_camera_sets_mid_angle_pitch_like_combat() -> None:
     assert runner._send_camera_tilt(-90.0) is True
     assert len(mouse.drags) == 2
     x, y, dx, dy = mouse.drags[0]
-    assert 350 <= x <= 380 and 260 <= y <= 275 and dx == 0 and dy == 120
+    assert 330 <= x <= 380 and 254 <= y <= 281 and dx == 0 and dy == 120
     _x, y2, _dx2, dy2 = mouse.drags[1]
-    assert 425 <= y2 <= 440 and dy2 == -90
+    assert 419 <= y2 <= 443 and dy2 == -90
 
     # Disabled option never tilts.
     runner.ctx.background = True

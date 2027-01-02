@@ -34,8 +34,18 @@ from opencvbot.banking import (
 from opencvbot.bots.base import BotRunContext, Tally
 from opencvbot.camera import (
     CAMERA_PITCH_UNITS_PER_DRAG_PX,
+    STARTUP_DRAG_MAX_PX,
+    STARTUP_DRAG_MIN_PX,
+    STARTUP_MAX_DRAGS,
+    STARTUP_PITCH_TOLERANCE,
+    STARTUP_PRE_PAUSE,
+    STARTUP_SETTLE_PAUSE,
+    STARTUP_STALL_UNITS,
     THIRD_PERSON_CAMERA_PITCH,
     startup_pitch_target,
+    startup_settle_pause,
+    startup_tilt_pixels,
+    tilt_start_fraction,
 )
 from opencvbot.layout import (
     exclusions_in_frame,
@@ -371,11 +381,9 @@ class WorldToolRunner:
             if rect is None:
                 return False
             left, top, width, height = rect
-            start_x = left + int(width * self.rng.uniform(0.50, 0.56))
-            if pixels > 0:
-                start_y = top + int(height * self.rng.uniform(0.20, 0.25))
-            else:
-                start_y = top + int(height * self.rng.uniform(0.75, 0.80))
+            x_frac, y_frac = tilt_start_fraction(self.rng, pixels)
+            start_x = left + int(width * x_frac)
+            start_y = top + int(height * y_frac)
             return bool(drag(start_x, start_y, 0, round(pixels)))
         tilt = getattr(self.mouse, "tilt_camera", None)
         if tilt is None:
@@ -400,36 +408,47 @@ class WorldToolRunner:
         final_pitch: int | None = current
         kept_existing = False
         if current is not None:
-            if abs(target_pitch - current) <= 60:
+            if abs(target_pitch - current) <= STARTUP_PITCH_TOLERANCE:
                 kept_existing = True
             else:
-                for _attempt in range(5):
+                if not self.ctx.sleep(self.rng.uniform(*STARTUP_PRE_PAUSE)):
+                    return False
+                units_per_px = CAMERA_PITCH_UNITS_PER_DRAG_PX
+                stalled = 0
+                for attempt in range(STARTUP_MAX_DRAGS):
                     error = target_pitch - current
-                    if abs(error) <= 60:
+                    if abs(error) <= STARTUP_PITCH_TOLERANCE:
                         break
-                    pixels = max(
-                        3.0,
-                        min(300.0, abs(error) / CAMERA_PITCH_UNITS_PER_DRAG_PX),
-                    )
-                    signed = pixels if error > 0 else -pixels
+                    signed = startup_tilt_pixels(error, units_per_px, self.rng, attempt)
                     if not self._send_camera_tilt(signed):
                         if drags == 0:
                             return False
                         break
                     drags += 1
-                    if not self.ctx.sleep(self.rng.uniform(0.18, 0.28)):
+                    if not self.ctx.sleep(startup_settle_pause(self.rng)):
                         return False
                     updated = self._current_camera_pitch()
                     if updated is None:
                         break
+                    delta = updated - current
+                    if abs(delta) < STARTUP_STALL_UNITS:
+                        stalled += 1
+                        if stalled >= 2:
+                            current = updated
+                            break
+                    else:
+                        stalled = 0
+                        observed = abs(delta) / max(1.0, abs(signed))
+                        if 4.0 <= observed <= 40.0:
+                            units_per_px = 0.55 * units_per_px + 0.45 * observed
                     current = updated
                 final_pitch = current
         else:
             # No feed camera telemetry: only raise toward the angled view.
             fallback_pixels = max(
-                3.0,
+                STARTUP_DRAG_MIN_PX,
                 min(
-                    300.0,
+                    STARTUP_DRAG_MAX_PX,
                     (target_pitch - THIRD_PERSON_CAMERA_PITCH)
                     / CAMERA_PITCH_UNITS_PER_DRAG_PX,
                 ),
@@ -437,7 +456,7 @@ class WorldToolRunner:
             if not self._send_camera_tilt(fallback_pixels):
                 return False
             drags += 1
-            if not self.ctx.sleep(self.rng.uniform(0.18, 0.28)):
+            if not self.ctx.sleep(self.rng.uniform(*STARTUP_SETTLE_PAUSE)):
                 return False
         self._startup_camera_done = True
         self.camera_rotation_next_at = time.monotonic() + self.rng.uniform(
@@ -453,12 +472,13 @@ class WorldToolRunner:
         elif final_pitch is not None:
             self.log(
                 f"startup: setting ~45 deg camera pitch {final_pitch} "
-                f"(target {target_pitch}, {offset_text} offset, {how})"
+                f"(target {target_pitch}, {offset_text} offset, {how}, "
+                f"{drags} drag(s))"
             )
         else:
             self.log(
                 f"startup: setting ~45 deg camera ~{target_pitch} "
-                f"({offset_text} offset, {how})"
+                f"({offset_text} offset, {how}, {drags} drag(s))"
             )
         return True
 

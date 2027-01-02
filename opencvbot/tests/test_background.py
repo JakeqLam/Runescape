@@ -224,23 +224,32 @@ def test_background_mouse_tilt_camera_posts_vertical_drag() -> None:
 
     mouse._post = fake_post  # type: ignore[method-assign]
 
-    # +1 drags down (more top-down) starting high (22% of height, y=182);
-    # -1 starts low (78%, y=518) and drags up; x stays centre (no yaw).
+    # +1 drags down (more top-down) starting high and slightly jittered in x;
+    # -1 starts low and drags up; x stays within the central band (no yaw).
     assert mouse.tilt_camera(1, 120.0) is True
-    assert posts[0] == (WM_MOUSEMOVE, 0, 600, 182)
-    assert posts[1] == (WM_MBUTTONDOWN, MK_MBUTTON, 600, 182)
-    assert posts[-1] == (WM_MBUTTONUP, 0, 600, 302)
+    down_x = posts[0][2]
+    down_start_y = posts[0][3]
+    assert 560 <= down_x <= 660
+    assert 158 <= down_start_y <= 212
+    assert posts[0] == (WM_MOUSEMOVE, 0, down_x, down_start_y)
+    assert posts[1] == (WM_MBUTTONDOWN, MK_MBUTTON, down_x, down_start_y)
+    assert posts[-1] == (WM_MBUTTONUP, 0, down_x, down_start_y + 120)
     moves = [p for p in posts[1:-1] if p[0] == WM_MOUSEMOVE]
     assert len(moves) >= 10
-    assert all(p[2] == 600 for p in moves)
+    assert all(p[2] == down_x for p in moves)
     ys = [p[3] for p in posts if p[0] in (WM_MOUSEMOVE, WM_MBUTTONUP)]
-    assert all(b >= a for a, b in itertools.pairwise(ys)) and ys[-1] == 302
-    assert moves[0][3] - 182 <= 2
+    assert all(b >= a for a, b in itertools.pairwise(ys))
+    assert ys[-1] == down_start_y + 120
+    assert moves[0][3] - down_start_y <= 2
 
     posts.clear()
     assert mouse.tilt_camera(-1, 40.0) is True
-    assert posts[0] == (WM_MOUSEMOVE, 0, 600, 518)
-    assert posts[-1] == (WM_MBUTTONUP, 0, 600, 478)
+    up_x = posts[0][2]
+    up_start_y = posts[0][3]
+    assert 560 <= up_x <= 660
+    assert 488 <= up_start_y <= 536
+    assert posts[0] == (WM_MOUSEMOVE, 0, up_x, up_start_y)
+    assert posts[-1] == (WM_MBUTTONUP, 0, up_x, up_start_y - 40)
     posts.clear()
     assert mouse.tilt_camera(0, 100.0) is True and posts == []
     assert mouse.tilt_camera(1, 0.0) is True and posts == []

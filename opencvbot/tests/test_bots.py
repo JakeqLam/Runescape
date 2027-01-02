@@ -831,11 +831,11 @@ def test_robot_camera_turn_and_patrol_helpers() -> None:
     assert fg_bot._send_camera_tilt(120.0) is True
     (x, y, dx, dy) = fg_bot.mouse.drags[0]
     assert dx == 0 and dy == 120
-    assert 600 <= x <= 660 and 210 <= y <= 250
+    assert 560 <= x <= 660 and 194 <= y <= 266
     assert fg_bot._send_camera_tilt(-120.0) is True
     (x, y, dx, dy) = fg_bot.mouse.drags[1]
     assert dx == 0 and dy == -120
-    assert 600 <= x <= 660 and 650 <= y <= 690
+    assert 560 <= x <= 660 and 634 <= y <= 698
     fg_bot._focus_ok = lambda: False
     assert fg_bot._send_camera_tilt(120.0) is False
     assert len(fg_bot.mouse.drags) == 2
@@ -968,3 +968,43 @@ def test_kill_radius_is_anchored_at_start_position() -> None:
     assert not bot._within_kill_radius(moved, 3260, 3260, 0)
     bot.kill_radius = 0.0
     assert bot._within_kill_radius(moved, 3900, 3900, 0)  # 0 = unlimited
+
+
+def test_startup_camera_stalls_instead_of_repeating_fixed_drags() -> None:
+    import random
+    import time
+
+    from opencvbot.bot import BotStats, GoblinBot
+    from opencvbot.plugin_feed import FeedPlayer, FeedSnapshot
+
+    class StuckFeed:
+        def read(self) -> FeedSnapshot:
+            return FeedSnapshot(
+                timestamp=time.time(),
+                game_state="LOGGED_IN",
+                canvas_w=765,
+                canvas_h=503,
+                player=FeedPlayer(),
+                camera_pitch=2800,
+            )
+
+    bot = object.__new__(GoblinBot)
+    bot.rotate_camera_start = True
+    bot._startup_camera_done = False
+    bot.rng = random.Random(11)
+    bot.stats = BotStats()
+    bot.require_foreground = False
+    bot.feed = StuckFeed()
+    sleeps: list[float] = []
+    drags: list[float] = []
+    logs: list[str] = []
+    bot.log = logs.append
+    bot._sleep = lambda seconds: sleeps.append(seconds) or True
+    bot._send_camera_tilt = lambda px: drags.append(px) or True
+    assert bot._rotate_camera_at_start() is True
+    # Unresponsive camera: one pre-drag pause + two tries then stop (no
+    # mechanical five-drag loop).
+    assert len(drags) == 2
+    assert len(sleeps) >= 3
+    assert any("drag(s)" in line for line in logs)
+    assert bot._startup_camera_done is True
