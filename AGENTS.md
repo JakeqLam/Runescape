@@ -137,9 +137,11 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   upstream WaspQuests/Quest Helper code or assets copied). Every step has an
   independent completion predicate where observable and a bounded attempt cap;
   before executing (and after a failed action) the engine looks ahead up to six
-  steps for a positive observable state (`item:`, `pos:`, `reward`) and skips
-  intervening unverified steps as `ahead` (stops at the first unmet observable
-  step; `dialogue`/`not_dialogue`/`plane:`/`not_item:` never trigger lookahead).
+  steps for a positive observable state (`item:`, `pos:`, `reward`, current
+  `widget_text:`) and skips intervening unverified steps as `ahead` (stops at
+  the first unmet durable `item:`/`pos:`/`reward` barrier; stale transient
+  widget hints do not block lookahead; `dialogue`/`not_dialogue`/`plane:`/
+  `not_item:` never trigger lookahead).
   WALK steps verify their world position, conversations verify `not_dialogue`
   (or their reward item), and dialogue detection checks blue option/continue
   rows before normal-chat chrome because resizable RuneLite keeps a dark
@@ -149,12 +151,28 @@ rebuilds `dist\OSRS OpenCV Bot.exe`. It also bundles
   from blue option rows (or exact exported dialogue widgets when available),
   never keybinds/Space/Enter. Target Lens also exports a read-only cached
   `widgets` list (visible widget text + canvas bounds at 5 Hz; dialogue groups
-  231 NPC text, 217 player text, 219 options, 193 sprite/continue text) so
+  231 NPC text, 217 player text, 219 options where index 0 is the prompt
+  header, 193 sprite/continue text, 11 item/reward continue pages) so
   the Questing bot clicks real widget rows by text/bounds and can check
-  `widget_text:<substring>`; the pixel blue-row detector remains only as a
+  `widget_text:<substring>`, `widget_group:<n>` and `no_widget_group:<n>`;
+  the pixel blue-row detector remains only as a
   fallback for older jars. In the live environment
   a visible/reachable NPC or object (and reachable ground item) is clicked
   directly from the fresh feed before falling back to `_ensure_world`.
+  Tutorial Island UI gates are handled from exported widgets: flashing hint
+  text in groups 614/263 ("open your inventory", "open your skills menu",
+  ...) clicks the matching side-panel tab (Target Lens exports `tabs` bounds
+  from the RuneLite tab widgets, with a bottom-right fallback), and inventory
+  item slots use the visible `INVENTORY` widget bounds (`inventory_bounds`)
+  so item clicks land correctly at reduced resizable sizes. Questing also
+  drives the current Tutorial Island gates: settings/quest-journal/equipment/
+  combat/Account-Management/magic tabs, equipment-stats close button, smithing
+  recipe rows, combat pen gates/ranged rat from outside, bank close and poll
+  booth tutorial pages, Prayer, Wind Strike and Home Teleport; options whose
+  prompt header is widget 219 index 0 consume scripted choices only on real
+  option rows (continue pages do not consume them). Quest objects also include
+  use-on scenery with no menu actions such as a lit `Fire` (for cooking) and
+  the bank's `Poll booth`, still read-only and never drawn by the overlay.
   Local minimap walks pass `canvas_offset=(0,0), canvas_size=(cw,ch)` to
   `webwalk.minimap_click_point` so the resizable minimap center is anchored
   83 px from the canvas top/right (without it the old 110/110 fallback clicks

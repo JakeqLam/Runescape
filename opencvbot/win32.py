@@ -476,6 +476,12 @@ def game_window_character(title: str) -> str | None:
     name = text.rsplit(" - ", 1)[1].strip()
     if not name or name.lower() in {"runelite", "old school runescape"}:
         return None
+    # Jagex-account clients can show a placeholder label like "#Player1971"
+    # in the window title while the Target Lens feed reports the real
+    # character name.  Such a placeholder is not a usable character-name
+    # filter (RuneScape display names cannot contain "#").
+    if name.startswith("#"):
+        return None
     return name
 
 

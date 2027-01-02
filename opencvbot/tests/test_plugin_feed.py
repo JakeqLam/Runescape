@@ -433,6 +433,14 @@ def test_bound_feed_ignores_other_clients_and_reuses_selected_snapshot(
     stale_path.write_text(json.dumps(stale_payload), encoding="utf-8")
     assert TargetFeed(stale_path, max_age=2.0, player_name="AzDestroy0r").read() is None
 
+    # Jagex-account placeholder title labels ("#Player1971") are not real
+    # character names and must not filter out the live feed.
+    placeholder = TargetFeed(path, player_name="#Player1971")
+    assert placeholder.player_name is None
+    placeholder_snapshot = placeholder.read()
+    assert placeholder_snapshot is not None
+    assert placeholder_snapshot.player is not None
+
 
 def test_feed_candidates_filter_and_order() -> None:
     bot = object.__new__(GoblinBot)

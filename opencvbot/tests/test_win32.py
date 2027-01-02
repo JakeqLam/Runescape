@@ -55,6 +55,7 @@ def test_list_game_windows_lists_all_clients_with_pid_and_character(
     assert win32.find_game_window(pid=1020) == 102
     assert win32.find_game_window(pid=9999) is None
     assert win32.game_window_character("RuneLite - AzDestroy0r") == "AzDestroy0r"
+    assert win32.game_window_character("RuneLite - #Player1971") is None
     assert win32.game_window_character("RuneLite") is None
     assert win32.game_window_character("Old School RuneScape") is None
 

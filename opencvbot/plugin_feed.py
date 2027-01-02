@@ -299,6 +299,8 @@ class FeedSnapshot:
     quest_npcs: tuple[FeedNpc, ...] | None = None
     quest_objects: tuple[FeedObject, ...] | None = None
     widgets: tuple[FeedWidget, ...] | None = None
+    tabs: dict[str, Box] | None = None
+    inventory_bounds: Box | None = None
     tick: int | None = None
     skills: tuple[FeedSkill, ...] = ()
     skills_timestamp: float | None = None
@@ -567,6 +569,20 @@ def parse_snapshot(data: object) -> FeedSnapshot | None:
                 )
             )
         widgets = tuple(parsed_widgets)
+    inventory_bounds = _box(data.get("inventory_bounds"))
+    if inventory_bounds is not None and (
+        inventory_bounds[2] <= 0 or inventory_bounds[3] <= 0
+    ):
+        inventory_bounds = None
+    tabs: dict[str, Box] | None = None
+    raw_tabs = data.get("tabs")
+    if isinstance(raw_tabs, dict):
+        parsed_tabs: dict[str, Box] = {}
+        for key, value in raw_tabs.items():
+            box = _box(value)
+            if box is not None and box[2] > 0 and box[3] > 0:
+                parsed_tabs[str(key)] = box
+        tabs = parsed_tabs
     reach: FeedReach | None = None
     raw_reach = data.get("reach")
     if isinstance(raw_reach, dict):
@@ -666,6 +682,8 @@ def parse_snapshot(data: object) -> FeedSnapshot | None:
         quest_npcs=_parse_npcs(quest_rows) if isinstance(quest_rows, list) else None,
         quest_objects=quest_objects,
         widgets=widgets,
+        tabs=tabs,
+        inventory_bounds=inventory_bounds,
         tick=_int(canvas["tick"]) if type(canvas.get("tick")) is int else None,
         objects=objects,
         items=tuple(items),
@@ -810,7 +828,9 @@ class TargetFeed:
     def set_player_name(self, player_name: str | None) -> None:
         """Bind this reader to a character name (or ``None`` for any client)."""
         name = str(player_name).strip() if player_name else None
-        if name == "?":
+        if name == "?" or (name is not None and name.startswith("#")):
+            # "?" and Jagex-account placeholder labels such as "#Player1971"
+            # are not real character names; don't filter the feed by them.
             name = None
         if name == self.player_name:
             return
