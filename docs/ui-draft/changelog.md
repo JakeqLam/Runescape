@@ -201,13 +201,19 @@ Baseline milestone: `7d090b6` — initial single-session dashboard draft.
 - Verified bundled Target Lens JAR against a fresh compile of current Java
   source (15/15 class hashes identical); retained verified JAR and recorded
   hashes. No plugin source change was required.
-- Rebuilt `dist/OSRS OpenCV Bot.exe` (71,701,356 bytes; SHA-256
-  `6DD690E5A40ABE6724AC8A64A6B79E03A0E38D7D575ED12BA59719F0C959B12C`) from
-  commit `0b187cd`. Packaged acceptance captured idle, running, multiple-skill,
+- Rebuilt `dist/OSRS OpenCV Bot.exe` (71,699,528 bytes after the final rail/top
+  deck polish; SHA-256
+  `03E9F422D31122B4766DB1BD2E498DE546D35380B259233839E6DB676CE4B3EC`) from
+  commit `42e0a1c`. Packaged acceptance captured idle, running, multiple-skill,
   stopped/review, client dialog, diagnostics, stale, disconnected, narrow
   (960×760), wide (1440×1000) and normal-production states; archive contains all
   24 OSRS skill PNGs and matching plugin JARs; normal mode showed no preview
   fixture data.
+- Post-acceptance polish (`42e0a1c`): removed the `OA` brand tile from the
+  activity rail and modestly enlarged the top command deck (16pt wordmark,
+  24pt elapsed timer, 14pt Active/Antiban values, 11pt Start/Stop and larger
+  padding) while retaining the 960px layout; rebuilt and re-captured the
+  packaged exe.
 - Validation: Ruff format/lint clean; targeted GUI/dashboard/settings/
   telemetry suite 82 passed and 2 intermittent Tk/Tcl startup skips (83 passed
   on an earlier identical run); full suite 519 passed, 1 skipped, 1 failed.

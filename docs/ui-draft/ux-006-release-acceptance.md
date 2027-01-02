@@ -16,13 +16,17 @@ documented below. Nothing was pushed or merged.
   **Start** / **Stop**, activity selector, phase badge and the RuneLite
   connection control are in the same top deck. There is no footer action bar.
 - **Production activity rail:** a compact vertical rail (`activity_rail`) sits
-  left of the scrollable workspace below the top deck. It contains an `OA`
-  mark and 54×52 labelled tiles for all five activities, using bundled OSRS
+  left of the scrollable workspace below the top deck. It contains one uniform
+  54×52 labelled tile for each of the five activities, using bundled OSRS
   sprites: Combat (`attack.png`), Woodcutting (`woodcutting.png`), Fishing
   (`fishing.png`), Travel (`agility.png`); Questing uses a uniform transparent
   placeholder with a `Quest` label. All sprites are padded to a uniform 25×25
   canvas. Selecting a tile updates the top selector and activity form; rail
   and selector lock together during active sessions and preview fixtures.
+- **Post-acceptance polish:** the rail's `OA` brand tile was removed, and the
+  top command deck was enlarged modestly (16pt wordmark, 24pt elapsed timer,
+  14pt Active/Antiban values, 11pt Start/Stop and larger padding) while still
+  fitting the 960 px layout.
 - **Top setup band:** `Activity configuration` and `Antiban & timing` are
   collapsible groups side-by-side at the top of the body (stacked below
   1080 px), above session state, activity evidence and the workspace. All
@@ -49,15 +53,15 @@ documented below. Nothing was pushed or merged.
 ## Release artifacts
 
 - Executable: `dist/OSRS OpenCV Bot.exe`
-- Size: **71,701,356 bytes (68.4 MiB)**
-- SHA-256: `6DD690E5A40ABE6724AC8A64A6B79E03A0E38D7D575ED12BA59719F0C959B12C`
+- Size: **71,699,528 bytes (68.4 MiB)**
+- SHA-256: `03E9F422D31122B4766DB1BD2E498DE546D35380B259233839E6DB676CE4B3EC`
 - Source revision used for packaging:
-  `0b187cd48d26b9221f189b0479392022030cb7bc` (`docs(ux): add Rune Slate design
-  skills, prototypes and conventions`; production UI commit `8b474b1`)
+  `42e0a1c38f1c22618cf1d05df1dc462c6cc3a83c` (`feat(ui): remove rail brand
+  mark and enlarge command deck`; includes production commit `8b474b1` and
+  release documentation/skill commits `0b187cd` / `0c36372`)
 - Built with the established `opencvbot/build_exe.ps1` workflow and PyInstaller
-  6.22.3 after the feature commit and source/documentation commit. No tracked
-  source file changed after packaging; only this release documentation was
-  added afterwards.
+  6.22.3 after the final post-acceptance polish. No tracked source file changed
+  after packaging; only this release documentation was added afterwards.
 
 ### Target Lens / plugin compatibility
 
@@ -141,7 +145,9 @@ Results:
   skipped). Both skips are intermittent Tk/Tcl environment startup failures
   in `test_gui.py` (`Can't find a usable init.tcl` / `tk.tcl`); the affected
   tests pass in other runs and are a known environment flake, not UI logic
-  assertions.
+  assertions. The post-acceptance rail/top-bar polish was revalidated with this
+  command, the full GUI/shell/settings subset (`18 passed, 1 skipped`) and
+  refreshed packaged captures.
 - Full suite: **519 passed, 1 failed, 1 skipped** in 94.19s. The skipped test
   is the same intermittent Tk/Tcl startup condition.
 - **Baseline quest failure (not this release):**
@@ -193,12 +199,17 @@ The source changes are local commits:
 
 1. `8b474b1` — `feat(ui): implement Rune Slate dashboard and retire Legacy V1`
 2. `0b187cd` — `docs(ux): add Rune Slate design skills, prototypes and conventions`
-3. The release-documentation commit containing this file (see `git log -1`).
+3. `0c36372` — `docs(release): record UX-006 Rune Slate release acceptance`
+4. `42e0a1c` — `feat(ui): remove rail brand mark and enlarge command deck`
+5. The final documentation-refresh commit containing this updated file (see
+   `git log -1`).
 
 To roll back source, revert in reverse order, for example:
 
 ```powershell
-git revert --no-edit <release-docs-commit>
+git revert --no-edit <docs-refresh-commit>
+git revert --no-edit 42e0a1c
+git revert --no-edit 0c36372
 git revert --no-edit 0b187cd
 git revert --no-edit 8b474b1
 ```
